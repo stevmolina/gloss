@@ -7,8 +7,9 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex'), secret = (
 const list = s => (s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean), whole = (v, d, n) => { const x = v === undefined ? d : +v; if (!Number.isFinite(x) || x < 0) throw new Error(`${n} must be a number`); return x; };
 
 // What can be kept in step. A book's own things (place, bookmarks, answers, chapter summaries) start with the book's id and go when the book goes. Kept notes stay.
+// The server adds one kind itself: `file` says that a book's file has arrived.
 const B = '[0-9a-f]{16}', KIND = {book: `^${B}$`, pos: `^${B}$`, mark: `^${B}/\\d{1,6}\\.\\d{1,9}$`, sum: `^${B}/\\d{1,6}$`, ans: `^${B}/[\\w./-]{1,120}$`, kept: '^[\\w-]{8,64}$', set: '^[a-zA-Z]{1,20}$'}; for (const k in KIND) KIND[k] = new RegExp(KIND[k]);
-const OWN = new Set(['pos', 'mark', 'sum', 'ans']), BIG = {book: 1.5 * MB}, MOST = 3e5;
+const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file']), BIG = {book: 1.5 * MB}, MOST = 3e5;
 const bad = (code, status = 400, more) => Object.assign(new Error(code), {code, status, more});
 
 export function accounts({env, app: APP, head, cors}) {
@@ -87,7 +88,7 @@ export function accounts({env, app: APP, head, cors}) {
   const write = (u, k, id, t, v) => { const {rev} = q('UPDATE users SET rev = rev + 1 WHERE id = ? RETURNING rev').get(u); q('INSERT INTO items VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET rev = excluded.rev, t = excluded.t, v = excluded.v').run(u, k, id, rev, t, v); return rev; };
   const disk = (u, id, part) => path.join(BOOKS, sha(JSON.stringify([u, id, part || ''])) + (part ? '.part' : '')), gone = l => l.forEach(f => fs.rm(f, {force: true}, () => {}));
   function change(u, c, now, left, trash) {
-    const {k, id} = c || {}; if (!Object.hasOwn(KIND, k) || typeof id !== 'string' || !KIND[k].test(id)) return {bad: 1}; let v = null; if (c.v != null) { if (typeof c.v !== 'object') return {bad: 1}; if (k === 'book') delete c.v.f; v = JSON.stringify(c.v); if (v.length > (BIG[k] || MOST)) return {bad: 1}; }
+    const {k, id} = c || {}; if (!Object.hasOwn(KIND, k) || typeof id !== 'string' || !KIND[k].test(id)) return {bad: 1}; let v = null; if (c.v != null) { if (typeof c.v !== 'object') return {bad: 1}; v = JSON.stringify(c.v); if (v.length > (BIG[k] || MOST)) return {bad: 1}; }
     const old = item(u, k, id), del = v === null, saw = !!old && c.base === old.rev; let t = Math.min(Math.max(0, Math.round(+c.t) || 0), now);
     if (OWN.has(k) && item(u, 'book', id.slice(0, 16))?.v === null) return {gone: 1};
     if (!old) { if (del) return {rev: 0}; }
@@ -98,13 +99,15 @@ export function accounts({env, app: APP, head, cors}) {
     return {rev: write(u, k, id, t, v)};
   }
   function sync(u, p) {
-    const cs = p.changes || [], since = +p.since || 0, now = Date.now(), trash = []; if (!Array.isArray(cs) || cs.length > 500) throw bad('changes'); const done = cs.length ? tx(() => { const left = {n: u.owner ? Infinity : ROOM - stored(u.id)}; return cs.map(c => ({k: c?.k, id: c?.id, ...change(u.id, c, now, left, trash)})); }) : []; gone(trash);
+    const cs = p.changes || [], since = +p.since || 0, now = Date.now(), trash = [], off = Number.isFinite(p.now) ? now - p.now : 0; 
+    // `off` is how far the device's clock is from ours.
+    if (!Array.isArray(cs) || cs.length > 500) throw bad('changes'); const done = cs.length ? tx(() => { const left = {n: u.owner ? Infinity : ROOM - stored(u.id)}; return cs.map(c => ({k: c?.k, id: c?.id, ...change(u.id, c && typeof c === 'object' ? {...c, t: +c.t + off} : null, now, left, trash)})); }) : []; gone(trash);
     const items = []; let size = 0, more = false; for (const r of q('SELECT kind, id, rev, t, v FROM items WHERE user = ? AND rev > ? ORDER BY rev').iterate(u.id, since)) { if (items.length >= 1000 || size > 2 * MB) { more = true; break; } size += r.v?.length || 0; items.push(show(r.kind, r.id, r)); }
     return {now, done, items, more, rev: q('SELECT rev FROM users WHERE id = ?').get(u.id).rev};
   }
 
   // ---------- book files ----------
-  const setFile = (u, id, f) => { const b = item(u, 'book', id); if (!b || b.v === null) return false; const v = JSON.parse(b.v); f ? v.f = f : delete v.f; return write(u, 'book', id, b.t, JSON.stringify(v)); }, sizeOf = f => { try { return fs.statSync(f).size; } catch { return 0; } };
+  const setFile = (u, id, f) => write(u, 'file', id, Date.now(), f && JSON.stringify(f)), sizeOf = f => { try { return fs.statSync(f).size; } catch { return 0; } };
   function begin(u, id, p) {
     if (!item(u.id, 'book', id)?.v) throw bad('gone', 404); if (q('SELECT 1 FROM files WHERE user = ? AND id = ?').get(u.id, id)) return {have: true}; if (!/^[0-9a-f]{64}$/.test(p.sha) || !Number.isInteger(p.size) || p.size < 1 || p.size > 2048 * MB) throw bad('size');
     tx(() => { if (!u.owner && stored(u.id) + pending(u.id, id) + p.size > ROOM) throw bad('storage', 413); q('INSERT OR IGNORE INTO parts VALUES(?, ?, ?, ?, ?)').run(u.id, id, p.sha, p.size, Date.now()); }); const f = disk(u.id, id, p.sha); if (sizeOf(f) > p.size) fs.rmSync(f, {force: true}); return {at: sizeOf(f), step: STEP};

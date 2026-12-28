@@ -78,6 +78,15 @@ export function clean(root, path) {
   return {html, text, ids};
 }
 
+// The same allow list for markup that is already clean, when a book comes from the person's account and not from a file. A clean section comes out exactly as it went in.
+const KEEP = new Set(['p','h2','h3','h4','pre','table','tr','td','th','a', ...Object.values(INLINE)]), CLS = new Set(['fig','bq','li','cap','dt']);
+export function again(html) {
+  const go = n => { let o = ''; for (const c of n.childNodes) { if (c.nodeType === 3) { o += esc(c.data); continue; } if (c.nodeType !== 1) continue; const t = name(c), at = k => c.getAttribute(k);
+    if (t === 'br' || t === 'hr') { o += `<${t}>`; continue; } if (t === 'img') { if (at('data-src')) o += `<img data-src="${attr(at('data-src'))}" alt="${attr(at('alt') || '')}">`; continue; } if (SKIP.has(t) || t === 'svg' || t === 'math') continue; if (!KEEP.has(t)) { o += go(c); continue; }
+    const x = t === 'a' ? /^(https?|mailto):/i.test(at('data-x') || '') ? ` data-x="${attr(at('data-x'))}"` : at('data-h') ? ` data-h="${attr(at('data-h'))}"` : '' : CLS.has(at('class')) ? ` class="${at('class')}"` : ''; o += `<${t}${x}>${go(c)}</${t}>`; } return o; };
+  return go(new DOMParser().parseFromString('<!DOCTYPE html><body>' + html, 'text/html').body);
+}
+
 const SMALL = /^(a|an|and|as|at|but|by|de|for|from|in|of|on|or|the|to|with|y|la|el|los|las|del)$/;
 const calmCaps = t => /\p{Ll}/u.test(t) || !/\p{Lu}{4}/u.test(t) ? t : t.toLowerCase().split(' ').map((w, i, l) => /^[ivxlc]+[.:]?$/.test(w) && w.length < 7 && (l.length === 1 || i === l.length - 1 || !i) ? w.toUpperCase() : i && SMALL.test(w) && !/[.:]$/.test(l[i - 1]) ? w : w.replace(/\p{L}/u, c => c.toUpperCase())).join(' ');
 const xml = (s, type) => new DOMParser().parseFromString(s, type);
