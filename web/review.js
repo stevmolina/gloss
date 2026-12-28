@@ -6,7 +6,7 @@ export function day(offset = 0) {
 export function valid(v) {
   const short = s => typeof s === 'string' && s.length <= 8000;
   return v && [v.q, v.why, v.quote].every(short) && v.q && Array.isArray(v.options) &&
-    v.options.length >= 2 && v.options.length <= 10 && v.options.every(short) &&
+    (v.kept ? typeof v.kept === 'string' && /^[\w-]{8,64}$/.test(v.kept) && v.options.length === 1 : v.options.length >= 2) && v.options.length <= 10 && v.options.every(short) &&
     Number.isInteger(v.answer) && v.answer >= 0 && v.answer < v.options.length &&
     ['due','last','gap','s'].every(k => Number.isSafeInteger(v[k]) && v[k] >= 0) &&
     v.gap <= 90 && v.due > v.last ? v : null;
