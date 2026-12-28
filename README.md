@@ -85,3 +85,7 @@ The same reader in a Capacitor shell, with its files inside the app. Answers, si
 Deploys from `main` with Dokploy on Contabo. Secrets are in Doppler, project `gloss`, config `prd`.
 
 The three sample books come from Project Gutenberg and are in the public domain in the US.
+
+## License
+
+The code is open source under the [MIT license](LICENSE). The sample books keep their own Project Gutenberg terms, which are inside each file.
