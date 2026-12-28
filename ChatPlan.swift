@@ -54,7 +54,8 @@ private struct Registration: Codable {
             guard let scopes = tokens["scope"] as? String,
                   Set(scopes.split(separator: " ")).isSuperset(of: ["chatgpt.tokens.use.direct", "resource.invoke", "offline_access"]) else { throw PlanFailure.declined }
         }
-        guard let a = tokens["access_token"] as? String, !a.isEmpty,
+        guard (tokens["token_type"] as? String)?.lowercased() == "bearer",
+              let a = tokens["access_token"] as? String, !a.isEmpty,
               let r = tokens["refresh_token"] as? String, !r.isEmpty,
               let seconds = tokens["expires_in"] as? Double, seconds > 0 else { throw PlanFailure.invalid }
         access = a; refresh = r; expires = Date().timeIntervalSince1970 + seconds
@@ -271,6 +272,7 @@ private let apiRoot = "https://api.openai.com/v1"
         guard !changing, renewal == nil else { throw PlanFailure.busy }
         changing = true; defer { changing = false }
         var saved = try store.load()
+        guard saved.refresh == nil else { throw PlanFailure.busy }
         let verifier = try randomText(), nonce = try randomText()
         var fields = ["response_type":"code","client_id":saved.client ?? "dynamic_agent_client",
                       "state":try randomText(),"nonce":nonce,"ext_agent_host_id":saved.host,
@@ -284,20 +286,31 @@ private let apiRoot = "https://api.openai.com/v1"
         let tokens = try object(await request(issuer+"/api/accounts/oauth/token",fields:[
             "grant_type":"authorization_code","client_id":client,"code":code,"code_verifier":verifier,
             "redirect_uri":redirect,"resource":"https://api.openai.com/v1"]))
-        guard let jwt = tokens["id_token"] as? String else { throw PlanFailure.invalid }
-        let subject = try await identity(jwt,client:client,nonce:nonce)
-        guard saved.subject == nil || saved.subject == subject else { throw PlanFailure.invalid }
-        saved.subject = subject; saved.client = client
-        try saved.rotate(tokens, initial:true)
-        let catalog = try object(await request(apiRoot+"/models",access:saved.access))
-        let visible = (catalog["models"] as? [ObjectMap] ?? []).filter { $0["visibility"] as? String == "list" }.compactMap { $0["slug"] as? String }
-        guard let model = visible.first(where: { $0.hasSuffix("-sol") }) ?? visible.first else { throw PlanFailure.unsupported }
-        saved.model = model
-        let first = !saved.welcomed
-        saved.welcomed = true
-        try store.save(saved)
-        generation += 1
-        return first
+        do {
+            guard let jwt = tokens["id_token"] as? String else { throw PlanFailure.invalid }
+            let subject = try await identity(jwt,client:client,nonce:nonce)
+            guard saved.subject == nil || saved.subject == subject else { throw PlanFailure.invalid }
+            saved.subject = subject; saved.client = client
+            try saved.rotate(tokens, initial:true)
+            let catalog = try object(await request(apiRoot+"/models",access:saved.access))
+            let visible = (catalog["models"] as? [ObjectMap] ?? []).filter { $0["visibility"] as? String == "list" }.compactMap { $0["slug"] as? String }
+            guard let model = visible.first(where: { $0.hasSuffix("-sol") }) ?? visible.first else { throw PlanFailure.unsupported }
+            saved.model = model
+            let first = !saved.welcomed
+            saved.welcomed = true
+            try store.save(saved)
+            generation += 1
+            return first
+        } catch {
+            if let refresh = tokens["refresh_token"] as? String {
+                _ = try? await revoke(client, refresh)
+            }
+            throw error
+        }
+    }
+
+    private func revoke(_ client: String, _ token: String) async throws {
+        _ = try await request(issuer+"/api/accounts/oauth/revoke", fields:["token":token,"token_type_hint":"refresh_token","client_id":client])
     }
 
     private func valid() async throws -> Registration {
@@ -311,9 +324,18 @@ private let apiRoot = "https://api.openai.com/v1"
             do {
                 let tokens = try object(await self.request(issuer+"/api/accounts/oauth/token", fields:[
                     "grant_type":"refresh_token","client_id":client,"refresh_token":refresh,"resource":"https://api.openai.com/v1"]))
-                try saved.rotate(tokens, initial:false)
-                try self.store.save(saved)
-                return saved
+                do {
+                    try saved.rotate(tokens, initial:false)
+                    try self.store.save(saved)
+                    return saved
+                } catch {
+                    if let replacement = tokens["refresh_token"] as? String {
+                        try? await self.revoke(client, replacement)
+                    }
+                    saved.clear()
+                    try self.store.save(saved)
+                    throw PlanFailure.reconnect
+                }
             } catch let error as PlanFailure where error == .reconnect || error == .declined {
                 saved.clear(); try self.store.save(saved); throw PlanFailure.reconnect
             }
@@ -322,10 +344,12 @@ private let apiRoot = "https://api.openai.com/v1"
         return try await job.value
     }
 
-    private func answer(_ call: CAPPluginCall) async throws -> String {
+    private func answer(_ call: CAPPluginCall, version: Int, retry: Bool = true) async throws -> String {
         guard limitedUntil <= Date() else { throw PlanFailure.limit }
         guard let instructions = call.getString("instructions"), let input = call.getString("input") else { throw PlanFailure.invalid }
-        let saved = try await valid(), version = generation
+        guard generation == version, !changing else { throw PlanFailure.cancelled }
+        let saved = try await valid()
+        guard generation == version, !changing else { throw PlanFailure.cancelled }
         guard let access = saved.access, let model = saved.model else { throw PlanFailure.reconnect }
         var body: ObjectMap = ["model":model,"store":false,"stream":true,"instructions":instructions,
                                "input":[["role":"user","content":input]]]
@@ -335,8 +359,16 @@ private let apiRoot = "https://api.openai.com/v1"
         let data: Data
         do { data = try await request(apiRoot+"/responses",access:access,body:body) }
         catch PlanFailure.reconnect {
+            guard generation == version, !changing else { throw PlanFailure.cancelled }
             var latest = try store.load()
-            if latest.access == access { latest.clear(); try store.save(latest) }
+            if retry {
+                if latest.access == access { latest.expires = 0; try store.save(latest) }
+                return try await answer(call, version: version, retry: false)
+            }
+            if latest.access == access {
+                latest.clear(); try store.save(latest)
+                if let client = saved.client, let refresh = saved.refresh { try? await revoke(client, refresh) }
+            }
             throw PlanFailure.reconnect
         }
         guard version == generation, !changing else { throw PlanFailure.cancelled }
@@ -373,18 +405,22 @@ private let apiRoot = "https://api.openai.com/v1"
             case "disconnect":
                 guard renewal == nil, !changing else { throw PlanFailure.busy }
                 changing = true; defer { changing = false }
-                var saved = try store.load()
-                if let client = saved.client, let refresh = saved.refresh {
-                    _ = try await request(issuer+"/api/accounts/oauth/revoke", fields:["token":refresh,"token_type_hint":"refresh_token","client_id":client])
-                }
+                let saved = try store.load()
                 generation += 1
-                saved.clear(); try store.save(saved)
-                call.resolve(["connected":false])
+                var reset = Registration()
+                reset.host = saved.host
+                reset.welcomed = saved.welcomed
+                try store.save(reset)
+                var revoked = true
+                if let client = saved.client, let refresh = saved.refresh {
+                    do { try await revoke(client, refresh) } catch { revoked = false }
+                }
+                call.resolve(["connected":false,"revoked":revoked])
             case "usage":
                 UIApplication.shared.open(URL(string:"https://chatgpt.com/settings/usage")!)
                 call.resolve()
             case "answer":
-                let text = try await answer(call)
+                let text = try await answer(call, version: generation)
                 call.resolve(["text":text])
             default: throw PlanFailure.invalid
             }
