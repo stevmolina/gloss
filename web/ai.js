@@ -1,14 +1,14 @@
 import * as db from './store.js';
-import {api, server, K, Who} from './where.js'; export {K};
-export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', key: 'The companion isn’t switched on for this device yet.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.'}[code] || 'That didn’t work.'); this.code = code; } }
+import {api, K, Who} from './where.js'; export {K};
+export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', owner: 'AI is only available to the server owner. You can still read and sync.', key: 'Sign in as the server owner to use AI.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.'}[code] || 'That didn’t work.'); this.code = code; } }
 export async function call(task, p = {}, onText, signal) {
-  if (!K.on) throw new AiError('key'); if (navigator.onLine === false) throw new AiError('offline'); let r;
-  try { r = await api('/api/ai', {method: 'POST', signal, headers: {'content-type': 'application/json', ...(K.key ? {'x-gloss-key': K.key} : {})}, body: JSON.stringify({task, ...p})}); } catch (e) { if (signal?.aborted) throw e; throw new AiError('offline'); }
+  if (!K.on) throw new AiError(Who.user ? 'owner' : 'key'); if (navigator.onLine === false) throw new AiError('offline'); let r;
+  try { r = await api('/api/ai', {method: 'POST', signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({task, ...p})}); } catch (e) { if (signal?.aborted) throw e; throw new AiError('offline'); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new AiError(r.status === 401 ? Who.user ? 'out' : 'key' : j.error || 'busy'); }
   if ((r.headers.get('content-type') || '').includes('json')) return r.json();
   const rd = r.body.getReader(), d = new TextDecoder(); let s = ''; try { for (;;) { const {done, value} = await rd.read(); if (done) break; s += d.decode(value, {stream: true}); onText?.(s); } } catch (e) { if (signal?.aborted) throw e; throw new AiError('busy'); } return s;
 }
-export const check = async k => { try { return (await fetch(server() + '/api/ai', {credentials: 'omit', headers: {'x-gloss-key': k}})).ok; } catch { return null; } };
+
 
 // ---------- finding related passages, on the device ----------
 const STOP = new Set('the and for that with this from have not but his her they was were are you had him she which their been who what when there would could should will than then them these those into upon only very such some more most other any all one our out over also about because being does did has its it’s how why where while after before again same said says may might must shall thou thee thy hath doth unto que los las una por con para del como más pero sus este esta esto son ser fue hay muy sin sobre entre cuando todo'.split(' '));

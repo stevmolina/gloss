@@ -69,7 +69,8 @@ try {
       const login = await post('/auth/password', {password});
       const cookie = login.headers.get('set-cookie').split(';')[0];
       const ask = headers => post('/api/ai', {task: 'explain', passage: 'A little learning'}, headers).then(r => r.text());
-      assert.equal(await ask({'x-gloss-key': 'code'}), 'Gemini');
+      assert.equal((await post('/api/ai', {task: 'explain'}, {'x-gloss-key': 'code'})).status, 401);
+      assert.equal(gemini, 0);
       assert.equal(calls + renewals, 0);
       const n = mode === 'expired' ? 3 : 1;
       const success = ['success','expired'].includes(mode);
@@ -77,7 +78,7 @@ try {
       assert.deepEqual(answers, Array(n).fill(success ? 'ChatGPT' : 'Gemini'));
       assert.equal(renewals, Number(expired));
       assert.equal(calls, ['renewal failed','password excluded','quick'].includes(mode) ? 0 : n);
-      assert.equal(gemini, success ? 1 : 2);
+      assert.equal(gemini, success ? 0 : 1);
       if (mode === 'renewal failed') assert.deepEqual(JSON.parse(fs.readFileSync(file)), {client_id: 'example'});
       if (mode === 'expired') {
         assert.equal(JSON.parse(fs.readFileSync(file)).refresh_token, 'next');

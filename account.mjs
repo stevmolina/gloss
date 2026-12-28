@@ -1,4 +1,4 @@
-// Accounts, and what keeps one person's devices the same. Reading and the access code work without any of it.
+// Accounts, and what keeps one person's devices the same. Reading works without any of it.
 // Everything is in DATA: one SQLite file, and one file per uploaded book. During a deploy two servers share both for a moment.
 import {DatabaseSync} from 'node:sqlite'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import {pipeline} from 'node:stream/promises';
 
@@ -13,7 +13,7 @@ const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file']), BIG = {book: 1.5 * M
 const bad = (code, status = 400, more) => Object.assign(new Error(code), {code, status, more});
 
 export function accounts({env, app: APP, head, cors}) {
-  const DATA = env.DATA || './data', BOOKS = path.join(DATA, 'books'), URL_ = (env.PUBLIC_URL || `http://localhost:${env.PORT || 8080}`).replace(/\/+$/, ''), OWNERS = new Set(list(env.OWNERS)), OPEN = env.SIGNUPS === 'open', PW = env.PASSWORD || '', DAILY = whole(env.DAILY, 1500, 'DAILY'), USER_DAILY = whole(env.USER_DAILY, 30, 'USER_DAILY'), ROOM = whole(env.USER_STORAGE_MB, 500, 'USER_STORAGE_MB') * MB;
+  const DATA = env.DATA || './data', BOOKS = path.join(DATA, 'books'), URL_ = (env.PUBLIC_URL || `http://localhost:${env.PORT || 8080}`).replace(/\/+$/, ''), OWNERS = new Set(list(env.OWNERS)), OPEN = env.SIGNUPS === 'open', PW = env.PASSWORD || '', ROOM = whole(env.USER_STORAGE_MB, 500, 'USER_STORAGE_MB') * MB;
   if (env.SIGNUPS && !/^(off|open)$/.test(env.SIGNUPS)) throw new Error('SIGNUPS must be off or open'); if (PW && PW.length < 10) throw new Error('PASSWORD is too short. Use 10 characters or more.');
   if (!env.GOOGLE_CLIENT_ID !== !env.GOOGLE_CLIENT_SECRET) throw new Error('Google sign-in needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
   // The tests have their own small Google. It is only ever this same machine, and never in production, whatever the settings say.
@@ -52,10 +52,8 @@ export function accounts({env, app: APP, head, cors}) {
     if (now - s.seen > DAY / 2) q('UPDATE sessions SET seen = ? WHERE hash = ?').run(now, hash); return {id: s.user, owner, email: s.email, name: s.name, hash, token: b ? null : t};
   }
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
-  const day = () => new Date().toISOString().slice(0, 10), used = n => q('SELECT n FROM uses WHERE day = ? AND who = ?').get(day(), n)?.n || 0, stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
-  // The owner is never counted. Everyone else shares DAILY, and a person with an account has their own limit too.
-  const spend = u => u?.owner || tx(() => { const l = [['', DAILY], ...(u ? [[u.id, USER_DAILY]] : [])]; if (l.some(([w, max]) => used(w) >= max)) return false; for (const [w] of l) q('INSERT INTO uses VALUES(?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1').run(day(), w); return true; });
-  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, stored: stored(u.id), ...(u.owner ? {} : {daily: USER_DAILY, used: used(u.id), room: ROOM})}});
+  const stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
+  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
 
   // ---------- signing in ----------
   function person({email, name, sub}) {
@@ -157,5 +155,5 @@ export function accounts({env, app: APP, head, cors}) {
     } catch (e) { const full = e.code === 'ENOSPC' || /database or disk is full/.test(e.message); if (!e.status && !full) console.log('error', p, e.message); if (res.headersSent) { res.destroy(); return true; } req.resume(); if (p.startsWith('/auth/google')) go(res, '/?signin=failed'); else { res.writeHead(full ? 507 : e.status || 500, {...head, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify({error: full ? 'space' : e.status ? e.code : 'failed', ...e.more})); } }
     return true;
   }
-  return {handle, who, spend, close: () => db.close(), on: !!(G || PW)};
+  return {handle, who, close: () => db.close(), on: !!(G || PW)};
 }

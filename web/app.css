@@ -467,6 +467,19 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 #lib .offer.next{border:0;justify-content:center;margin:-22px 0 18px;min-height:44px}.room #lib .offer.next{margin:14px 0 0;justify-content:flex-start}
 .inst.offer>div{display:flex;flex-direction:column;align-items:center}.nah{min-height:44px;color:var(--soft);font-size:14px;font-weight:550;padding:0 8px}.inst.offer{padding:12px 10px 8px 18px}.room .inst.offer{padding:8px 12px 8px 18px;margin-top:34px}.room .inst.offer>div{flex-direction:row}.room .inst.offer b{display:inline;margin-right:8px}
 
+#dev #lib.welcome{display:flex;align-items:safe center;justify-content:center;padding:calc(var(--st) + 32px) 24px calc(var(--sb) + 32px);text-align:center;background:var(--bg);color:var(--ink)}
+.welcome .intro{width:min(100%,23rem);margin:auto}
+#lib.welcome h1{font:500 3.5rem/1.2 var(--disp);letter-spacing:-.05em}
+.welcome p{font:400 1.25rem/1.5 var(--disp);margin:1rem auto 3rem;text-wrap:balance}
+.welcome small,.welcome #welcomeMessage{display:block;color:var(--soft);font-size:.96rem;text-wrap:balance}
+.welcome .quiet,.welcome .goog{font-size:1rem;min-height:3.25rem;height:auto;padding:.75rem}
+.welcome [data-a=nome]{background:transparent;color:var(--soft);font-weight:500}
+.welcome .next{margin:2rem auto 0;color:var(--soft)}
+#dev #tabs .mee{font:500 .875rem/1.2 var(--ui);color:var(--soft);max-width:12em;text-align:center;white-space:normal}
+#dev #tabs .mee.on{color:var(--acc)}
+#dev:not(.room) #tabs{gap:clamp(4px,2vw,14px);justify-content:space-between;padding-inline:3vw}
+#dev:not(.room) #tabs .mee{margin:auto;max-width:30vw}
+@media(max-width:410px){#dev:not(.room) #tabs button{font-size:14px;padding-inline:1px}}
 #reviewSlot:empty{display:none}
 #reviewSlot .next{width:100%;margin:12px 0;min-height:48px;color:var(--acc);border-block:1px solid var(--line)}
 .practice{max-width:34rem;margin:auto;overflow-wrap:anywhere;display:grid;gap:16px}
