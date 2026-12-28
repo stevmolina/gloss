@@ -493,3 +493,8 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 .branches button:not(:last-child):after{content:"";position:absolute;left:-18px;top:calc(50% - 8px);height:calc(50% + 10px);border-left:1px solid var(--acc)}
 .branches small{color:var(--acc);font-weight:600}
 .branches span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:1.1em;line-height:1.5}
+.drill{margin:auto;padding:24px;width:min(94vw,38rem);max-height:85dvh;border:0;border-radius:var(--rs);color:var(--ink);background:var(--bg);font:inherit;overscroll-behavior:contain}
+.drill::backdrop{background:var(--bg)}
+.practice summary{color:var(--acc);cursor:pointer;padding:12px 0}
+.practice details p{line-height:1.6;white-space:pre-line}
+.practice mark{background:var(--mark);color:var(--markink)}

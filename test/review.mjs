@@ -18,7 +18,10 @@ for (const size of process.env.FILM ? ['std'] : ['std','pad','padL']) {
     await tap('[data-a=ans][data-n="1"]');
     await hold();
     await tap('[data-a=ans][data-n="0"]');
-    await wait(300);
+    await tap('[data-a=nextq]');
+    assert.equal(await p.evaluate(async()=> (await dbx.under('ans',S.book+'/review/')).length),0);
+    await tap('[data-a=saveMisses]');
+    await p.getByText('Saved for tomorrow').waitFor();
     await p.evaluate(()=>{closeSheet();A.leave()});
     await wait(400);
     const pos = await p.evaluate(()=>JSON.stringify(Object.values(BOOKS())[0].pos));

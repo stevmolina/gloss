@@ -12,11 +12,11 @@ export function valid(v) {
     v.gap <= 90 && v.due > v.last ? v : null;
 }
 export function schedule(card, got) {
-  const gap = got ? Math.min(90, Math.max(3, card.gap * 2)) : 1;
+  const gap = got ? ([3,7,14,30].find(d => d > card.gap) || 30) : 1;
   return {...card, gap, last: day(), due: day(gap)};
 }
-export function today(entries, books) {
+export function today(entries, books, available = () => true) {
   const cards = entries.filter(([id,v]) => books[id.slice(0,16)] && valid(v));
   const left = 3 - cards.filter(([,v]) => v.last === day() && v.seen).length;
-  return cards.filter(([,v]) => v.due <= day()).sort((a,b) => a[1].due - b[1].due).slice(0, Math.max(0,left));
+  return cards.filter(([,v]) => !v.retired && v.due <= day() && available(v)).sort((a,b) => a[1].due - b[1].due).slice(0, Math.max(0,left));
 }
