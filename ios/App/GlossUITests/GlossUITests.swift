@@ -49,7 +49,14 @@ final class GlossUITests: XCTestCase {
 
     func test1ReadHoldAndAsk() {
         app.launch()
-        see("Continue with Google")
+        // The first simulator launch can precede local networking. Retry an offline launch once.
+        if !has("Continue with Google").waitForExistence(timeout: 40) {
+            if has("You’re offline").exists {
+                app.terminate()
+                app.launch()
+            }
+        }
+        see("Continue with Google", within: 25)
         sleep(2); shot("00-welcome")
         app.buttons["Read without an account"].tap()
         see("Read anything.")
