@@ -1,4 +1,5 @@
 // Simulator only. No provider traffic or persisted keys. Bind strictly to IPv4 loopback.
+import {pathToFileURL} from 'node:url';
 import http from 'node:http';
 import {generateKeyPairSync, randomUUID, sign, createHash} from 'node:crypto';
 import {once} from 'node:events';
@@ -91,4 +92,4 @@ export async function fake(port = 0) {
   return {server,origin};
 }
 
-if (import.meta.main) await fake(19191);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await fake(19191);

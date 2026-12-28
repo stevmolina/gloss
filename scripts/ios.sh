@@ -47,6 +47,7 @@ case "${1:-}" in
       grep -E "Test Case|error:|never saw|Executed" "$out/shots/$name.log" || true
     }
     node test/device-openai.mjs &
+    curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:19191/counts >/dev/null
     drive "$phone" iphone "-only-testing:GlossUITests/GlossUITests/testDevicePlan"
     grep 'Verified callback' "$out/shots/iphone.log" || true
 

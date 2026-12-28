@@ -119,6 +119,8 @@ private let apiRoot = "https://api.openai.com/v1"
         config.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let listener = try NWListener(using: config)
         server = listener
+        // Listener and browser closures only hold weak references while the sheet is open.
+        defer { withExtendedLifetime(self) {} }
         return try await withCheckedThrowingContinuation { continuation in
             pending = continuation
             timeout = Task { [weak self] in
@@ -417,7 +419,7 @@ private let apiRoot = "https://api.openai.com/v1"
                 }
                 call.resolve(["connected":false,"revoked":revoked])
             case "usage":
-                UIApplication.shared.open(URL(string:"https://chatgpt.com/settings/usage")!)
+                guard await UIApplication.shared.open(URL(string:"https://chatgpt.com/settings/usage")!) else { throw PlanFailure.unavailable }
                 call.resolve()
             case "answer":
                 let text = try await answer(call, version: generation)
