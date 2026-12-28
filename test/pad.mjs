@@ -13,6 +13,14 @@ const small = () => p.evaluate(() => [...document.querySelectorAll('#act button,
 
 let o = await over(); ok('first page fits upright', !o.length, o); await land(); o = await over(); ok('first page fits sideways', !o.length, o); ok('all three classics show', await p.evaluate(() => [...document.querySelectorAll('.trio .cover')].filter(e => e.getBoundingClientRect().bottom < innerHeight).length === 3)); await start(); let s = await g();
 if (part.includes('a')) {
+  await port();
+  await p.evaluate(() => go(2, false));
+  const before = await g();
+  await land(); await port();
+  const after = await g();
+  ok('rotation restores the portrait page and character', before.page === 2 && before.page === after.page && before.a === after.a && before.pages === after.pages, [before, after]);
+  await land(); await p.evaluate(() => go(0, false));
+
   ok('sideways shows two pages', s.n === 2 && s.page % 2 === 0, s); const chars = await p.evaluate(() => { const n = []; let y = null, c = 0; for (let i = 600; i < 4000; i++) { const r = rects(i, i + 1)[0]; if (!r) continue; if (y !== null && Math.abs(r.top - y) > 8) { n.push(c); c = 0; } y = r.top; c++; } return n.sort((a, b) => a - b)[Math.floor(n.length * .75)]; }); ok('a line is 50 to 75 characters', chars >= 50 && chars <= 75, chars);
   await swipe(w * .8, h * .5, w * .4, h * .5); await wait(450); ok('swipe turns both pages', (await g()).page === 2); await p.touchscreen.tap(w - 30, h * .5); await wait(450); ok('tap on the right edge', (await g()).page === 4); await p.touchscreen.tap(30, h * .5); await wait(450); ok('tap on the left edge', (await g()).page === 2); await p.keyboard.press('ArrowRight'); await wait(400); ok('arrow keys turn both pages', (await g()).page === 4);
   s = await g(); ok('footer counts from the right page', await p.evaluate(n => document.querySelector('#foot').textContent.includes(n + ' page'), s.pages - 1 - s.last), await p.evaluate(() => document.querySelector('#foot').textContent)); ok('VoiceOver names both pages', await p.evaluate(() => /Pages 5 and 6 of/.test(document.querySelector('#scrub').getAttribute('aria-valuetext'))));
