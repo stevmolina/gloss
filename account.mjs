@@ -9,7 +9,7 @@ const list = s => (s || '').split(',').map(x => x.trim().toLowerCase()).filter(B
 // What can be kept in step. A book's own things (place, bookmarks, answers, chapter summaries) start with the book's id and go when the book goes. Kept notes stay.
 // The server adds one kind itself: `file` says that a book's file has arrived.
 const B = '[0-9a-f]{16}', KIND = {book: `^${B}$`, pos: `^${B}$`, mark: `^${B}/\\d{1,6}\\.\\d{1,9}$`, sum: `^${B}/\\d{1,6}$`, ans: `^${B}/[\\w./-]{1,120}$`, kept: '^[\\w-]{8,64}$', set: '^[a-zA-Z]{1,20}$'}; for (const k in KIND) KIND[k] = new RegExp(KIND[k]);
-const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file']), BIG = {book: 1.5 * MB}, MOST = 3e5;
+const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file']), BIG = {book: 1.5 * MB}, MOST = 3e5, ROW = 200; // What a row takes besides what is in it. A mark for something deleted is a row too.
 const bad = (code, status = 400, more) => Object.assign(new Error(code), {code, status, more});
 
 export function accounts({env, app: APP, head, cors}) {
@@ -32,6 +32,7 @@ export function accounts({env, app: APP, head, cors}) {
     CREATE TABLE IF NOT EXISTS items(user TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL, t INTEGER NOT NULL, v TEXT, PRIMARY KEY(user, kind, id)); CREATE UNIQUE INDEX IF NOT EXISTS items_rev ON items(user, rev);
     CREATE TABLE IF NOT EXISTS files(user TEXT NOT NULL, id TEXT NOT NULL, sha TEXT NOT NULL, size INTEGER NOT NULL, made INTEGER NOT NULL, PRIMARY KEY(user, id));
     CREATE TABLE IF NOT EXISTS parts(user TEXT NOT NULL, id TEXT NOT NULL, sha TEXT NOT NULL, size INTEGER NOT NULL, made INTEGER NOT NULL, PRIMARY KEY(user, id, sha));
+    CREATE TABLE IF NOT EXISTS devices(user TEXT NOT NULL, dev TEXT NOT NULL, n INTEGER NOT NULL, tick TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(user, dev));
     CREATE TABLE IF NOT EXISTS uses(day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, who))`);
     for (const k of ['instance', 'salt']) q('INSERT OR IGNORE INTO meta VALUES(?, ?)').run(k, secret());
     // Before accounts, today's count was in a small file.
@@ -51,7 +52,7 @@ export function accounts({env, app: APP, head, cors}) {
     if (now - s.seen > DAY / 2) q('UPDATE sessions SET seen = ? WHERE hash = ?').run(now, hash); return {id: s.user, owner, email: s.email, name: s.name, hash, token: b ? null : t};
   }
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
-  const day = () => new Date().toISOString().slice(0, 10), used = n => q('SELECT n FROM uses WHERE day = ? AND who = ?').get(day(), n)?.n || 0, stored = u => q('SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(length(v)), 0) FROM items WHERE user = ?1) n').get(u).n, pending = (u, id) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND id != ?').get(u, id).n;
+  const day = () => new Date().toISOString().slice(0, 10), used = n => q('SELECT n FROM uses WHERE day = ? AND who = ?').get(day(), n)?.n || 0, stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
   // The owner is never counted. Everyone else shares DAILY, and a person with an account has their own limit too.
   const spend = u => u?.owner || tx(() => { const l = [['', DAILY], ...(u ? [[u.id, USER_DAILY]] : [])]; if (l.some(([w, max]) => used(w) >= max)) return false; for (const [w] of l) q('INSERT INTO uses VALUES(?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1').run(day(), w); return true; });
   const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, stored: stored(u.id), ...(u.owner ? {} : {daily: USER_DAILY, used: used(u.id), room: ROOM})}});
@@ -81,7 +82,7 @@ export function accounts({env, app: APP, head, cors}) {
   // The app trades its code here. Without the verifier that only the app holds, the code is worth nothing, and one try uses it up.
   function forApp(p) { const c = q('DELETE FROM codes WHERE hash = ? RETURNING *').get(sha(String(p.code || ''))); if (!c || Date.now() - c.made > 2 * MIN || !same(s256(String(p.verifier || '')), c.app)) throw bad('expired', 401); return session(JSON.parse(c.who)); }
   const tries = new Map(); let all = 0; setInterval(() => { tries.clear(); all = 0; }, 10 * MIN).unref();
-  function password(p, ip) { if (!PW) throw bad('password', 404); if ((tries.get(ip) || 0) >= 10 || all >= 200) throw bad('slow', 429); if (!same(String(p.password || ''), PW)) { tries.set(ip, (tries.get(ip) || 0) + 1); all++; throw bad('password', 401); } q('INSERT OR IGNORE INTO users(id, made) VALUES(\'owner\', ?)').run(Date.now()); return session({user: 'owner', proof: pwProof}); }
+  function password(p, ip) { if (!PW) throw bad('password', 404); if ((tries.get(ip) || 0) >= (all < 200 ? 10 : 1)) throw bad('slow', 429); if (!same(String(p.password || ''), PW)) { tries.set(ip, (tries.get(ip) || 0) + 1); all++; throw bad('password', 401); } q('INSERT OR IGNORE INTO users(id, made) VALUES(\'owner\', ?)').run(Date.now()); return session({user: 'owner', proof: pwProof}); }
 
   // ---------- keeping devices the same ----------
   const item = (u, k, id) => q('SELECT rev, t, v FROM items WHERE user = ? AND kind = ? AND id = ?').get(u, k, id), show = (k, id, x) => ({k, id, rev: x.rev, t: x.t, v: x.v === null ? null : JSON.parse(x.v)});
@@ -94,24 +95,30 @@ export function accounts({env, app: APP, head, cors}) {
     if (!old) { if (del) return {rev: 0}; }
     // Someone who had seen the last change always counts. Otherwise the newest one does, and a deletion only gives way to a book that is added again (1) or that comes from a device new to this account (2).
     else if (old.v === null ? del || !(saw || c.add === 2 || c.add === 1 && t > old.t) : !del && k === 'book' || !(saw || t > old.t)) return {lost: show(k, id, old)};
-    if (!del && (left.n -= v.length - (old?.v?.length || 0)) < 0) return {full: 1}; if (saw) t = Math.max(t, old.t + 1);
+    const more = (v ? Buffer.byteLength(v) : 0) - (old?.v ? Buffer.byteLength(old.v) : 0) + (old ? 0 : ROW); if (!del && more > 0 && more > left.n) return {full: 1}; left.n -= more; if (saw) t = Math.max(t, old.t + 1);
     if (del && k === 'book') { for (const o of OWN) q('DELETE FROM items WHERE user = ? AND kind = ? AND (id = ? OR id >= ? AND id < ?)').run(u, o, id, id + '/', id + '0'); trash.push(disk(u, id), ...q('DELETE FROM parts WHERE user = ? AND id = ? RETURNING sha').all(u, id).map(p => disk(u, id, p.sha))); q('DELETE FROM files WHERE user = ? AND id = ?').run(u, id); }
     return {rev: write(u, k, id, t, v)};
+  }
+  // Each device brings back the ticket from its last visit. A ticket that is newer than what is written here means that this server came back from an older copy, whatever has happened since. A device then sends everything it has.
+  function visit(u, dev, had, since, moved) {
+    const row = q('SELECT n, tick FROM devices WHERE user = ? AND dev = ?').get(u, dev), n = parseInt(had, 10) || 0; if (since > q('SELECT rev FROM users WHERE id = ?').get(u).rev || n > (row?.n || 0) || n && n === row.n && had !== row.tick) return {restored: true}; if (row && !moved) return {tick: row.tick};
+    const next = (row?.n || 0) + 1, tick = next + '.' + crypto.randomBytes(6).toString('hex'); q('INSERT INTO devices VALUES(?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = excluded.n, tick = excluded.tick, seen = excluded.seen').run(u, dev, next, tick, Date.now()); if (!row) q('DELETE FROM devices WHERE user = ? AND dev NOT IN (SELECT dev FROM devices WHERE user = ? ORDER BY seen DESC LIMIT 200)').run(u, u); return {tick};
   }
   function sync(u, p) {
     const cs = p.changes || [], since = +p.since || 0, now = Date.now(), trash = [], off = Number.isFinite(p.now) ? now - p.now : 0;
     // `off` is how far the device's clock is from ours.
-    if (!Array.isArray(cs) || cs.length > 500) throw bad('changes'); const done = cs.length ? tx(() => { const left = {n: u.owner ? Infinity : ROOM - stored(u.id)}; return cs.map(c => ({k: c?.k, id: c?.id, ...change(u.id, c && typeof c === 'object' ? {...c, t: +c.t + off} : null, now, left, trash)})); }) : []; gone(trash);
+    if (!Array.isArray(cs) || cs.length > 500) throw bad('changes'); const rev = () => q('SELECT rev FROM users WHERE id = ?').get(u.id).rev, v = typeof p.dev === 'string' && /^[\w-]{8,64}$/.test(p.dev) ? tx(() => visit(u.id, p.dev, p.tick, since, cs.length || rev() > since)) : since > rev() ? {restored: true} : {}; if (v.restored) return {now, done: [], items: [], more: false, rev: rev(), restored: true};
+    const done = cs.length ? tx(() => { const left = {n: u.owner ? Infinity : ROOM - stored(u.id)}; return cs.map(c => ({k: c?.k, id: c?.id, ...change(u.id, c && typeof c === 'object' ? {...c, t: +c.t + off} : null, now, left, trash)})); }) : []; gone(trash);
     const own = new Set(done.map(d => d.rev)), items = []; let size = 0, more = false; // What this device just sent comes back as a number only.
     for (const r of q('SELECT kind, id, rev, t, v FROM items WHERE user = ? AND rev > ? ORDER BY rev').iterate(u.id, since)) { if (items.length >= 1000 || size > 2 * MB) { more = true; break; } if (own.has(r.rev)) { items.push({k: r.kind, id: r.id, rev: r.rev}); continue; } size += r.v?.length || 0; items.push(show(r.kind, r.id, r)); }
-    return {now, done, items, more, rev: q('SELECT rev FROM users WHERE id = ?').get(u.id).rev};
+    return {now, done, items, more, rev: rev(), tick: v.tick};
   }
 
   // ---------- book files ----------
   const setFile = (u, id, f) => write(u, 'file', id, Date.now(), f && JSON.stringify(f)), sizeOf = f => { try { return fs.statSync(f).size; } catch { return 0; } };
   function begin(u, id, p) {
     if (!item(u.id, 'book', id)?.v) throw bad('gone', 404); if (q('SELECT 1 FROM files WHERE user = ? AND id = ?').get(u.id, id)) return {have: true}; if (!/^[0-9a-f]{64}$/.test(p.sha) || !Number.isInteger(p.size) || p.size < 1 || p.size > 2048 * MB) throw bad('size');
-    tx(() => { if (!u.owner && stored(u.id) + pending(u.id, id) + p.size > ROOM) throw bad('storage', 413); q('INSERT OR IGNORE INTO parts VALUES(?, ?, ?, ?, ?)').run(u.id, id, p.sha, p.size, Date.now()); }); const f = disk(u.id, id, p.sha); if (sizeOf(f) > p.size) fs.rmSync(f, {force: true}); return {at: sizeOf(f), step: STEP};
+    tx(() => { if (!u.owner && stored(u.id) + pending(u.id, id, p.sha) + p.size > ROOM) throw bad('storage', 413); q('INSERT OR IGNORE INTO parts VALUES(?, ?, ?, ?, ?)').run(u.id, id, p.sha, p.size, Date.now()); }); const f = disk(u.id, id, p.sha); if (sizeOf(f) > p.size) fs.rmSync(f, {force: true}); return {at: sizeOf(f), step: STEP};
   }
   async function piece(u, id, s, at, b) {
     const p = q('SELECT size FROM parts WHERE user = ? AND id = ? AND sha = ?').get(u.id, id, s); if (!p) throw bad('start', 409); const f = disk(u.id, id, s), have = sizeOf(f); if (at !== have) throw bad('at', 409, {at: have}); if (!b.length && have < p.size || at + b.length > p.size) throw bad('size');

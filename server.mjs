@@ -13,7 +13,8 @@ const sha = s => crypto.createHash('sha256').update(String(s)).digest(), good = 
 const APP = 'capacitor://localhost', cors = req => req.headers.origin === APP ? {'access-control-allow-origin': APP, vary: 'origin'} : {};
 const bad = new Map(); setInterval(() => bad.clear(), 6e5).unref();
 let acct; try { acct = accounts({env: {...process.env, DAILY, DATA}, app: APP, head: HEAD, cors}); } catch (e) { console.error('Gloss can’t start:', e.message); process.exit(1); }
-const from = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+// A proxy says who is asking, but only one on this machine or its own network is believed. Anyone else could make up an address.
+const NEAR = /^(::1$|f[cd]|(::ffff:)?(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.)/i, from = req => { const a = req.socket.remoteAddress || '', f = NEAR.test(a) && req.headers['x-forwarded-for']; return f ? f.split(',').pop().trim() : a; };
 
 function body(model, t, p, stream) {
   const [sys, usr] = t.make(p), content = t.audio ? [{type: 'text', text: usr}, {type: 'input_audio', input_audio: {data: p.audio, format: 'wav'}}] : usr;
