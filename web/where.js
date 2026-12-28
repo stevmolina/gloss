@@ -9,4 +9,4 @@ export const api = (p, o = {}) => fetch(server() + p, {...o, headers: {...(__APP
 // Retire the old credential without changing any library data.
 box.set('k', '');
 if (__APP__) box.set('k@' + server(), '');
-export const K = {get on() { return !!(Who.user?.owner || Who.user?.ai); }};
+export const K = {get on() { return Who.user?.owner === true; }};

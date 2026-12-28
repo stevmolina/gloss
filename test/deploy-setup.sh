@@ -1,12 +1,18 @@
 #!/bin/bash
 # One-time setup, already run on 2026-12-28: repo, secrets, DNS, Dokploy app. Safe to read, not meant to be run twice.
+# Set GLOSS_SERVER_IPV4 to the server's public IPv4 address before initial setup.
+: "${GLOSS_SERVER_IPV4:?Set GLOSS_SERVER_IPV4 before setup}"
+if ! [[ $GLOSS_SERVER_IPV4 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then exit 1; fi
+for octet in ${GLOSS_SERVER_IPV4//./ }; do
+  (( 10#$octet <= 255 )) || exit 1
+done
 set -euo pipefail; export PATH=$HOME/.local/bin:$PATH; cd ~/dev/projects/gloss; HOST=gloss.stevmolina.com; D=https://dokploy-eu.stevmolina.com/api
 gh repo view stevmolina/gloss >/dev/null 2>&1 || gh repo create stevmolina/gloss --private --description "An ebook reader that helps you understand any book" >/dev/null
 [ -d .git ] || git init -q -b main; git add -A; git commit -qm "Gloss: installable reader with real books and answers" || true; git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/stevmolina/gloss.git; git push -qu origin main; echo pushed
 doppler projects get gloss >/dev/null 2>&1 || doppler projects create gloss >/dev/null
 doppler secrets get ACCESS -p gloss -c prd --plain >/dev/null 2>&1 || printf 'ACCESS="%s"\nAI_KEY="%s"\n' "$(openssl rand -hex 12)" "$(doppler secrets get GEMINI_API_KEY -p dev-cli -c dev_personal --plain)" | doppler secrets upload -p gloss -c prd --silent /dev/stdin >/dev/null; echo secrets
 T=$(doppler secrets get CLOUDFLARE_DNS_TOKEN -p dev-cli -c dev --plain); Z=$(curl -s "https://api.cloudflare.com/client/v4/zones?name=stevmolina.com" -H "Authorization: Bearer $T" | jq -r '.result[0].id')
-[ "$(curl -s "https://api.cloudflare.com/client/v4/zones/$Z/dns_records?name=$HOST" -H "Authorization: Bearer $T" | jq '.result|length')" = 0 ] && curl -s -X POST "https://api.cloudflare.com/client/v4/zones/$Z/dns_records" -H "Authorization: Bearer $T" -H 'content-type: application/json' -d "{\"type\":\"A\",\"name\":\"$HOST\",\"content\":\"77.237.245.18\",\"proxied\":false}" | jq -c '{success,errors}'
+[ "$(curl -s "https://api.cloudflare.com/client/v4/zones/$Z/dns_records?name=$HOST" -H "Authorization: Bearer $T" | jq '.result|length')" = 0 ] && curl -s -X POST "https://api.cloudflare.com/client/v4/zones/$Z/dns_records" -H "Authorization: Bearer $T" -H 'content-type: application/json' -d "{\"type\":\"A\",\"name\":\"$HOST\",\"content\":\"$GLOSS_SERVER_IPV4\",\"proxied\":false}" | jq -c '{success,errors}'
 K=$(doppler secrets get DOKPLOY_API_KEY -p contabo-vps -c prd --plain); api(){ curl -s -m 40 -X "$1" "$D/$2" -H "x-api-key: $K" -H 'content-type: application/json' ${3:+-d "$3"}; }
 P=$(api GET project.all | jq -r '.[]|select(.name=="Gloss").projectId'); [ -n "$P" ] || api POST project.create '{"name":"Gloss","description":"Ebook reader"}' >/dev/null
 E=$(api GET project.all | jq -r '.[]|select(.name=="Gloss").environments[0].environmentId'); A=$(api GET project.all | jq -r '.[]|select(.name=="Gloss").environments[0].applications[0].applicationId // empty')

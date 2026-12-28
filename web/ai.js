@@ -1,8 +1,8 @@
 import * as db from './store.js';
 import {api, K, Who} from './where.js'; export {K};
-export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', paid: 'AI answers need a paid account.', key: 'Sign in with a paid account to use AI.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.'}[code] || 'That didn’t work.'); this.code = code; } }
+export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', owner: 'AI is only available to the server owner. You can still read and sync.', key: 'Sign in as the server owner to use AI.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.'}[code] || 'That didn’t work.'); this.code = code; } }
 export async function call(task, p = {}, onText, signal) {
-  if (!K.on) throw new AiError(Who.user ? 'paid' : 'key'); if (navigator.onLine === false) throw new AiError('offline'); let r;
+  if (!K.on) throw new AiError(Who.user ? 'owner' : 'key'); if (navigator.onLine === false) throw new AiError('offline'); let r;
   try { r = await api('/api/ai', {method: 'POST', signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({task, ...p})}); } catch (e) { if (signal?.aborted) throw e; throw new AiError('offline'); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new AiError(r.status === 401 ? Who.user ? 'out' : 'key' : j.error || 'busy'); }
   if ((r.headers.get('content-type') || '').includes('json')) return r.json();

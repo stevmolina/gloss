@@ -1,4 +1,5 @@
 // Serves the app and answers the companion's questions. Accounts and what they store are in account.mjs.
+import {planAnswer} from './chatgpt.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
 import {TASKS} from './prompts.mjs'; import {accounts} from './account.mjs';
 for (const k in process.env) if (process.env[k] === '') delete process.env[k]; // A line left empty in .env means the default.
@@ -37,12 +38,19 @@ async function ai(req, res) {
   const user = acct.who(req);
   if (!user && (bad.get(ip) || 0) > 30) return say(429, {error: 'slow'});
   if (!user) { bad.set(ip, (bad.get(ip) || 0) + 1); return say(401, {error: 'out'}); }
-  if (!user.owner && !user.paid) return say(403, {error: 'paid'});
+  if (!user.owner) return say(403, {error: 'owner'});
   if (req.method === 'GET') return say(200, {ok: true});
   let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > 4e6) return say(413, {error: 'big'}); parts.push(c); }
   let p; try { p = JSON.parse(Buffer.concat(parts)); } catch { return say(400, {error: 'json'}); }
-  const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!AI_KEY && !process.env.AI_BASE) return say(503, {error: 'none'}); if (!acct.spend(user)) return say(429, {error: 'daily'});
+  const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!AI_KEY && !process.env.AI_BASE) return say(503, {error: 'none'});
   const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = (t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]]), gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
+  const answer = await planAnswer(user, t, p, gone.signal);
+  if (gone.signal.aborted) return;
+  if (answer !== undefined) {
+    if (t.schema) return say(200, answer);
+    res.writeHead(200, {...HEAD, ...cors(req), 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store'});
+    return res.end(answer);
+  }
   for (const [m, w] of order) {
     if (gone.signal.aborted) return; if (++k === order.length && hold) await new Promise(r => setTimeout(r, Math.min(hold, 14000)));
     try {

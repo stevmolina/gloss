@@ -65,7 +65,7 @@ final class GlossUITests: XCTestCase {
         sleep(1); shot("03-sentence-held")
 
         toggle("Explain").tap()
-        see("Sign in with a paid account")
+        see("Sign in as the server owner")
         shot("04-local-reading")
     }
 

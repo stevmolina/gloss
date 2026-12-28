@@ -1,5 +1,5 @@
 // The server alone: signing in, limits, syncing, book files. It starts its own servers, a stand-in Google and a stand-in model. Usage: node test/server.mjs
-import {spawn, spawnSync} from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import {spawn} from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '..'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-')), kids = [], out = [], ok = (n, c, x = '') => out.push((c ? 'ok   ' : 'FAIL ') + n + (!c && x !== '' ? ' ' + JSON.stringify(x) : '')), wait = t => new Promise(r => setTimeout(r, t)), APP = 'capacitor://localhost', sha = b => crypto.createHash('sha256').update(b).digest('hex'), s256 = s => crypto.createHash('sha256').update(s).digest('base64url');
 const run = (a, env = {}) => { const k = spawn('node', a, {cwd: ROOT, env: {PATH: process.env.PATH, ...env}}); k.log = ''; for (const s of [k.stdout, k.stderr]) s.on('data', d => k.log += d); kids.push(k); return k; }, up = async p => { for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://localhost:${p}/health`)).ok) return; } catch {} await wait(100); } throw new Error('no server on ' + p); };
 const BASE = {AI_BASE: 'http://localhost:9390', AI_KEY: 'none', ACCESS: 'test-code', GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret', TEST_GOOGLE: 'http://localhost:9391', OWNERS: 'Owner@Example.com, work@example.org'};
@@ -20,7 +20,7 @@ const ID = n => sha('book' + n).slice(0, 16), book = (n, o) => ({k: 'book', id: 
 try {
   run(['test/fake-ai.mjs', '5'], {PORT: 9390}); run(['test/fake-google.mjs', '9391']); await wait(500);
   const D = path.join(TMP, 'a'); fs.mkdirSync(D); fs.writeFileSync(path.join(D, 'use.json'), JSON.stringify({day: new Date().toISOString().slice(0, 10), n: 3}));
-  const S = await serve(8390, {DATA: D, SIGNUPS: 'open', USER_DAILY: 3, USER_STORAGE_MB: 1, DAILY: 12, PASSWORD: 'correct horse battery'}), P2 = await serve(8391, {DATA: D, PUBLIC_URL: 'http://localhost:8390', SIGNUPS: 'open', USER_DAILY: 3, USER_STORAGE_MB: 1, DAILY: 12, PASSWORD: 'correct horse battery'});
+  const S = await serve(8390, {DATA: D, SIGNUPS: 'open', USER_STORAGE_MB: 1, PASSWORD: 'correct horse battery'}), P2 = await serve(8391, {DATA: D, PUBLIC_URL: 'http://localhost:8390', SIGNUPS: 'open', USER_STORAGE_MB: 1, PASSWORD: 'correct horse battery'});
 
   // ---- signing in with Google ----
   const a = new Web(8390); await as({email: 'owner@example.com', name: 'Steven'}); ok('Google signs the owner in', await a.google() === '/?signedin=1' && (await a.me())?.owner === true, await a.me()); ok('the session cookie is closed to scripts', /HttpOnly/.test(a.last) && /SameSite=Lax/.test(a.last)); ok('no session token is in the database', !fs.readFileSync(path.join(D, 'gloss.db')).includes(a.jar.gloss) && !fs.readFileSync(path.join(D, 'gloss.db-wal')).includes(a.jar.gloss));
@@ -41,19 +41,14 @@ try {
   const evil = {headers: {origin: 'https://evil.example'}}; ok('another site cannot sync with my cookie', (await a.post('/api/sync', {}, evil)).status === 401); ok('nor sign me out', (await a.post('/auth/out', {}, evil), !!await a.me())); ok('nor ask with my cookie', (await a.go('/api/ai', {method: 'POST', body: '{}', ...evil})).status === 401); ok('a page without our mark is refused', (await a.go('/api/sync', {method: 'POST', body: '{}', headers: {'x-gloss': ''}})).status === 401); ok('no other site may read', !(await a.go('/api/me', evil)).headers.get('access-control-allow-origin'));
 
   // ---- limits ----
-  const guest = new Web(8390); await as({email: 'guest@example.net', name: 'Guest'}); await guest.google(); const gm = await guest.me(); ok('someone else gets their own account', gm && !gm.owner && gm.acct !== (await a.me()).acct && gm.daily === 3 && gm.room === 1048576, gm);
+  const guest = new Web(8390); await as({email: 'guest@example.net', name: 'Guest'}); await guest.google(); const gm = await guest.me(); ok('someone else gets their own account', gm && !gm.owner && gm.acct !== (await a.me()).acct && gm.room === 1048576, gm);
   const anon = new Web(8390);
   ok('signed out cannot sync or ask', (await anon.post('/api/sync', {})).status === 401 && await anon.ask() === 401);
   const oldApp = await app.go('/api/ai', {method:'OPTIONS'});
   ok('old iOS owners can still ask with the obsolete header', oldApp.headers.get('access-control-allow-headers').includes('x-gloss-key') && (await app.go('/api/ai', {headers:{'x-gloss-key':'test-code'}})).status === 200);
   ok('a retired code grants nothing', (await anon.go('/api/ai', {headers: {'x-gloss-key': 'test-code'}})).status === 401);
-  ok('unpaid sync works without AI', !gm.ai && (await guest.post('/api/sync', {changes: []})).status === 200 && await guest.ask() === 403);
-  const admin = (mode, id = gm.acct.split('.')[1]) => spawnSync(process.execPath, ['paid.mjs', mode, id], {env: {DATA: D}}).status;
-  ok('cannot change owner or unknown account', admin('grant','owner') && admin('grant','missing'));
-  ok('paid access starts on an existing session', admin('grant') === 0 && (await guest.me()).ai);
-  const g = []; for (let i = 0; i < 4; i++) g.push(await guest.ask());
-  ok('paid account has its own limit', g.join() === '200,200,200,429', g);
-  ok('revocation blocks the same session', admin('revoke') === 0 && await guest.ask() === 403);
+  ok('non-owner sync works without AI', !gm.ai && (await guest.post('/api/sync', {changes: []})).status === 200 && await guest.ask() === 403);
+  ok('a legacy code cannot enable AI for another account', (await guest.go('/api/ai', {headers: {'x-gloss-key': 'test-code'}})).status === 403);
   const o = []; for (let i = 0; i < 16; i++) o.push(await a.ask()); ok('the owner never stops', o.every(x => x === 200), o); ok('the owner needs no code', await (await fetch('http://localhost:8390/api/ai')).status === 401 && (await a.go('/api/ai')).status === 200);
 
   // ---- syncing ----

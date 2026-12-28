@@ -26,8 +26,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 
 ## Accounts and sync
 
-- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. AI needs paid access (`USER_DAILY` answers per day). Old links no longer grant access. Local books merge on first sign-in.
-- **Manage AI on the server.** Run `node paid.mjs list` privately inside the app container to see non-owner account IDs and emails. Verify the ID, then run `node paid.mjs grant ACCOUNT_ID` or `node paid.mjs revoke ACCOUNT_ID`. This changes access immediately without charging anyone. Reopen Gloss to refresh the display.
+- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the server owner can request AI answers. Personal AI connections for other accounts are unavailable. Old access codes no longer work.
 - **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
@@ -49,11 +48,27 @@ Open `http://localhost:8080`, tap **Use server password** and sign in. Every set
 - **Answers** need your own `AI_KEY` (Google's Gemini), or `AI_BASE` and model names for any other OpenAI-compatible service.
 - **After a change in `.env`, or to update:** `git pull`, then `docker compose up -d --build`.
 
+### Optional ChatGPT connection for a personal server
+
+Use this preview only for the owner of an eligible open-source, personal self-hosted installation. Do not offer this connection in a paid service or to other hosted users. Keep Gemini configured. From a Mac or Linux desktop with Node 24, a browser and SSH access to Docker on your server, run this once. Replace the SSH host and container name as needed. Use `local` for Docker on this computer.
+
+```sh
+node scripts/connect-chatgpt.mjs my-server gloss-gloss-1
+```
+
+The browser returns to this computer. The command checks your identity and sends the credentials over SSH to the container. Each machine has a separate host ID. The server alone renews the session. Repeat the command with the same account if permission expires. The first listed Sol model is used unless you append a listed model slug to the command.
+
+In ChatGPT Settings → Usage, keep paid credits off and choose a low weekly limit. Only signed-in Google owners can use the plan when OWNERS is set. Otherwise the server password gives owner access, so keep it private. Owner audio and quick answers stay on the original provider. Set CHATGPT_FAST=1 to include quick text answers. Eligible requests send the selection and relevant context to OpenAI. Gloss waits for a complete answer before displaying it. On failure it sends the same request to the original provider and pauses ChatGPT attempts for a minute.
+
+Keep the private `DATA/.chatgpt` directory out of all backups and out of the web root. Reconnect after restoring on a new machine. See [OpenAI’s self-hosting guide](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
+
+### Backups
+
 Back up (the server is off for a few seconds, so the copy is whole):
 
 ```sh
 docker compose stop
-docker run --rm -v gloss_data:/data -v "$PWD":/to alpine tar czf /to/gloss-backup.tgz -C /data .
+docker run --rm -v gloss_data:/data -v "$PWD":/to alpine tar --exclude=.chatgpt -czf /to/gloss-backup.tgz -C /data .
 docker compose start
 ```
 
@@ -86,3 +101,7 @@ The same reader in a Capacitor shell, with its files inside the app. Answers, si
 Deploys from `main` with Dokploy on Contabo. Secrets are in Doppler, project `gloss`, config `prd`.
 
 The three sample books come from Project Gutenberg and are in the public domain in the US.
+
+## License
+
+The code is open source under the [MIT license](LICENSE). The sample books keep their own Project Gutenberg terms, which are inside each file.
