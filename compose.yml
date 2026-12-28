@@ -1,0 +1,22 @@
+# Your own Gloss: `docker compose up -d`, then open http://localhost:8080. Settings go in .env; see .env.example.
+name: gloss
+services:
+  gloss:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${LISTEN:-127.0.0.1:8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PASSWORD # so `PASSWORD=… docker compose up -d` works without a file
+      - PORT=8080
+      - DATA=/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # an AI server on this same computer
+    volumes:
+      - data:/data
+volumes:
+  data:

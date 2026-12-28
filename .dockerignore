@@ -6,3 +6,6 @@ dist-app
 build-ios
 ios
 .github
+.env*
+compose.yml
+README.md
