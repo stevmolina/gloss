@@ -41,7 +41,8 @@ final class GlossUITests: XCTestCase {
 
     /// A start is covered until the page knows the notch. The tests can see through the cover, but a tap is lost there.
     private func pageReady() {
-        let below = expectation(for: NSPredicate { _, _ in self.app.buttons["Change the look"].frame.minY > 50 }, evaluatedWith: nil)
+        let bar: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 24 : 50 // An iPad has no notch.
+        let below = expectation(for: NSPredicate { _, _ in self.app.buttons["Change the look"].frame.minY > bar }, evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [below], timeout: 8), .completed, "the page must start below the status bar")
         sleep(1)
     }
@@ -115,6 +116,59 @@ final class GlossUITests: XCTestCase {
         app.buttons["Add a book"].firstMatch.tap(); sleep(1)
         app.buttons["Choose a file"].tap(); sleep(4); shot("17-file-picker")
         print(app.debugDescription)
+    }
+
+    /// iPad only: two pages when it lies on its side, the answer beside the sentence, and turns that lose nothing.
+    func testPad() {
+        let turn = { (o: UIDeviceOrientation) in XCUIDevice.shared.orientation = o; sleep(3) }
+        let foot = { () -> String in self.see("in this chapter"); return self.has("in this chapter").label }
+        turn(.portrait)
+        app.launch(); see("Read anything."); pageReady(); shot("20-pad-first-start")
+        app.open(URL(string: "gloss://key?k=test-code")!); see("The companion is on."); sleep(4)
+        openAnyBook()
+        app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1); shot("21-pad-portrait")
+        let place = foot()
+
+        turn(.landscapeLeft); shot("22-pad-two-pages")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        turn(.portrait); XCTAssertEqual(foot(), place, "a turn and back must keep the page")
+
+        // Upright: the actions stand by the sentence, the answer comes from below.
+        at(0.5, 0.35).press(forDuration: 1.2)
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); sleep(1); shot("23-pad-portrait-held")
+        XCTAssertLessThan(toggle("Explain").frame.midY, app.frame.height * 0.7, "the actions must be near the sentence")
+        toggle("Explain").tap(); see("The rest of it."); sleep(1); shot("24-pad-portrait-answer")
+
+        // On its side with the answer open: the panel takes the right half and the answer is still there.
+        turn(.landscapeLeft); shot("25-pad-answer-turned")
+        XCTAssertTrue(has("The rest of it.").exists, "the turn lost the answer")
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.exists); XCTAssertGreaterThan(close.frame.minX, app.frame.width / 2)
+        close.tap(); sleep(1); XCTAssertFalse(toggle("Explain").exists, "the panel must close")
+
+        // A sentence on the right page.
+        at(0.75, 0.35).press(forDuration: 1.2)
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); sleep(1); shot("26-pad-right-page-held")
+        XCTAssertFalse(app.menuItems["Copy"].exists || app.menuItems["Look Up"].exists, "the iOS text menu must stay away")
+        toggle("Explain").tap(); see("The rest of it."); sleep(1); shot("27-pad-answer-beside")
+        XCTAssertGreaterThan(toggle("Explain").frame.minX, app.frame.width / 2)
+
+        // The real keyboard must not hide the question, and a turn must not lose it.
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Who is Filby?"); sleep(1); shot("28-pad-keyboard")
+        let keys = app.keyboards.firstMatch
+        func inSight() { if keys.exists { XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY + 1, "the keyboard hides the question") } }
+        inSight()
+        print("keyboard on screen: \(keys.exists) \(keys.exists ? keys.frame : .zero) field \(field.frame)")
+        XCTAssertGreaterThanOrEqual(toggle("Explain").frame.minY, 0, "the keyboard pushed the panel off the screen")
+        turn(.portrait); shot("29-pad-question-turned")
+        XCTAssertEqual(field.value as? String, "Who is Filby?", "the turn lost the question"); inSight()
+        turn(.landscapeLeft); shot("29b-pad-question-turned-back")
+        XCTAssertGreaterThan(toggle("Explain").frame.minX, app.frame.width / 2, "two pages must stay while typing")
+        XCTAssertGreaterThanOrEqual(toggle("Explain").frame.minY, 0)
+        XCTAssertEqual(field.value as? String, "Who is Filby?"); inSight()
+        app.terminate(); app.launch(); sleep(3); shot("30-pad-library"); see("Continue reading")
+        turn(.portrait); shot("31-pad-library-portrait")
     }
 
     private func openAnyBook() {

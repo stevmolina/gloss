@@ -61,6 +61,19 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
 
     override func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(opened(_:)), name: .capacitorOpenURL, object: nil)
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        // The second one counts after a turn, when the page has its new size.
+        for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: name, object: nil)
+        }
+    }
+
+    /// How much of the page the keyboard covers. A floating keyboard covers nothing: the person can move it.
+    @objc private func keyboard(_ note: Notification) {
+        guard let view = webView, let screen = view.window?.screen, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let keys = view.convert(end, from: screen.coordinateSpace), docked = keys.maxY >= view.bounds.height - 1
+        let hidden = note.name == UIResponder.keyboardWillHideNotification || !docked
+        notifyListeners("keyboard", data: ["height": hidden ? 0 : max(0, view.bounds.height - keys.minY)])
     }
 
     /// A gloss:// link or a book from another app. It waits until the page asks for it, so a cold start loses nothing.
