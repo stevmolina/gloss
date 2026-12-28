@@ -1,4 +1,5 @@
-import {today,schedule} from './review.js';
+import {labelTask,drill,sourceHtml} from './drill.js';
+import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, bind} from './viz.js'; import {call, check, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -109,9 +110,26 @@ async function refreshReview() {
     const prefix = id + '/review/';
     return (await db.under('ans', prefix)).map(([key,v]) => [prefix + key, v]);
   }));
+  const entries = rows.flat(), sources = new Map();
+  for (const [key,v] of entries.filter(([,v]) => valid(v)).sort((a,b) => a[1].due-b[1].due)) {
+    if (version !== reviewVersion) return;
+    if (sources.size === 3) break;
+    if (v.retired || v.due > day() || !v.quote) continue;
+    const id = key.slice(0,16), b = BOOKS[id];
+    if (!b || b.away) continue;
+    const section = (await db.sec(id,v.s))?.text;
+    if (!section) continue;
+    const k = v.kept && KEPT.find(k => k.id === v.kept && k.b === id && k.s === v.s);
+    if (v.kept && !k) continue;
+    const a = k ? k.a : v.a ?? section.indexOf(v.quote);
+    const z = a + v.quote.length;
+    if (!Number.isInteger(a) || a < 0 || section.slice(a,z).replace(/\n/g,' ') !== v.quote.replace(/\n/g,' ')) continue;
+    if (!k && v.a == null && section.lastIndexOf(v.quote) !== a) continue;
+    sources.set(v,sourceHtml(b,section,a,z,'Read in context'));
+  }
   const slot = $('#reviewSlot');
   if (!slot || version !== reviewVersion) return;
-  const cards = today(rows.flat().filter(([,v]) => !v?.kept || KEPT.some(k => k.id === v.kept)), BOOKS);
+  const cards = today(entries, BOOKS, v => sources.has(v)).map(([key,v]) => [key,v,sources.get(v)]);
   slot.innerHTML = cards.length ? '<button class="next" data-a="review">Review ' + cards.length + (cards.length === 1 ? ' question' : ' questions') + chev + '</button>' : '';
   slot.cards = cards;
 }
@@ -122,23 +140,23 @@ function midnight() {
 }
 midnight();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'lib') refreshReview(); });
-async function missed(x) {
-  const id = S.book, s = x.source ?? S.s;
-  const r = proofOf(x.quote);
-  const passage = x.source != null ? x.quote : r && r[1] <= endOfPage() ? text.slice(...r) : '';
+function missed(x) {
+  if (x.quote && !/^which (of these|of the following|one)\s*\??$/i.test(x.q.trim())) S.quiz.misses.push(x);
+}
+async function saveMiss(id,x) {
+  const s = x.source;
   const key = id + '/review/' + await hashOf(new TextEncoder().encode(s + '/' + x.q).buffer);
-  await putAns(key, schedule({s, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:passage}, false));
-  if (S.view === 'lib') refreshReview();
+  await putAns(key, schedule({s, a:x.a, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:x.quote}, false));
 }
 function reviewCard(mode) {
-  const [key,v] = queue[0], b = BOOKS[key.slice(0,16)];
+  const [key,v,source] = queue[0], b = BOOKS[key.slice(0,16)];
   if (!b) return closeSheet();
   const options = v.options.map((o,i) => '<button data-a="reveal" data-n="' + i + '">' + esc(o) + '</button>').join('');
   put('', '<div class="practice"><p class="muted">' + esc(b.t) + '</p><h3 class="serif">' + esc(v.q) + '</h3>' +
     (mode === 'answer' ? '<p class="say">' + esc(v.options[v.answer]) + '</p><p>' + esc(v.why) + '</p>' +
       (v.quote && v.quote !== v.options[v.answer] ? '<blockquote class="serif">' + esc(v.quote) + '</blockquote>' : '') +
-      '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div>' :
-      (!v.kept && mode === 'choices' ? '<div class="opts">' + options + '</div>' : v.kept ? '' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
+      source + '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div><button class="quiet" data-a="grade" data-retire="1">Retire question</button>' :
+      '<p class="muted">Try saying it aloud first.</p>' + (!v.kept && mode === 'choices' ? '<div class="opts">' + options + '</div>' : v.kept ? '' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
       '<button class="btn" data-a="reveal">Show answer</button>') + '</div>');
   grow();
 }
@@ -160,7 +178,7 @@ function lib() {
 function look(k, th) { const nt = /dusk|night/.test(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; S.theme = dev.dataset.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; const bg = L_().t.find(x => x[0] === S.theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, /dusk|night/.test(S.theme)); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
 function kept() {
   const l = [...KEPT].sort((a, b) => b.when - a.when), el = $('#kept'), src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
-  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.why ? k.link.why + ' ' : '')}${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
+  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
   el.innerHTML = `<h1>Kept</h1>${l.length ? `<button class="quiet out" data-a="out">${I(IC.share)}Take these with you</button>` : ''}${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}${l.length ? '' : `<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`}`;
 }
 async function openBook(id, from, then) { closeSheet(); if (BOOKS[id].away && !await bring(id)) return; const c = from && (from.matches('.cover') ? from : $('.cover', from) || $('.hero .cover')); let cl;
@@ -267,7 +285,17 @@ const LENS = {
   async translate() { out().innerHTML = wait(); const t = S.t = await thread(), whole = big(), sel = S.sel, ss = sents().filter(s => whole ? s.p === sents()[sentAt(sel[0])].p : s.z > sel[0] && s.a < sel[1]), exact = !whole && ss.length === 1 && (sel[0] > ss[0].a || sel[1] < ss[0].z), src = exact ? [{a: sel[0], z: sel[1]}] : ss, key = (whole ? 'W' : 'S') + S.lang, sel2 = `<label class="lsel">${whole ? 'The whole paragraph, in ' : 'In '}<select data-c="lang" aria-label="Translate into">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`; t.tr ??= {};
     const show = (raw, end) => { if (!here(t, 'translate') || big() !== whole) return; const m = {}; for (const l of raw.split('\n')) { const x = l.match(/^\s*(\d+)\s*[|.)]\s*(.+)/); if (x) m[x[1]] = x[2]; else if (src.length === 1 && l.trim() && !/^\s*\d+\s*\|?\s*$/.test(l)) m[1] = l; } out().innerHTML = whole ? `${sel2}${src.map((s, i) => { const on = s.z > sel[0] && s.a < sel[1]; return `<button class="par${on ? ' on' : ''}" data-a="psel" data-n="${s.a}" aria-pressed="${on}"><span class="serif" lang="${S.lang}"><i>${esc(m[i + 1] || '…')}</i></span><small>${esc(text.slice(s.a, s.z))}</small></button>`; }).join('')}` : `<p class="say serif" lang="${S.lang}" style="font-size:19.5px">${src.map((_, i) => esc(m[i + 1] || '')).join(' ')}</p>${sel2}`; if (end) grow(); };
     if (t.tr[key]) return show(t.tr[key], 1); try { const r = await call('translate', {...ctx(), to: LANGS[S.lang], sents: src.map(s => text.slice(s.a, s.z))}, s => { show(s); grow(); }); t.tr[key] = r; keepT(t); show(r, 1); } catch (e) { if (here(t, 'translate')) { out().innerHTML = fail(e); grow(); } } },
-  async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(); try { t.viz ??= await call('visualize', {...ctx(), again: S.again || ''}); S.again = ''; keepT(t); } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; out().innerHTML = draw(t.viz) + `<button class="chip" data-a="redraw">${t.viz.kind === 'none' ? 'Draw it anyway' : 'Try another picture'}</button>`; bind(out(), t.viz); grow(); },
+  async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(); try { t.viz ??= await call('visualize', {...ctx(), again: S.again || ''}); S.again = ''; keepT(t); } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; out().innerHTML = draw(t.viz) + `<button class="chip" data-a="redraw">${t.viz.kind === 'none' ? 'Draw it anyway' : 'Try another picture'}</button>`; bind(out(), t.viz);
+    const task = S.sel && S.sel[0] >= 0 && S.sel[0] < S.sel[1] && S.sel[1] <= endOfPage() && labelTask(t.viz,quote());
+    if (task) {
+      const button = document.createElement('button');
+      button.className = 'next';
+      button.textContent = 'Practice a label';
+      const source = quote();
+      button.onclick = () => drill(dev,task.html,'<h3>' + esc(task.answer) + '</h3><blockquote class="serif">' + esc(source) + '</blockquote>');
+      out().prepend(button);
+    }
+    grow(); },
   async connect() {
     const t = S.t = await thread();
     if (!here(t,'connect')) return;
@@ -328,7 +356,22 @@ async function streamInto(el, key, task, p, fmt = rich) { function complete(valu
   const c = await db.get('ans', key); const ok = () => el.isConnected; if (c) { if (ok()) { complete(c); } return c; } try { const r = await call(task, typeof p === 'function' ? await p() : p, s => { if (ok()) { el.innerHTML = fmt(s); grow(); } }); putAns(key, r); if (ok()) { complete(r); } return r; } catch (e) { if (ok()) { el.innerHTML = fail(e, 'redo'); S.redo = () => { el.innerHTML = wait(); streamInto(el, key, task, p, fmt); }; grow(); } } }
 const lines = s => `<ul class="tk">${s.trim().split('\n').filter(l => l.trim()).map(l => `<li>${esc(l.replace(/^[\s\-•*\d.)]+/, ''))}</li>`).join('')}</ul>`;
 const readText = async () => { const o = endOfPage(), t = text.slice(0, o); if (t.length > 2500 || !S.s) return t; const p = await db.sec(S.book, S.s - 1); return (p?.text.slice(-12000) || '') + t; };
-const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea>${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
+async function compareSources(k) {
+  if (!k?.link || !k.link.why || k.text === k.link.text) return;
+  const sources = [];
+  for (const x of [k,k.link]) {
+    const b = BOOKS[x.b];
+    if (!b || b.away || ![x.s,x.a,x.z].every(Number.isSafeInteger) || x.s < 0 || x.a < 0 || x.a >= x.z) return;
+    const edge = x.b === k.b ? {s:k.s,o:k.a} : b.pos;
+    if (x !== k && !b.seen?.[x.s] && !(edge && (x.s < edge.s || x.s === edge.s && x.z <= edge.o)) &&
+        !KEPT.some(note => note.b === x.b && note.s === x.s && note.a === x.a && note.z === x.z)) return;
+    const section = (await db.sec(x.b,x.s))?.text;
+    if (!section || x.z > section.length || section.slice(x.a,x.z).replace(/\n/g,' ') !== x.text) return;
+    sources.push(sourceHtml(b,section,x.a,x.z,sources.length ? 'Second passage' : 'First passage'));
+  }
+  return sources.join('');
+}
+const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
   study() {
@@ -378,7 +421,7 @@ const KINDS = {
         }
         await putAns(key,q);
       }
-      if (el.isConnected) { S.quiz = {q,i:0,right:0,cards}; quizAt(); }
+      if (el.isConnected) { S.quiz = {q,i:0,right:0,cards,misses:[],book:b.id}; quizAt(); }
     } catch (e) { if (el.isConnected) { el.innerHTML = fail(e,'quiz'); grow(); } }
   },
   own() { put('', `<h3>In your own words</h3><p class="muted" style="margin-bottom:12px">Explain what you just read as if to a friend. You’ll hear what you got and what’s missing.</p><form data-f="own"><textarea name="q" rows="5" aria-label="Your explanation" placeholder="It’s about…"></textarea><div class="row-a"><button type="button" class="quiet" data-a="mic">${I(IC.mic, ' class="sm"')}Say it</button><button class="btn">Check it</button></div></form><div id="ow"></div>`); },
@@ -397,7 +440,7 @@ function askView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('
 // Quotes come back with small differences (curly marks, an ellipsis). Only a piece that is really in the text counts.
 const plain = s => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[—–]/g, '-').replace(/\s/g, ' ');
 const proofOf = (q,passage=text) => { const t = plain(passage); for (const f of plain(q || '').split(/\s*(?:\.\.\.|…)\s*/).map(x => x.trim()).filter(x => x.length > 18).sort((a, b) => b.length - a.length)) { const o = t.indexOf(f); if (o >= 0) return [o, o + f.length]; } return null; };
-function quizAt() { const {q, i, right} = S.quiz, el = $('#qz'), x = q[i]; if (!el) return; if (!x) { el.innerHTML = `<p class="say">${right === q.length ? 'All of them. You’ve got this chapter.' : right ? `${right} of ${q.length}. The ones you missed are worth another look.` : 'None this time. Try the recap, then read the chapter’s last pages again.'}</p><button class="next" data-a="own" style="margin-top:14px">Say it in my own words${chev}</button><button class="btn" style="margin-top:12px" data-a="close">Back to the book</button>`; grow(); return; }
+function quizAt() { const {q, i, right} = S.quiz, el = $('#qz'), x = q[i]; if (!el) return; if (!x) { el.innerHTML = `<p class="say">${right === q.length ? 'All of them. You’ve got this chapter.' : right ? `${right} of ${q.length}. The ones you missed are worth another look.` : 'None this time. Try the recap, then read the chapter’s last pages again.'}</p>${S.quiz.misses.length ? '<button class="btn" data-a="saveMisses">Review tomorrow (' + S.quiz.misses.length + ')</button>' : ''}<button class="next" data-a="own" style="margin-top:14px">Say it in my own words${chev}</button><button class="btn" style="margin-top:12px" data-a="close">Back to the book</button>`; grow(); return; }
   if (S.quiz.cards) {
     el.innerHTML = '<div class="practice"><p class="say">' + esc(x.q) + '</p><button class="btn" data-a="flip">Show answer</button></div>';
     body.scrollTop=0; grow(); return;
@@ -447,6 +490,15 @@ const A = {
   },
   explainLink() { LENS.explainLink(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
+  async contrast(button) {
+    const k = KEPT.find(x => x.id === button.dataset.id);
+    const sources = await compareSources(k);
+    if (!button.isConnected) return;
+    if (!sources) return toast('Couldn’t verify both passages in what you’ve read');
+    const quotes = [k,k.link].map(x => '<blockquote class="serif">' + esc(x.text) + '</blockquote>').join('');
+    drill(dev,'<h3>How do these two passages differ?</h3>' + quotes,
+      '<h3>Saved connection</h3><p>' + esc(k.link.why) + '</p>' + sources);
+  },
   makeCard(b) { open('makeCard','full',KEPT.find(k => k.id === b.dataset.id)); },
   async saveCard(b) {
     const k = S.arg, input = $('#prompt'), phrase = input.value.trim(), hide = b.dataset.hide;
@@ -466,11 +518,20 @@ const A = {
     reviewCard('answer');
     if (b.dataset.n != null) $('.practice .muted').textContent = (+b.dataset.n === queue[0][1].answer ? 'That’s right' : 'Take another look');
   },
+  async saveMisses(b) {
+    const {book,misses} = S.quiz;
+    b.disabled = true;
+    try {
+      await Promise.all(misses.map(x => saveMiss(book,x)));
+      b.textContent = 'Saved for tomorrow';
+      if (S.view === 'lib') refreshReview();
+    } catch { b.disabled = false; toast('Couldn’t save. Try again.'); }
+  },
   async grade(b) {
     const current = queue, [id,v] = current[0];
     $$('.practice button').forEach(el => el.disabled = true);
     try {
-      await putAns(id, {...schedule(v, !!b.dataset.got), seen:true});
+      await putAns(id, {...schedule(v, !!b.dataset.got), seen:true, retired:!!b.dataset.retire});
       refreshReview();
       if (current !== queue || S.kind !== 'review') return;
       current.shift();
@@ -496,8 +557,8 @@ const A = {
       '</p><button class="qsrc serif" data-a="proof">' + esc(x.quote) + '</button><div class="row-a"><button class="quiet" data-a="rateCard">Again</button><button class="btn" data-got="1" data-a="rateCard">Got it</button></div></div>';
     grow();
   },
-  rateCard(b) { if (b.dataset.got) S.quiz.right++; else missed(S.quiz.q[S.quiz.i]).catch(()=>toast('Couldn’t save')); A.nextq(); }, own: () => open('own', 'full'),
-  ans(b) { const z = S.quiz, x = z.q[z.i], n = +b.dataset.n, ok = n === x.answer; if (!z.tried) { z.tried = 1; if (ok) z.right++; else missed(x).catch(() => toast('Couldn’t save this question')); } b.classList.add(ok ? 'y' : 'n'); if (!ok) { b.disabled = true; $('#fb').innerHTML = '<p class="say" style="font-size:17px;margin-top:14px">Not that one. Have another go.</p>'; grow(); return; } $$('.opts button', body).forEach(o => o.disabled = true); $('#fb').innerHTML = `<p class="say" style="font-size:17px;margin:16px 0">${esc(x.why)}</p><button class="qsrc serif" data-a="proof">“${esc(x.quote)}”</button><button class="btn" data-a="nextq">${z.i < z.q.length - 1 ? 'Next question' : 'Finish'}</button>`; grow(); setTimeout(() => $('#fb')?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'nearest'}), 300); },
+  rateCard(b) { if (b.dataset.got) S.quiz.right++; else missed(S.quiz.q[S.quiz.i]); A.nextq(); }, own: () => open('own', 'full'),
+  ans(b) { const z = S.quiz, x = z.q[z.i], n = +b.dataset.n, ok = n === x.answer; if (!z.tried) { z.tried = 1; if (ok) z.right++; else missed(x); } b.classList.add(ok ? 'y' : 'n'); if (!ok) { b.disabled = true; $('#fb').innerHTML = '<p class="say" style="font-size:17px;margin-top:14px">Not that one. Have another go.</p>'; grow(); return; } $$('.opts button', body).forEach(o => o.disabled = true); $('#fb').innerHTML = `<p class="say" style="font-size:17px;margin:16px 0">${esc(x.why)}</p><button class="qsrc serif" data-a="proof">“${esc(x.quote)}”</button><button class="btn" data-a="nextq">${z.i < z.q.length - 1 ? 'Next question' : 'Finish'}</button>`; grow(); setTimeout(() => $('#fb')?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'nearest'}), 300); },
   nextq() { S.quiz.i++; S.quiz.tried = 0; quizAt(); }, proof() { const x = S.quiz.q[S.quiz.i]; jump({b:S.book,s:x.source,o:x.a,z:x.z}); },
   theme: b => { S.theme = b.dataset.k; look(S.look, S.theme); KINDS[S.kind](); saveSet(); }, look: () => open('look', 'half'), setlook: b => { look(b.dataset.k); saveSet(); }, expand: () => snapTo(big() ? S.prev || 'half' : 'screen'),
   psel(b) { const s = sents()[sentAt(+b.dataset.n)]; light(s.a, s.z); if (!onPage().length) go(pageOf(s.a), false); const y = body.scrollTop; $$('.par', body).forEach(p => { p.classList.toggle('on', p === b); p.setAttribute('aria-pressed', p === b); }); body.scrollTop = y; },
