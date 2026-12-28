@@ -39,14 +39,18 @@ final class GlossUITests: XCTestCase {
         sleep(2)
     }
 
+    /// A start is covered until the page knows the notch. The tests can see through the cover, but a tap is lost there.
+    private func pageReady() {
+        let below = expectation(for: NSPredicate { _, _ in self.app.buttons["Change the look"].frame.minY > 50 }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [below], timeout: 8), .completed, "the page must start below the status bar")
+        sleep(1)
+    }
+
     func test1ReadHoldAndAsk() {
         app.launch()
         see("Read anything.")
         XCTAssertFalse(has("Home Screen").exists, "the app must not ask to be installed")
-        // A first start is covered until the page knows the notch, but the tests can see through the cover.
-        let below = expectation(for: NSPredicate { _, _ in self.app.buttons["Change the look"].frame.minY > 50 }, evaluatedWith: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [below], timeout: 8), .completed, "the page must start below the status bar")
-        sleep(1); shot("01-library")
+        pageReady(); shot("01-library")
         openFirstBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
         shot("02-page")
@@ -93,7 +97,7 @@ final class GlossUITests: XCTestCase {
     }
 
     func test4DarkLandscapeAndListen() {
-        app.launch()
+        app.launch(); pageReady()
         app.buttons["Change the look"].tap(); sleep(1); shot("11-looks")
         toggle("Dark").tap(); sleep(1)
         app.terminate(); app.launch(); shot("12-dark-launch"); sleep(2); shot("13-dark-library")
@@ -107,7 +111,7 @@ final class GlossUITests: XCTestCase {
     }
 
     func test5AddABook() {
-        app.launch()
+        app.launch(); pageReady()
         app.buttons["Add a book"].firstMatch.tap(); sleep(1)
         app.buttons["Choose a file"].tap(); sleep(4); shot("17-file-picker")
         print(app.debugDescription)
