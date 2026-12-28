@@ -121,7 +121,7 @@ final class GlossUITests: XCTestCase {
     /// iPad only: two pages when it lies on its side, the answer beside the sentence, and a turn that loses nothing.
     func testPad() {
         let turn = { (o: UIDeviceOrientation) in XCUIDevice.shared.orientation = o; sleep(3) }
-        let foot = { self.has("in this chapter").label }
+        let foot = { () -> String in self.see("in this chapter"); return self.has("in this chapter").label }
         turn(.portrait)
         app.launch(); see("Read anything."); pageReady(); shot("20-pad-first-start")
         app.open(URL(string: "gloss://key?k=test-code")!); see("The companion is on."); sleep(4)
