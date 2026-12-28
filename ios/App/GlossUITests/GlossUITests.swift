@@ -195,7 +195,18 @@ final class GlossUITests: XCTestCase {
         app.launch(); pageReady()
         app.buttons["Change the look"].tap(); sleep(1); shot("11-looks")
         toggle("Dark").tap(); sleep(1)
-        app.terminate(); app.launch(); shot("12-dark-launch"); sleep(2); shot("13-dark-library")
+        app.terminate(); app.launch(); shot("12-dark-launch")
+        // The library can still be blank after the app reports idle on relaunch.
+        let read = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Continue reading'")).firstMatch
+        let ready = expectation(for: NSPredicate { _, _ in
+            read.exists && read.isHittable
+        }, evaluatedWith: read)
+        guard XCTWaiter.wait(for: [ready], timeout: 20) == .completed else {
+            shot("failed-dark-library")
+            XCTFail("No reading button became tappable after dark-mode relaunch")
+            return
+        }
+        shot("13-dark-library")
         openAnyBook()
         at(0.5, 0.4).tap(); sleep(1); shot("14-dark-controls")
         button("Listen").tap(); sleep(3); shot("15-listening")
