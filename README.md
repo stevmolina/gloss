@@ -26,7 +26,8 @@ The layout follows the size of the window, not the device. Under 700 points it i
 
 ## Accounts and sync
 
-- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library, `USER_DAILY` answers a day and `USER_STORAGE_MB` of space. The `ACCESS` code gives answers only, never an account.
+- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. AI needs paid access (`USER_DAILY` answers per day). Old links no longer grant access. Local books merge on first sign-in.
+- **Manage AI on the server.** Run `node paid.mjs list` privately inside the app container to see non-owner account IDs and emails. Verify the ID, then run `node paid.mjs grant ACCOUNT_ID` or `node paid.mjs revoke ACCOUNT_ID`. This changes access immediately without charging anyone. Reopen Gloss to refresh the display.
 - **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
@@ -40,10 +41,10 @@ cp .env.example .env      # then write a PASSWORD in it
 docker compose up -d
 ```
 
-Open `http://localhost:8080`, tap the person at the top and sign in with the password. Every setting is explained in `.env.example`.
+Open `http://localhost:8080`, tap **Use server password** and sign in. Every setting is explained in `.env.example`.
 
 - **Phones and other computers** need an `https` address: browsers only store books on a secure page. Put any proxy with a certificate in front, for example `caddy reverse-proxy --from gloss.example.com --to localhost:8080`, and set `PUBLIC_URL=https://gloss.example.com`.
-- **The iPhone and iPad app:** tap the person, then Server, and write that address.
+- **The iPhone and iPad app:** tap **Use your own server**, and write that address.
 - **Google instead of a password:** fill in the Google lines and `OWNERS` in `.env`. The redirect address is `PUBLIC_URL/auth/google/callback`.
 - **Answers** need your own `AI_KEY` (Google's Gemini), or `AI_BASE` and model names for any other OpenAI-compatible service.
 - **After a change in `.env`, or to update:** `git pull`, then `docker compose up -d --build`.
@@ -68,16 +69,16 @@ Devices that are ahead of a restored copy send it what it is missing.
 
 ## Work on it
 
-Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/?k=test-code`.
+Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/`.
 
-Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web]` (two and three devices with one account). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
+Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
 
 ## iPhone and iPad app
 
 The same reader in a Capacitor shell, with its files inside the app. Answers, sign-in and sync go to the live server, or to the one chosen in the app; a server lets in the app's origin (`capacitor://localhost`) and no other site.
 
 - `node build.mjs app` writes `dist-app`; `scripts/ios.sh web` also copies it into `ios/`.
-- `gloss://key?k=CODE` switches the companion on. EPUBs arrive through Share or "Open in".
+- EPUBs arrive through Share or "Open in".
 - `.github/workflows/ios.yml` has two parts. **Check** drives the app on an iPhone and an iPad simulator against this repo's own server and a stand-in model, and saves screenshots. It runs when a pull request opens, when it gets the label `ios`, or by hand. **Release** signs the app and uploads it to TestFlight, on a push to `main` that touches the app, or by hand.
 - Release needs these repository secrets: `APPLE_IOS_P12` and `APPLE_IOS_PROFILE` (base64), `APPLE_P12_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
 - Reading aloud stops when the screen locks: iOS stops a web page's voice there.

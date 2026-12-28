@@ -49,6 +49,9 @@ final class GlossUITests: XCTestCase {
 
     func test1ReadHoldAndAsk() {
         app.launch()
+        see("Continue with Google")
+        sleep(2); shot("00-welcome")
+        app.buttons["Read without an account"].tap()
         see("Read anything.")
         XCTAssertFalse(has("Home Screen").exists, "the app must not ask to be installed")
         pageReady(); shot("01-library")
@@ -61,30 +64,14 @@ final class GlossUITests: XCTestCase {
         XCTAssertFalse(app.menuItems["Copy"].exists || app.menuItems["Look Up"].exists, "the iOS text menu must stay away")
         sleep(1); shot("03-sentence-held")
 
-        // Without a code the app says so and offers the place to type it.
         toggle("Explain").tap()
-        XCTAssertTrue(button("Switch it on").waitForExistence(timeout: 5)); button("Switch it on").tap()
-        let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("test-code"); sleep(1); shot("04-code")
-        field.typeText("\n")
-        see("The companion is on.")
-
-        // The first words must show while the rest is still being written.
-        sleep(1); at(0.5, 0.35).press(forDuration: 0.8)
-        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); toggle("Explain").tap()
-        see("First words of the answer.")
-        XCTAssertFalse(has("The rest of it.").exists, "the answer arrived in one piece")
-        see("The rest of it.")
-        sleep(1); shot("05-answer")
+        see("Sign in with a paid account")
+        shot("04-local-reading")
     }
 
-    func test2CodeFromALink() {
-        app.launch(); app.terminate()
-        app.open(URL(string: "gloss://key?k=wrong")!)
-        see("That code doesn’t work.", within: 25); shot("06-wrong-code-cold-start")
-        sleep(4)
-        app.open(URL(string: "gloss://key?k=test-code")!)
-        see("The companion is on."); shot("07-code-while-running")
+    func test2SkipPersists() {
+        app.launch(); see("The Time Machine")
+        XCTAssertFalse(app.buttons["Read without an account"].exists)
     }
 
     func test3BookFromAnotherApp() {
@@ -122,22 +109,27 @@ final class GlossUITests: XCTestCase {
     func test6SignIn() {
         app.launch(); pageReady()
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        app.buttons["Account"].tap(); see("Your books on every device"); sleep(1); shot("40-sign-in")
+        app.buttons["Sign in"].firstMatch.tap(); see("Your books on every device"); sleep(1); shot("40-sign-in")
 
         // Closing the system's window is quiet and leaves everything as it was.
-        app.buttons["Sign in with Google"].tap()
+        app.buttons["Continue with Google"].tap()
         XCTAssertTrue(system.buttons["Cancel"].waitForExistence(timeout: 15)); shot("41-google-asks"); system.buttons["Cancel"].tap()
-        sleep(2); XCTAssertTrue(app.buttons["Sign in with Google"].isHittable); XCTAssertFalse(has("That didn’t work").exists)
+        sleep(2); XCTAssertTrue(app.buttons["Continue with Google"].isHittable); XCTAssertFalse(has("That didn’t work").exists)
 
-        app.buttons["Sign in with Google"].tap()
+        app.buttons["Continue with Google"].tap()
         XCTAssertTrue(system.buttons["Continue"].waitForExistence(timeout: 15)); system.buttons["Continue"].tap()
-        see("No limit", within: 25); see("owner@example.com"); see("Just now", within: 40); shot("42-signed-in")
+        openAccount(); see("No limit", within: 25); see("owner@example.com"); see("Just now", within: 40); shot("42-signed-in")
 
         app.buttons["Sign out"].tap(); see("Your books and notes are still here.")
         XCTAssertTrue(button("The Time Machine").exists || has("The Time Machine").exists, "signing out must keep the books"); sleep(4)
-        app.buttons["Account"].tap()
-        signInWithPassword(); see("No limit", within: 25); see("Just now", within: 40); sleep(1); shot("43-password-signed-in")
-        app.terminate(); app.launch(); sleep(3); app.buttons["Account"].tap(); see("Sync now"); shot("44-still-signed-in-after-a-restart")
+        app.buttons["Sign in"].firstMatch.tap()
+        signInWithPassword(); openAccount(); see("No limit", within: 25); see("Just now", within: 40); sleep(1); shot("43-password-signed-in")
+        app.terminate(); app.launch(); sleep(3); openAccount(); see("Sync now"); shot("44-still-signed-in-after-a-restart")
+    }
+
+    private func openAccount() {
+        XCTAssertTrue(app.buttons["Synced"].waitForExistence(timeout: 40))
+        app.buttons["Synced"].tap()
     }
 
     private func signInWithPassword() {
@@ -148,10 +140,10 @@ final class GlossUITests: XCTestCase {
     /// iPad only, after the iPhone: a new device signs in, gets the books, opens one at the same place, and answers work without a code.
     func testPadSignIn() {
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.launch(); see("Read anything."); pageReady(); shot("50-pad-new-device")
-        app.buttons["Account"].tap(); see("Your books on every device"); sleep(1); shot("51-pad-sign-in")
-        signInWithPassword(); see("No limit", within: 25)
-        app.buttons["Close"].tap(); see("Frankenstein", within: 40); see("Meditations"); sleep(4); shot("52-pad-library-arrived")
+        app.launch(); see("Continue with Google"); sleep(2); shot("50-pad-new-device")
+        app.buttons["Use server password"].tap(); see("Your books on every device"); sleep(1); shot("51-pad-sign-in")
+        signInWithPassword(); see("Synced", within: 40)
+        see("Frankenstein", within: 40); see("Meditations"); sleep(4); shot("52-pad-library-arrived")
         openAnyBook(); shot("53-pad-synced-book")
         at(0.25, 0.4).press(forDuration: 1.2)
         XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); toggle("Explain").tap()
@@ -163,8 +155,8 @@ final class GlossUITests: XCTestCase {
         let turn = { (o: UIDeviceOrientation) in XCUIDevice.shared.orientation = o; sleep(3) }
         let foot = { () -> String in self.see("in this chapter"); return self.has("in this chapter").label }
         turn(.portrait)
-        app.launch(); see("Read anything."); pageReady(); shot("20-pad-first-start")
-        app.open(URL(string: "gloss://key?k=test-code")!); see("The companion is on."); sleep(4)
+        app.launch(); see("Continue with Google"); sleep(2); shot("20-pad-first-start")
+        app.buttons["Use server password"].tap(); signInWithPassword(); see("Synced", within: 40); sleep(2)
         openAnyBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1); shot("21-pad-portrait")
         let place = foot()

@@ -1,4 +1,4 @@
-// Accounts, and what keeps one person's devices the same. Reading and the access code work without any of it.
+// Accounts, and what keeps one person's devices the same. Reading works without any of it.
 // Everything is in DATA: one SQLite file, and one file per uploaded book. During a deploy two servers share both for a moment.
 import {DatabaseSync} from 'node:sqlite'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import {pipeline} from 'node:stream/promises';
 
@@ -26,6 +26,7 @@ export function accounts({env, app: APP, head, cors}) {
   const qs = new Map(), q = s => { let x = qs.get(s); if (!x) qs.set(s, x = db.prepare(s)); return x; }, tx = f => { db.exec('BEGIN IMMEDIATE'); try { const r = f(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   tx(() => { db.exec(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, sub TEXT UNIQUE, email TEXT, name TEXT, rev INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS paid(user TEXT PRIMARY KEY REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user TEXT NOT NULL, proof TEXT NOT NULL, email TEXT, name TEXT, made INTEGER NOT NULL, seen INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS flows(hash TEXT PRIMARY KEY, cookie TEXT NOT NULL, verifier TEXT NOT NULL, nonce TEXT NOT NULL, app TEXT, made INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS codes(hash TEXT PRIMARY KEY, app TEXT NOT NULL, who TEXT NOT NULL, made INTEGER NOT NULL);
@@ -49,13 +50,13 @@ export function accounts({env, app: APP, head, cors}) {
     const hash = sha(t), s = q('SELECT * FROM sessions WHERE hash = ?').get(hash), now = Date.now(); if (!s || now - s.seen > IDLE) return null; const owner = s.user === 'owner';
     // Taking an email out of OWNERS, or changing the password, ends the sessions that came in with it.
     if (owner && s.proof !== pwProof && !(s.proof === 'google' && OWNERS.has(s.email))) { q('DELETE FROM sessions WHERE hash = ?').run(hash); return null; }
-    if (now - s.seen > DAY / 2) q('UPDATE sessions SET seen = ? WHERE hash = ?').run(now, hash); return {id: s.user, owner, email: s.email, name: s.name, hash, token: b ? null : t};
+    if (now - s.seen > DAY / 2) q('UPDATE sessions SET seen = ? WHERE hash = ?').run(now, hash); return {id: s.user, owner, paid: !!q("SELECT 1 FROM paid WHERE user = ?").get(s.user), email: s.email, name: s.name, hash, token: b ? null : t};
   }
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
   const day = () => new Date().toISOString().slice(0, 10), used = n => q('SELECT n FROM uses WHERE day = ? AND who = ?').get(day(), n)?.n || 0, stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
   // The owner is never counted. Everyone else shares DAILY, and a person with an account has their own limit too.
   const spend = u => u?.owner || tx(() => { const l = [['', DAILY], ...(u ? [[u.id, USER_DAILY]] : [])]; if (l.some(([w, max]) => used(w) >= max)) return false; for (const [w] of l) q('INSERT INTO uses VALUES(?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1').run(day(), w); return true; });
-  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, stored: stored(u.id), ...(u.owner ? {} : {daily: USER_DAILY, used: used(u.id), room: ROOM})}});
+  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner || u.paid, stored: stored(u.id), ...(u.owner ? {} : {daily: USER_DAILY, used: used(u.id), room: ROOM})}});
 
   // ---------- signing in ----------
   function person({email, name, sub}) {

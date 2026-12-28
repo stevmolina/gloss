@@ -19,7 +19,7 @@ case "${1:-}" in
     node test/fake-ai.mjs &
     node test/fake-google.mjs &
     export GOOGLE_CLIENT_ID=test-client GOOGLE_CLIENT_SECRET=test-secret TEST_GOOGLE=http://localhost:9091 PUBLIC_URL=http://localhost:8080 OWNERS=owner@example.com PASSWORD='correct horse battery'
-    AI_BASE=http://localhost:9090 AI_KEY=none ACCESS=test-code DATA="$out/data" node server.mjs > "$out/server.log" 2>&1 &
+    AI_BASE=http://localhost:9090 AI_KEY=none DATA="$out/data" node server.mjs > "$out/server.log" 2>&1 &
     # Only this throwaway build may use http, and only to this machine.
     /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
     device() { xcrun simctl list devices available -j | NAME="$1" node -e 'const d=Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([r])=>/iOS/.test(r)).sort(([a],[b])=>b.localeCompare(a,"en",{numeric:true})).flatMap(([,l])=>l).filter(x=>new RegExp(process.env.NAME).test(x.name));if(!d[0])throw Error("no simulator like "+process.env.NAME);console.log(d[0].udid)'; }

@@ -6,12 +6,13 @@ const browser = await chromium.launch({executablePath: exe, args: ['--no-sandbox
 
 async function world(name, i, env = {}) {
   const port = 8200 + i * 10, U = `http://localhost:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-sync-')), kids = [], out = [], ok = (n, c, x = '') => { const l = `${c ? 'ok   ' : 'FAIL '}${name}: ${n}${c || x === '' ? '' : ' ' + JSON.stringify(x)}`; console.log(l); out.push(l); };
-  const node = (f, a = [], e = {}) => { const k = spawn(process.execPath, [f, ...a], {env: {...process.env, ...e}, stdio: ['ignore', 'ignore', 'inherit']}); kids.push(k); return k; }; node('test/fake-google.mjs', [port + 1]); node('test/fake-ai.mjs', ['20'], {PORT: port + 2}); let srv; const up = async (more = {}) => { srv = node('server.mjs', [], {PORT: port, DATA: dir, PUBLIC_URL: U, AI_BASE: `http://localhost:${port + 2}`, AI_KEY: 'none', ACCESS: 'test-code', GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret', TEST_GOOGLE: `http://localhost:${port + 1}`, OWNERS: 'home@example.com, work@example.com', PASSWORD: 'correct horse battery', ...env, ...more}); for (let k = 0; k < 80; k++) { try { if ((await fetch(U + '/api/me')).ok) return; } catch {} await wait(100); } throw new Error('no server'); }; await up();
+  const node = (f, a = [], e = {}) => { const k = spawn(process.execPath, [f, ...a], {env: {...process.env, ...e}, stdio: ['ignore', 'ignore', 'inherit']}); kids.push(k); return k; }; node('test/fake-google.mjs', [port + 1]); node('test/fake-ai.mjs', ['20'], {PORT: port + 2}); let srv; const up = async (more = {}) => { srv = node('server.mjs', [], {PORT: port, DATA: dir, PUBLIC_URL: U, AI_BASE: `http://localhost:${port + 2}`, AI_KEY: 'none', GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret', TEST_GOOGLE: `http://localhost:${port + 1}`, OWNERS: 'home@example.com, work@example.com', PASSWORD: 'correct horse battery', ...env, ...more}); for (let k = 0; k < 80; k++) { try { if ((await fetch(U + '/api/me')).ok) return; } catch {} await wait(100); } throw new Error('no server'); }; await up();
   const down = () => new Promise(r => { srv.once('exit', r); srv.kill(); }), as = o => fetch(`http://localhost:${port + 1}/as`, {method: 'POST', body: JSON.stringify({sub: o.email, name: 'Test Reader', email_verified: true, ...o})}), devs = [];
   async function device(label, w = 393, h = 852) {
-    const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block'}), d = {label, c, errs: []}; devs.push(d); const page = async () => { const p = d.p = await c.newPage(); p.on('pageerror', e => d.errs.push(e.message)); await p.goto(U); await p.waitForFunction(() => window.S?.view && window.sync?.st.info, null, {timeout: 15000}); return p; }; await page();
+    const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block', ...(process.env.FILM && label === 'arrival' ? {recordVideo:{dir:process.env.FILM, size:{width:w,height:h}}} : {})}), d = {label, c, errs: []}; devs.push(d); const page = async () => { const p = d.p = await c.newPage(); p.on('pageerror', e => d.errs.push(e.message)); await p.goto(U); await p.waitForFunction(() => window.S?.view && window.sync?.st.info, null, {timeout: 15000}); return p; }; await page();
+    if (name !== 'welcome') await d.p.click('[data-a=nome]');
     return Object.assign(d, {page, ev: (f, a) => d.p.evaluate(f, a), until: (f, a, t = 15000) => d.p.waitForFunction(f, a, {timeout: t}).then(() => true, () => false),
-      async google(email = 'home@example.com') { await as({email}); await d.p.evaluate(() => A.me()); await d.p.click('.goog'); await d.p.waitForFunction(() => window.S?.view && window.Who?.user, null, {timeout: 15000}); await d.ev(() => S.kind && closeSheet()); },
+      async google(email = 'home@example.com') { await as({email}); await d.p.evaluate(() => A.me()); await d.p.click('#me .goog'); await d.p.waitForFunction(() => window.S?.view && window.Who?.user, null, {timeout: 15000}); await d.ev(() => S.kind && closeSheet()); },
       async sample(n) { await d.ev(n => A.sample({dataset: {n}}), String(n)); await d.p.waitForFunction(() => S.view === 'reader' && S.pages > 0, null, {timeout: 20000}); await wait(200); await d.ev(() => S.kind && closeSheet()); return d.ev(() => S.book); },
       // A round now, and nothing left to send, upload or fetch.
       async calm() { await d.ev(async () => { await sync.run(); await sync.run(); }); await d.p.waitForFunction(() => !sync.st.busy && !sync.waiting() && !sync.st.up && !Object.keys(sync.st.down).length && (!Who.user || Object.values(BOOKS()).every(b => b.off || (b.away ? !b.file : b.file))), null, {timeout: 25000}); },
@@ -78,18 +79,69 @@ const T = {
     await w.down(); fs.cpSync(w.dir, w.dir + '.old', {recursive: true}); await a.turn?.(0); await w.up(); await a.lib(); const more = await a.sample(1); await a.calm(); await b.calm(); await w.down(); await b.ev(() => sync.run()); ok('a server that is away is said plainly', await b.ev(() => { open('me', 'half'); const t = document.querySelector('#me').textContent; closeSheet(); return /Waiting for a connection/.test(t); })); fs.rmSync(w.dir, {recursive: true}); fs.cpSync(w.dir + '.old', w.dir, {recursive: true}); fs.rmSync(w.dir + '.old', {recursive: true}); await w.up(); await a.calm(); await b.calm(); const c = await w.device('new phone'); await c.google(); await c.calm(); ok('after a restore from an older copy the devices fill the gap', await c.ev(([x, y]) => !!BOOKS()[x] && !!BOOKS()[y] && !BOOKS()[y].away, [id, more])); },
   // Other people, limits, and two accounts on one device.
   async other(w) { const {ok} = w, a = await w.device('owner'), g = await w.device('guest'); await a.google(); const id = await a.sample(0); await a.ev(async () => { const s = sents().filter(s => s.z - s.a > 40)[1]; light(s.a, s.z); open('pass', 'compact'); await A.lens({dataset: {k: 'highlight'}}); closeSheet(); }); await a.calm(); await g.google('guest@example.com'); await g.calm(); ok('another account sees nothing of the first', await g.ev(() => !Object.keys(BOOKS()).length && !kept().length)); ok('nor its book file', await g.ev(async id => (await fetch('/api/book/' + id)).status, id) === 404);
-    const sheet = d => d.ev(async () => { open('me', 'half'); await new Promise(r => setTimeout(r, 500)); const t = document.querySelector('#me').textContent; closeSheet(); return t; }); ok('the owner reads “No limit”', /AnswersNo limit/.test(await sheet(a)) || /No limit/.test(await sheet(a)), await sheet(a)); const gid = await g.sample(1); await g.calm(); const t0 = await sheet(g); ok('the guest sees a daily count and a size', /0 of 2 today/.test(t0) && /of 500 MB|of 524 MB/.test(t0), t0);
-    const ask = d => d.ev(async () => { const s = sents().filter(s => s.z - s.a > 40)[S.n = (S.n || 0) + 1]; light(s.a, s.z); S.lens = null; open('pass', 'half'); await new Promise(r => setTimeout(r, 900)); const t = document.querySelector('#out').textContent; closeSheet(); return t; }); const one = await ask(g), two = await ask(g), third = await ask(g); ok('the guest’s third answer is refused in plain words', /today’s limit/.test(third) && !/limit/.test(one + two), [one, two, third, await sheet(g)]); let okd = 0; for (let i = 0; i < 4; i++) if (/First words/.test(await ask(a))) okd++; ok('the owner is never refused, without a code', okd === 4 && await a.ev(() => !localStorage.k), okd);
+    const sheet = d => d.ev(async () => { open('me', 'half'); await new Promise(r => setTimeout(r, 500)); const t = document.querySelector('#me').textContent; closeSheet(); return t; }); ok('the owner reads “No limit”', /AnswersNo limit/.test(await sheet(a)) || /No limit/.test(await sheet(a)), await sheet(a)); const gid = await g.sample(1); await g.calm(); const t0 = await sheet(g); ok('the guest sees paid access and a size', /Paid accounts only/.test(t0) && /of 500 MB|of 524 MB/.test(t0), t0);
+    const ask = d => d.ev(async () => { const s = sents().filter(s => s.z - s.a > 40)[S.n = (S.n || 0) + 1]; light(s.a, s.z); S.lens = null; open('pass', 'half'); await new Promise(r => setTimeout(r, 900)); const t = document.querySelector('#out').textContent; closeSheet(); return t; }); ok('unpaid readers see a short explanation', /paid account/.test(await ask(g))); let okd = 0; for (let i = 0; i < 4; i++) if (/First words/.test(await ask(a))) okd++; ok('the owner is never refused, without a code', okd === 4 && await a.ev(() => !localStorage.k), okd);
     // The guest uses the owner's device.
     await a.ev(async () => { open('me', 'half'); await A.out2(document.querySelector('[data-a=out2]')); }); await a.google('guest@example.com'); await a.until(() => window.Who?.user?.email === 'guest@example.com' && Object.keys(BOOKS()).length === 1); await a.calm(); ok('a second account on one device has a library of its own', await a.ev(([x, y]) => !BOOKS()[x] && !!BOOKS()[y] && !kept().length, [id, gid])); await g.calm(); ok('and nothing of the first went into it', await g.ev(() => Object.keys(BOOKS()).length === 1 && !kept().length)); await a.ev(async () => { open('me', 'half'); await A.out2(document.querySelector('[data-a=out2]')); }); await a.google(); await a.until(id => !!window.BOOKS?.()[id], id); await a.calm(); ok('the first account finds its own library again', await a.ev(id => !!BOOKS()[id] && kept().length === 1 && Object.keys(BOOKS()).length === 1, id)); },
   // Signing in as a person sees it, and everything that must be as it was without an account.
-  async web(w) { const {ok} = w, a = await w.device('phone'); const msg = async o => { await w.as(o); await a.ev(() => A.me()); await a.p.click('.goog'); await a.p.waitForFunction(() => window.S?.kind === 'me' && S.meSay, null, {timeout: 10000}); return a.ev(() => document.querySelector('#mm').textContent); };
-    ok('the empty library offers a quiet way in', await a.ev(() => !!document.querySelector('#lib .offer'))); ok('a closed server says so kindly and makes no account', /private/.test(await msg({email: 'stranger@example.com'})) && !(await a.ev(() => Who.user))); ok('an unconfirmed address is refused', /confirmed/.test(await msg({email: 'home@example.com', email_verified: false}))); await w.as({email: 'home@example.com', how: 'cancel'}); await a.ev(() => A.me()); await a.p.click('.goog'); await a.p.waitForFunction(() => window.S?.view && sync.st.info); ok('cancelling is quiet', await a.ev(() => !Who.user && !document.querySelector('#sheet.open'))); ok('the address is clean afterwards', new URL(a.p.url()).search === '');
+  async web(w) { const {ok} = w, a = await w.device('phone'); const msg = async o => { await w.as(o); await a.ev(() => A.me()); await a.p.click('#me .goog'); await a.p.waitForFunction(() => window.S?.kind === 'me' && S.meSay, null, {timeout: 10000}); return a.ev(() => document.querySelector('#mm').textContent); };
+    ok('the empty library offers a quiet way in', await a.ev(() => document.querySelector('#tabs .mee').textContent === 'Sign in')); ok('a closed server says so kindly and makes no account', /private/.test(await msg({email: 'stranger@example.com'})) && !(await a.ev(() => Who.user))); ok('an unconfirmed address is refused', /confirmed/.test(await msg({email: 'home@example.com', email_verified: false}))); await w.as({email: 'home@example.com', how: 'cancel'}); await a.ev(() => A.me()); await a.p.click('#me .goog'); await a.p.waitForFunction(() => window.S?.view && sync.st.info); ok('cancelling is quiet', await a.ev(() => !Who.user && !document.querySelector('#sheet.open'))); ok('the address is clean afterwards', new URL(a.p.url()).search === '');
     const pw = async q => { await a.ev(() => A.me()); await a.p.fill('#me input[type=password]', q); await a.p.click('#me .pw .btn'); await wait(700); return a.ev(() => document.querySelector('#mm')?.textContent || ''); }; ok('a wrong password is said plainly', /isn’t right/.test(await pw('wrong wrong wrong'))); await pw('correct horse battery'); ok('the right password signs in', await a.ev(() => Who.user?.owner === true)); ok('the cookie can’t be read by the page', await a.ev(() => document.cookie) === ''); await a.ev(() => closeSheet());
     // Taking the owner's password away ends the session, and the books stay.
     await a.sample(0); await a.calm(); await w.down(); await w.up({PASSWORD: 'another long password'}); await a.ev(() => sync.run()); await a.until(() => !Who.user); ok('a changed password signs the device out and keeps the books', await a.ev(() => sync.st.ended && Object.keys(BOOKS()).length === 1));
-    // Only the access code: as before.
-    const c = await w.device('code only'); await c.p.goto(w.U + '/?k=test-code'); await c.p.waitForFunction(() => window.S?.view && sync.st.info); const seen = []; c.p.on('request', r => { const u = new URL(r.url()); if (/^\/(api|auth)/.test(u.pathname)) seen.push(u.pathname); }); await c.sample(0); await c.ev(async () => { await goSec(3); const s = sents().filter(s => s.z - s.a > 40)[1]; light(s.a, s.z); open('pass', 'compact'); await A.lens({dataset: {k: 'highlight'}}); await A.lens({dataset: {k: 'explain'}}); await new Promise(r => setTimeout(r, 900)); }); ok('the code still switches the answers on', await c.ev(() => document.querySelector('#out').textContent.length > 40)); await wait(3200); ok('and with only the code nothing else is sent', seen.length > 0 && seen.every(x => x === '/api/ai') && await c.ev(async () => !Who.user && !sync.st.acct && !(await dbx.under('kv', 'q:')).length), seen); }
+  },
+  async welcome(w) {
+    const {ok} = w, local = await w.device('local');
+    const capture = async (d, file) => {
+      if (process.env.FILM) await d.p.screenshot({path: path.join(process.env.FILM, file + '.png')});
+    };
+    await local.p.click('[data-a=nome]');
+    const id = await local.sample(0);
+    await local.ev(async () => {
+      await goSec(3);
+      const s = sents().filter(s => s.z - s.a > 40)[1];
+      light(s.a, s.z); open('pass','compact'); await A.lens({dataset:{k:'highlight'}});
+      closeSheet(); localStorage.k = 'retired'; localStorage.removeItem('readLocal');
+    });
+    await local.lib(); await wait(600);
+    const pos = await local.place(id);
+    await local.p.goto(w.U + '/?k=retired');
+    await local.p.waitForSelector('#lib .goog');
+    ok('old links offer sign-in without granting access', await local.ev(() => !Who.user && !localStorage.k && !location.search));
+    await w.as({email:'home@example.com'});
+    await local.p.click('#lib .goog');
+    await local.p.waitForFunction(() => window.Who?.user?.owner);
+    await local.calm();
+    ok('the book, highlight and place survived', await local.ev(id => !!BOOKS()[id] && kept().length === 1,id) && w.same(pos,await local.place(id)));
+    const d = await w.device('arrival');
+    await capture(d,'welcome');
+    ok('first open has both choices', await d.ev(() => document.querySelector('#lib').innerText.includes('Continue with Google') && !!document.querySelector('[data-a=nome]')));
+    if (process.env.FILM) {
+      await d.p.route('**/api/book/*', async r => { await wait(1800); await r.continue(); });
+      await wait(2600);
+    }
+    await d.p.click('#lib .goog');
+    await d.p.waitForFunction(() => window.Who?.user && document.querySelector('.mee').textContent.includes('Syncing'));
+    await d.p.waitForFunction(id => window.BOOKS?.()[id]?.file && !BOOKS()[id].away && document.querySelector('.mee').textContent === 'Synced', id);
+    ok('a new device receives the book and note automatically', await d.ev(() => kept().length === 1));
+    await wait(650); await capture(d,'synced');
+    if (process.env.FILM) await wait(2600);
+    await d.offline(true); await wait(300);
+    ok('offline state is visible', await d.ev(() => document.querySelector('.mee').textContent === 'Offline, will sync later'));
+    if (process.env.FILM) await wait(1600);
+    await d.offline(false); await wait(1200);
+    await d.p.reload(); await d.p.waitForFunction(() => window.Who?.user);
+    ok('signed in skips welcome', !await d.p.locator('.intro').count());
+    for (const [width,height] of [[820,1180],[1180,820],[375,667]]) {
+      const t = await w.device('large text', width, height);
+      await t.ev(() => { look('clear','night'); document.documentElement.style.fontSize = '24px'; });
+      await capture(t,'night-'+width);
+      ok('large text fits ' + width, await t.ev(() => document.querySelector('.intro').scrollWidth <= innerWidth));
+      await t.p.click('[data-a=nome]'); await t.p.reload();
+      await t.p.waitForSelector('#tabs .mee');
+      ok('skipping persists ' + width, await t.ev(() => document.querySelector('.mee').textContent === 'Sign in'));
+    }
+  }
 };
 const names = Object.keys(T).filter(k => !want.length || want.includes(k)), ENV = {other: {SIGNUPS: 'open', USER_DAILY: '2'}, files: {}, web: {}}; let bad = 0;
 await Promise.all(names.map(async k => { const w = await world(k, Object.keys(T).indexOf(k), ENV[k]); try { await T[k](w); } catch (e) { w.ok('ran to the end', false, e.message.slice(0, 600)); } await w.end(); })); await browser.close();
