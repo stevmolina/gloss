@@ -268,7 +268,38 @@ const LENS = {
     const show = (raw, end) => { if (!here(t, 'translate') || big() !== whole) return; const m = {}; for (const l of raw.split('\n')) { const x = l.match(/^\s*(\d+)\s*[|.)]\s*(.+)/); if (x) m[x[1]] = x[2]; else if (src.length === 1 && l.trim() && !/^\s*\d+\s*\|?\s*$/.test(l)) m[1] = l; } out().innerHTML = whole ? `${sel2}${src.map((s, i) => { const on = s.z > sel[0] && s.a < sel[1]; return `<button class="par${on ? ' on' : ''}" data-a="psel" data-n="${s.a}" aria-pressed="${on}"><span class="serif" lang="${S.lang}"><i>${esc(m[i + 1] || '…')}</i></span><small>${esc(text.slice(s.a, s.z))}</small></button>`; }).join('')}` : `<p class="say serif" lang="${S.lang}" style="font-size:19.5px">${src.map((_, i) => esc(m[i + 1] || '')).join(' ')}</p>${sel2}`; if (end) grow(); };
     if (t.tr[key]) return show(t.tr[key], 1); try { const r = await call('translate', {...ctx(), to: LANGS[S.lang], sents: src.map(s => text.slice(s.a, s.z))}, s => { show(s); grow(); }); t.tr[key] = r; keepT(t); show(r, 1); } catch (e) { if (here(t, 'translate')) { out().innerHTML = fail(e); grow(); } } },
   async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(); try { t.viz ??= await call('visualize', {...ctx(), again: S.again || ''}); S.again = ''; keepT(t); } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; out().innerHTML = draw(t.viz) + `<button class="chip" data-a="redraw">${t.viz.kind === 'none' ? 'Draw it anyway' : 'Try another picture'}</button>`; bind(out(), t.viz); grow(); },
-  async connect() { out().innerHTML = wait('Looking through what you’ve read'); const t = S.t = await thread(); if (!t.con) try { const c = ctx(), lim = limit(), me = B(), mine = (await paras(me, lim)).filter(p => p.s < S.s || p.z < S.sel[0] - 1200), other = []; for (const b of Object.values(BOOKS)) if (b.id !== me.id && b.pos && !b.away) other.push(...await paras(b, {s: b.pos.s, o: b.pos.o + 1500})); const notes = KEPT.filter(k => k.text.length > 30 && !(k.b === S.book && k.s === S.s && Math.abs(k.a - S.sel[0]) < 1200)).map(k => { const q = toks(k.text); return {b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}; });
+  async connect() {
+    const t = S.t = await thread();
+    if (!here(t,'connect')) return;
+    out().innerHTML = wait('Finding nearby ideas');
+    const me = B(), [a,z] = S.sel, section = S.s, phrase = quote();
+    const query = toks(phrase);
+    const notes = [], other = [], mine = [];
+    for (const book of Object.values(BOOKS)) {
+      if (book.away || (book !== me && !book.pos)) continue;
+      const edge = book === me ? {s:section,o:a} : book.pos;
+      const before = x => x.b === book.id && (x.s < edge.s || x.s === edge.s && x.z <= edge.o);
+      for (const k of KEPT.filter(before)) {
+        const q = toks(k.text + ' ' + (k.note || ''));
+        notes.push({...k,q,set:new Set(q)});
+      }
+      const list = await paras(book,edge);
+      const target = book === me ? mine : other;
+      target.push(...rank(list,query,3));
+    }
+    if (!here(t,'connect')) return;
+    const link = t.con?.b ? t.con : isKept()?.link;
+    const nearby = [link,...rank(notes,query,1),...rank(mine,query,1),...rank(other,query,1),...rank(mine,query,3)]
+      .filter(x => x && BOOKS[x.b]).filter((x,i,l) => l.findIndex(y=>y.b===x.b && y.s===x.s && Math.abs(y.a-x.a)<55)===i).slice(0,4);
+    S.nearby = nearby;
+    out().innerHTML = '<div class="branches"><b class="serif">' + esc(phrase.length > 95 ? phrase.slice(0,95).replace(/\s+\S*$/, '') + '…' : phrase) + '</b>' +
+      nearby.map((x,i) => {
+        const shared = x.text.split(/\s+/).filter(w=>toks(w).some(k=>query.includes(k))).slice(0,2).map(w=>w.replace(/[,.:;!?]+$/, '')).join(' · ');
+        return '<button data-a="nearby" data-n="'+i+'"><small>'+esc(x === link ? 'Connected' : x.id ? 'Kept' : x.b===me.id ? shared || 'Earlier' : BOOKS[x.b].t)+'</small><span class="serif">'+esc(x.note || x.text)+'</span></button>';
+      }).join('') + '</div><button class="next" data-a="explainLink">' + (t.con?.b ? 'Show saved connection' : 'Find a connection with AI') + chev + '</button>';
+    grow();
+  },
+  async explainLink() { out().innerHTML = wait('Looking through what you’ve read'); const t = S.t = await thread(); if (!t.con) try { const c = ctx(), lim = limit(), me = B(), mine = (await paras(me, lim)).filter(p => p.s < S.s || p.z < S.sel[0] - 1200), other = []; for (const b of Object.values(BOOKS)) if (b.id !== me.id && b.pos && !b.away) other.push(...await paras(b, {s: b.pos.s, o: b.pos.o + 1500})); const notes = KEPT.filter(k => k.text.length > 30 && !(k.b === S.book && k.s === S.s && Math.abs(k.a - S.sel[0]) < 1200)).map(k => { const q = toks(k.text); return {b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}; });
       if (!mine.length && !other.length && !notes.length) t.con = {none: 1, first: 1}; else { const {terms} = await call('terms', c), q = [...toks(c.passage), ...toks(terms.join(' '))], f = [...rank(notes, q, 4), ...rank(other, q, 7, 2), ...rank(mine, q, 6, 2)].filter((x, i, l) => l.findIndex(y => y.b === x.b && y.s === x.s && Math.abs(y.a - x.a) < 40) === i); if (!f.length) t.con = {none: 1}; else { const r = await call('connect', {...c, found: f.map(p => `${p.kept ? '(the reader highlighted this) ' : ''}From "${BOOKS[p.b]?.t || 'a kept note'}"${p.b === me.id ? ', earlier in this same book' : ''}: ${p.text}`)}), p = f[r.pick - 1]; t.con = p ? {b: p.b, s: p.s, a: p.a, z: p.z, text: p.text, why: r.why, differ: r.differ, kept: p.kept} : {none: 1}; } } if (!t.con.none) keepT(t); } catch (e) { if (here(t, 'connect')) { out().innerHTML = fail(e); grow(); } return; }
     if (!here(t, 'connect')) return; const c = t.con, k = isKept(); if (c.none) { const f = c.first; delete t.con; out().innerHTML = `<p class="say">${f ? 'Connect links this to things you’ve already read here. Read a little more, or open a second book, and it has something to work with.' : 'Nothing you’ve read here is close enough to this to be worth interrupting you.'}</p>`; grow(); return; }
     const b = BOOKS[c.b], ch = b ? chap(b, c.s, c.a) : ''; out().innerHTML = `<p class="say">${esc(c.why)}</p><button class="cite" data-a="source">${b ? cover(b) : ''}<span><span class="quote serif"><span>${esc(c.text)}</span></span><span class="src">${c.b === S.book ? 'Earlier in this book' : esc(b?.t || '')}${ch ? ', ' + esc(ch) : ''}</span></span></button><p class="muted">${esc(c.differ)}</p><div class="row-a">${b ? '<button class="quiet" data-a="source">Open that page</button>' : ''}<button class="quiet" data-a="keeplink">${k?.link ? 'Link kept' : 'Keep the link'}</button></div>`; grow(); }
@@ -393,6 +424,8 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
+  explainLink() { LENS.explainLink(); },
+  nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
   makeCard(b) { open('makeCard','full',KEPT.find(k => k.id === b.dataset.id)); },
   async saveCard(b) {
     const k = S.arg, input = $('#prompt'), phrase = input.value.trim(), hide = b.dataset.hide;
