@@ -14,6 +14,17 @@ const small = () => p.evaluate(() => [...document.querySelectorAll('#act button,
 let o = await over(); ok('first page fits upright', !o.length, o); await land(); o = await over(); ok('first page fits sideways', !o.length, o); ok('all three classics show', await p.evaluate(() => [...document.querySelectorAll('.trio .cover')].filter(e => e.getBoundingClientRect().bottom < innerHeight).length === 3)); await start(); let s = await g();
 if (part.includes('a')) {
   await port();
+  const refreshed = await p.evaluate(() => {
+    const pages = S.pages;
+    open('resume', 'compact', 'intro');
+    // Simulate stale pagination while a font finishes behind the prompt.
+    S.pages = pages + 2;
+    document.fonts.dispatchEvent(new Event('loadingdone'));
+    const counted = S.pages === pages;
+    closeSheet();
+    return counted && S.pages === pages;
+  });
+  ok('font completion updates pagination behind the resume prompt', refreshed);
   await p.evaluate(() => go(2, false));
   const before = await g();
   await land(); await port();
