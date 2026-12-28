@@ -48,11 +48,27 @@ Open `http://localhost:8080`, tap the person at the top and sign in with the pas
 - **Answers** need your own `AI_KEY` (Google's Gemini), or `AI_BASE` and model names for any other OpenAI-compatible service.
 - **After a change in `.env`, or to update:** `git pull`, then `docker compose up -d --build`.
 
+### Optional ChatGPT connection for a personal server
+
+Only use this preview with an eligible open-source, self-hosted installation. Keep Gemini configured. From a Mac or Linux desktop with Node 24, a browser and SSH access to Docker on your server, run this once. Replace the SSH host and container name as needed. Use `local` for Docker on this computer.
+
+```sh
+node scripts/connect-chatgpt.mjs my-server gloss-gloss-1
+```
+
+The browser returns to this computer. The command checks your identity and sends the credentials over SSH to the container. Each machine has a separate host ID. The server alone renews the session. Repeat the command with the same account if permission expires. The first listed Sol model is used unless you append a listed model slug to the command.
+
+In ChatGPT Settings → Usage, keep paid credits off and choose a low weekly limit. Only signed-in Google owners can use the plan when OWNERS is set. Otherwise the server password gives owner access, so keep it private. Other accounts, access codes, audio and quick answers stay on the original provider. Set CHATGPT_FAST=1 to include quick text answers. Eligible requests send the selection and relevant context to OpenAI. Gloss waits for a complete answer before displaying it. On failure it sends the same request to the original provider and pauses ChatGPT attempts for a minute.
+
+Keep the private `DATA/.chatgpt` directory out of all backups and out of the web root. Reconnect after restoring on a new machine. See [OpenAI’s self-hosting guide](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
+
+### Backups
+
 Back up (the server is off for a few seconds, so the copy is whole):
 
 ```sh
 docker compose stop
-docker run --rm -v gloss_data:/data -v "$PWD":/to alpine tar czf /to/gloss-backup.tgz -C /data .
+docker run --rm -v gloss_data:/data -v "$PWD":/to alpine tar --exclude=.chatgpt -czf /to/gloss-backup.tgz -C /data .
 docker compose start
 ```
 
