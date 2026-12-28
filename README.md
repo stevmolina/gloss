@@ -50,7 +50,7 @@ Open `http://localhost:8080`, tap the person at the top and sign in with the pas
 
 ### Optional ChatGPT connection for a personal server
 
-Only use this preview with an eligible open-source, self-hosted installation. Keep Gemini configured. From a Mac or Linux desktop with Node 24, a browser and SSH access to Docker on your server, run this once. Replace the SSH host and container name as needed. Use `local` for Docker on this computer.
+Use this preview only for the owner of an eligible open-source, personal self-hosted installation. Do not offer this connection in a paid service or to other hosted users. Keep Gemini configured. From a Mac or Linux desktop with Node 24, a browser and SSH access to Docker on your server, run this once. Replace the SSH host and container name as needed. Use `local` for Docker on this computer.
 
 ```sh
 node scripts/connect-chatgpt.mjs my-server gloss-gloss-1
