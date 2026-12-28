@@ -483,6 +483,10 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 #reviewSlot:empty{display:none}
 #reviewSlot .next{width:100%;margin:12px 0;min-height:48px;color:var(--acc);border-block:1px solid var(--line)}
 .practice{max-width:34rem;margin:auto;overflow-wrap:anywhere;display:grid;gap:16px}
+#sheet[data-kind=study] .row-a+h3{margin-top:19px}
+.duo #sheet[data-kind=study] .row-a+h3{margin-top:12px}
+.practice #prompt{display:block;margin-top:8px}
+#rc+[data-a=hear]{margin-top:12px}
 .practice h3{line-height:1.35;font-size:clamp(22px,1.2em + 1vw,32px)}
 .practice blockquote{margin:0;padding:4px 16px;border-inline-start:2px solid var(--acc);font-size:1.15em;line-height:1.6}
 .practice button{min-height:46px}
