@@ -1,6 +1,7 @@
-// Serves the app and answers the companion's questions. No books or notes are stored here.
+// Serves the app and answers the companion's questions. Accounts and what they store are in account.mjs.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
-import {TASKS} from './prompts.mjs';
+import {TASKS} from './prompts.mjs'; import {accounts} from './account.mjs';
+for (const k in process.env) if (process.env[k] === '' && k !== 'SPARE') delete process.env[k]; // A line left empty in .env means the default.
 const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = 'gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash', ACCESS = '', DAILY = 1500, DATA = './data'} = process.env;
 const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
@@ -8,11 +9,11 @@ const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff
 const files = {}; (function walk(d) { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p); continue; } const b = fs.readFileSync(p), e = path.extname(p).slice(1); files['/' + path.relative(ROOT, p)] = {b, e, tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"', br: /^(html|js|css|json|svg|webmanifest)$/.test(e) ? zlib.brotliCompressSync(b) : null}; } })(ROOT);
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest(), good = k => !!ACCESS && !!k && crypto.timingSafeEqual(sha(k), sha(ACCESS));
-let use = {day: '', n: 0}; const uf = path.join(DATA, 'use.json'); try { use = JSON.parse(fs.readFileSync(uf)); } catch {}
-const spend = () => { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) use = {day: d, n: 0}; if (use.n >= +DAILY) return false; use.n++; fs.mkdir(DATA, {recursive: true}, () => fs.writeFile(uf, JSON.stringify(use), () => {})); return true; };
 // The iPhone app's pages live at capacitor://localhost, so it may read answers from here. No other site may.
 const APP = 'capacitor://localhost', cors = req => req.headers.origin === APP ? {'access-control-allow-origin': APP, vary: 'origin'} : {};
 const bad = new Map(); setInterval(() => bad.clear(), 6e5).unref();
+let acct; try { acct = accounts({env: {...process.env, DAILY, DATA}, app: APP, head: HEAD, cors}); } catch (e) { console.error('Gloss can’t start:', e.message); process.exit(1); }
+const from = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
 
 function body(model, t, p, stream) {
   const [sys, usr] = t.make(p), content = t.audio ? [{type: 'text', text: usr}, {type: 'input_audio', input_audio: {data: p.audio, format: 'wav'}}] : usr;
@@ -30,13 +31,15 @@ async function attempt(model, t, p, wait, gone) {
 async function* words(stream) { const d = new TextDecoder(); let buf = ''; for await (const ch of stream) { buf += d.decode(ch, {stream: true}); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue; let j; try { j = JSON.parse(l.slice(5)); } catch { continue; } const x = j.choices?.[0]?.delta?.content; if (x) yield x; } } }
 
 async function ai(req, res) {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim(), say = (c, o) => { res.writeHead(c, {...HEAD, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(o)); };
-  if ((bad.get(ip) || 0) > 30) return say(429, {error: 'slow'});
-  if (!good(req.headers['x-gloss-key'])) { bad.set(ip, (bad.get(ip) || 0) + 1); return say(401, {error: 'key'}); }
+  const ip = from(req), say = (c, o) => { res.writeHead(c, {...HEAD, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(o)); };
+  // The owner is let in first, because nothing limits the owner. The access code works as it always has.
+  const w = acct.who(req), code = good(req.headers['x-gloss-key']), user = w && (w.owner || !code) ? w : null;
+  if (!user && (bad.get(ip) || 0) > 30) return say(429, {error: 'slow'});
+  if (!user && !code) { bad.set(ip, (bad.get(ip) || 0) + 1); return say(401, {error: 'key'}); }
   if (req.method === 'GET') return say(200, {ok: true});
   let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > 4e6) return say(413, {error: 'big'}); parts.push(c); }
   let p; try { p = JSON.parse(Buffer.concat(parts)); } catch { return say(400, {error: 'json'}); }
-  const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!spend()) return say(429, {error: 'daily'});
+  const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!AI_KEY && !process.env.AI_BASE) return say(503, {error: 'none'}); if (!acct.spend(user)) return say(429, {error: 'daily'});
   const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = (t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]]), gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
   for (const [m, w] of order) {
     if (gone.signal.aborted) return; if (++k === order.length && hold) await new Promise(r => setTimeout(r, Math.min(hold, 14000)));
@@ -49,10 +52,11 @@ async function ai(req, res) {
   }
   if (!res.headersSent) say(503, {error: 'busy'});
 }
-http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://x'); if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }
-  if (u.pathname === '/api/ai' && req.method === 'OPTIONS') { const c = cors(req); res.writeHead(204, {...HEAD, ...c, ...(c.vary ? {'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, x-gloss-key', 'access-control-max-age': '86400'} : {})}); return res.end(); }
+const server = http.createServer(async (req, res) => {
+  let u; try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); } if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u.pathname === '/api/ai' && req.method === 'OPTIONS') { const c = cors(req); res.writeHead(204, {...HEAD, ...c, ...(c.vary ? {'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, x-gloss-key, authorization, x-gloss', 'access-control-max-age': '86400'} : {})}); return res.end(); }
   if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500, cors(req)); res.end(); });
+  if (await acct.handle(req, res, u, from(req))) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   let k = u.pathname === '/' ? '/index.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
   let {b, br, tag} = f; const code = u.searchParams.get('k');
@@ -63,3 +67,4 @@ http.createServer((req, res) => {
   if (br && /\bbr\b/.test(req.headers['accept-encoding'] || '')) { h['content-encoding'] = 'br'; h.vary = 'accept-encoding'; b = br; }
   h['content-length'] = b.length; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : b);
 }).listen(PORT, () => console.log('gloss on', PORT));
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => { acct.close(); process.exit(0); }); server.closeIdleConnections(); setTimeout(() => process.exit(0), 8000).unref(); });

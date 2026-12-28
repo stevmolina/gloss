@@ -8,7 +8,7 @@ RUN node build.mjs
 FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY server.mjs prompts.mjs package.json ./
+COPY server.mjs account.mjs prompts.mjs package.json ./
 ENV NODE_ENV=production PORT=8080 DATA=/data
 RUN mkdir -p /data && chown node:node /data
 USER node
