@@ -14,17 +14,27 @@ const small = () => p.evaluate(() => [...document.querySelectorAll('#act button,
 let o = await over(); ok('first page fits upright', !o.length, o); await land(); o = await over(); ok('first page fits sideways', !o.length, o); ok('all three classics show', await p.evaluate(() => [...document.querySelectorAll('.trio .cover')].filter(e => e.getBoundingClientRect().bottom < innerHeight).length === 3)); await start(); let s = await g();
 if (part.includes('a')) {
   await port();
-  const refreshed = await p.evaluate(() => {
-    const pages = S.pages;
-    open('resume', 'compact', 'intro');
-    // Simulate stale pagination while a font finishes behind the prompt.
-    S.pages = pages + 2;
-    document.fonts.dispatchEvent(new Event('loadingdone'));
-    const counted = S.pages === pages;
-    closeSheet();
-    return counted && S.pages === pages;
-  });
-  ok('font completion updates pagination behind the resume prompt', refreshed);
+  // A local reader has no resume prompt to trigger a second layout.
+  const cold = await phone('pad', {q: '', dsf: 1, ctx: {serviceWorkers: 'block'}});
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  try {
+    const tab = cold.p;
+    // WKWebView can resolve fonts.ready without delivering loadingdone.
+    await tab.evaluate(() => document.fonts.addEventListener('loadingdone', e => e.stopImmediatePropagation(), true));
+    await tab.route('**/f/source-serif*', async route => { await gate; await route.continue(); });
+    await tab.setInputFiles('#file', new URL('../samples/meditations.epub', import.meta.url).pathname);
+    await tab.waitForFunction(() => S.view === 'reader' && S.pages > 2 && document.fonts.status === 'loading', null, {timeout: 5000});
+    const initial = await tab.evaluate(() => S.pages);
+    release();
+    const counts = await tab.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return {stored: S.pages, rendered: pageOf(text().trimEnd().length - 1) + 1, sheet: S.kind};
+    });
+    ok('cold font changes the page count without a resume prompt', !counts.sheet && initial !== counts.rendered, {initial, ...counts});
+    ok('pagination includes the final rendered page after font load', counts.stored === counts.rendered, counts);
+  } finally { release(); await cold.b.close(); }
   await p.evaluate(() => go(2, false));
   const before = await g();
   await land(); await port();
