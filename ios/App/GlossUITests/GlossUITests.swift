@@ -118,7 +118,7 @@ final class GlossUITests: XCTestCase {
         print(app.debugDescription)
     }
 
-    /// iPad only: two pages when it lies on its side, the answer beside the sentence, and a turn that loses nothing.
+    /// iPad only: two pages when it lies on its side, the answer beside the sentence, and turns that lose nothing.
     func testPad() {
         let turn = { (o: UIDeviceOrientation) in XCUIDevice.shared.orientation = o; sleep(3) }
         let foot = { () -> String in self.see("in this chapter"); return self.has("in this chapter").label }
@@ -157,11 +157,16 @@ final class GlossUITests: XCTestCase {
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Who is Filby?"); sleep(1); shot("28-pad-keyboard")
         let keys = app.keyboards.firstMatch
-        if keys.exists { XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY + 1, "the keyboard hides the question") }
+        func inSight() { if keys.exists { XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY + 1, "the keyboard hides the question") } }
+        inSight()
         print("keyboard on screen: \(keys.exists) \(keys.exists ? keys.frame : .zero) field \(field.frame)")
+        XCTAssertGreaterThanOrEqual(toggle("Explain").frame.minY, 0, "the keyboard pushed the panel off the screen")
         turn(.portrait); shot("29-pad-question-turned")
-        XCTAssertEqual(field.value as? String, "Who is Filby?", "the turn lost the question")
-        turn(.landscapeLeft)
+        XCTAssertEqual(field.value as? String, "Who is Filby?", "the turn lost the question"); inSight()
+        turn(.landscapeLeft); shot("29b-pad-question-turned-back")
+        XCTAssertGreaterThan(toggle("Explain").frame.minX, app.frame.width / 2, "two pages must stay while typing")
+        XCTAssertGreaterThanOrEqual(toggle("Explain").frame.minY, 0)
+        XCTAssertEqual(field.value as? String, "Who is Filby?"); inSight()
         app.terminate(); app.launch(); sleep(3); shot("30-pad-library"); see("Continue reading")
         turn(.portrait); shot("31-pad-library-portrait")
     }

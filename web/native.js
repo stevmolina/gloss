@@ -7,6 +7,8 @@ export const edges = f => new Promise(done => {
   const p = document.createElement('div'); p.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.append(p);
   new ResizeObserver(([e]) => { if (e.contentRect.height < 1) return; f(); done(); }).observe(p);
 });
+// Only an iPad says how much of the page the keyboard covers.
+export const keyboard = f => G.addListener('keyboard', ({height}) => f(height));
 // gloss://key?k=CODE switches the companion on. Anything else that arrives is a book from Files, Mail or Safari.
 export const arrivals = (key, book) => G.addListener('open', async ({url}) => {
   if (/^gloss:/i.test(url)) { const u = new URL(url); if (u.host === 'key') key(u.searchParams.get('k') || ''); return; }
