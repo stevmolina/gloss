@@ -298,6 +298,7 @@ input,textarea,select,pre{user-select:text;-webkit-user-select:text;font:inherit
 .under p b{padding-right:16px}
 .names{padding:0 var(--pad,24px)}.under{padding:18px var(--pad,24px) 0}
 .inst{display:flex;gap:16px;align-items:center;background:var(--now);border-radius:var(--rs);padding:15px 18px;margin:0 0 34px}.inst p{flex:1;font-size:15px;line-height:1.42;color:var(--soft)}.inst b{display:block;color:var(--ink);font-weight:650;font-size:16px;margin-bottom:2px}.inst .quiet{background:var(--bg);min-height:44px}
+.inst a{display:block;padding:12px 0 6px;color:var(--ink);font-weight:650;text-decoration:underline;text-underline-offset:3px}
 [data-look=ink] .inst{margin:0 24px 34px}[data-look=ink] #lib.empty .inst{margin:0 0 24px}#lib.empty .inst{margin-bottom:22px}[data-look=slate] .inst{margin-bottom:26px}
 [data-look=clear] #lib:not(.empty) .btn{margin:16px 0 30px}[data-look=clear] #lib:not(.empty) h2{margin-top:18px}
 #tabs button:last-child{color:var(--acc);font-weight:600}
