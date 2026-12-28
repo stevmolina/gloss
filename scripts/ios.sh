@@ -29,6 +29,8 @@ case "${1:-}" in
     film=$!
     ok=0
     TEST_RUNNER_SHOTS="$out/shots" TEST_RUNNER_BOOKS="$PWD/samples" xcodebuild test-without-building -project "$project" -scheme App -destination "id=$phone" -derivedDataPath "$out/dd" > "$out/shots/test.log" 2>&1 || ok=$?
+    # One more start without the test tools, so the film shows what a tap on the icon shows.
+    xcrun simctl terminate "$phone" "$id" || true; sleep 1; xcrun simctl launch "$phone" "$id" || true; sleep 5
     kill -INT "$film" && wait "$film" || true
     cp "$out/server.log" "$out/shots/"
     grep -E "Test Case|error:|never saw|Executed" "$out/shots/test.log" || true

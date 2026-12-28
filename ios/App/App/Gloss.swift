@@ -26,12 +26,6 @@ final class GlossViewController: CAPBridgeViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.uncover() }
     }
 
-    // The page measures the notch once, so it is told when the safe area changes.
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
-        webView?.evaluateJavaScript("dispatchEvent(new Event('resize'))", completionHandler: nil)
-    }
-
     /// The window's style colours the status bar, the keyboard and menus to match the theme.
     func paint(_ hex: String, dark: Bool) {
         guard let color = UIColor.capacitor.color(fromHex: hex) else { return }

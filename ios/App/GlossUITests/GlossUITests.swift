@@ -26,6 +26,11 @@ final class GlossUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// iOS calls a button with an on and off state a switch, so this looks at the name only.
+    private func toggle(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
     private func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 
     private func openFirstBook() {
@@ -38,18 +43,19 @@ final class GlossUITests: XCTestCase {
         app.launch()
         see("Read anything.")
         XCTAssertFalse(has("Home Screen").exists, "the app must not ask to be installed")
-        shot("01-library")
+        XCTAssertGreaterThan(app.buttons["Change the look"].frame.minY, 50, "the page must start below the status bar")
+        sleep(1); shot("01-library")
         openFirstBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
         shot("02-page")
 
         at(0.5, 0.35).press(forDuration: 1.6)
-        XCTAssertTrue(button("Explain").waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5))
         XCTAssertFalse(app.menuItems["Copy"].exists || app.menuItems["Look Up"].exists, "the iOS text menu must stay away")
         sleep(1); shot("03-sentence-held")
 
         // Without a code the app says so and offers the place to type it.
-        button("Explain").tap()
+        toggle("Explain").tap()
         XCTAssertTrue(button("Switch it on").waitForExistence(timeout: 5)); button("Switch it on").tap()
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("test-code"); sleep(1); shot("04-code")
@@ -58,7 +64,7 @@ final class GlossUITests: XCTestCase {
 
         // The first words must show while the rest is still being written.
         sleep(1); at(0.5, 0.35).press(forDuration: 0.8)
-        XCTAssertTrue(button("Explain").waitForExistence(timeout: 5)); button("Explain").tap()
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); toggle("Explain").tap()
         see("First words of the answer.")
         XCTAssertFalse(has("The rest of it.").exists, "the answer arrived in one piece")
         see("The rest of it.")
@@ -87,7 +93,7 @@ final class GlossUITests: XCTestCase {
     func test4DarkLandscapeAndListen() {
         app.launch()
         app.buttons["Change the look"].tap(); sleep(1); shot("11-looks")
-        app.buttons["Dark"].tap(); sleep(1)
+        toggle("Dark").tap(); sleep(1)
         app.terminate(); app.launch(); shot("12-dark-launch"); sleep(2); shot("13-dark-library")
         openAnyBook()
         at(0.5, 0.4).tap(); sleep(1); shot("14-dark-controls")
