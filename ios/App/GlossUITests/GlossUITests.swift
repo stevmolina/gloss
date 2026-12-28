@@ -207,7 +207,9 @@ final class GlossUITests: XCTestCase {
             return
         }
         shot("13-dark-library")
-        openAnyBook()
+        read.tap()
+        see("in this chapter", within: 20); sleep(2)
+        if button("Just read").exists { button("Just read").tap(); sleep(1) }
         at(0.5, 0.4).tap(); sleep(1); shot("14-dark-controls")
         button("Listen").tap(); sleep(3); shot("15-listening")
         XCTAssertFalse(has("can’t read aloud").exists)
