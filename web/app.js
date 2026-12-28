@@ -111,7 +111,7 @@ async function refreshReview() {
   }));
   const slot = $('#reviewSlot');
   if (!slot || version !== reviewVersion) return;
-  const cards = today(rows.flat(), BOOKS);
+  const cards = today(rows.flat().filter(([,v]) => !v?.kept || KEPT.some(k => k.id === v.kept)), BOOKS);
   slot.innerHTML = cards.length ? '<button class="next" data-a="review">Review ' + cards.length + (cards.length === 1 ? ' question' : ' questions') + chev + '</button>' : '';
   slot.cards = cards;
 }
@@ -136,9 +136,9 @@ function reviewCard(mode) {
   const options = v.options.map((o,i) => '<button data-a="reveal" data-n="' + i + '">' + esc(o) + '</button>').join('');
   put('', '<div class="practice"><p class="muted">' + esc(b.t) + '</p><h3 class="serif">' + esc(v.q) + '</h3>' +
     (mode === 'answer' ? '<p class="say">' + esc(v.options[v.answer]) + '</p><p>' + esc(v.why) + '</p>' +
-      (v.quote ? '<blockquote class="serif">' + esc(v.quote) + '</blockquote>' : '') +
+      (v.quote && v.quote !== v.options[v.answer] ? '<blockquote class="serif">' + esc(v.quote) + '</blockquote>' : '') +
       '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div>' :
-      (mode === 'choices' ? '<div class="opts">' + options + '</div>' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
+      (!v.kept && mode === 'choices' ? '<div class="opts">' + options + '</div>' : v.kept ? '' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
       '<button class="btn" data-a="reveal">Show answer</button>') + '</div>');
   grow();
 }
@@ -204,7 +204,7 @@ const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
 const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', add: 'Add a book'};
-function open(kind, snap, arg) { if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['review', 'book', 'add', 'out', 'code', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+function open(kind, snap, arg) { if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['makeCard', 'review', 'book', 'add', 'out', 'code', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -290,9 +290,14 @@ const voices = () => speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 
 async function streamInto(el, key, task, p, fmt = rich) { const c = await db.get('ans', key); const ok = () => el.isConnected; if (c) { if (ok()) { el.innerHTML = fmt(c); grow(); } return c; } try { const r = await call(task, typeof p === 'function' ? await p() : p, s => { if (ok()) { el.innerHTML = fmt(s); grow(); } }); putAns(key, r); if (ok()) { el.innerHTML = fmt(r); grow(); } return r; } catch (e) { if (ok()) { el.innerHTML = fail(e, 'redo'); S.redo = () => { el.innerHTML = wait(); streamInto(el, key, task, p, fmt); }; grow(); } } }
 const lines = s => `<ul class="tk">${s.trim().split('\n').filter(l => l.trim()).map(l => `<li>${esc(l.replace(/^[\s\-•*\d.)]+/, ''))}</li>`).join('')}</ul>`;
 const readText = async () => { const o = endOfPage(), t = text.slice(0, o); if (t.length > 2500 || !S.s) return t; const p = await db.sec(S.book, S.s - 1); return (p?.text.slice(-12000) || '') + t; };
-const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea><div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
+const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea>${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
+  makeCard(k) {
+    put('', '<div class="practice"><h3>Review tomorrow</h3><p class="serif say">' + esc(k.text) +
+      '</p><label>Write a question or enter a phrase to hide<textarea rows="2" maxlength="500" id="prompt"></textarea></label>' +
+      '<button class="btn" data-a="saveCard">Save question</button><button class="quiet" data-a="saveCard" data-hide="1">Hide phrase</button></div>');
+  },
   pass: passage,
   resume(a) { const n = a === 'intro'; put(`<div style="padding:2px 22px 4px"><p class="say" style="font-size:17px">${n ? 'New book. Want a one-minute way in?' : a.days > 1 ? `It’s been ${a.days} days. Want a quick recap?` : 'Want a quick recap before you go on?'}</p><div class="row-a" style="margin-top:12px"><button class="quiet" data-a="close">Just read</button><button class="btn" style="min-height:48px;font-size:16px" data-a="recap">${n ? 'Show me' : 'Catch me up'}</button></div></div>`, ''); },
   recap(a) { const b = B(), n = a === 'intro'; put('', `<h3>${n ? 'Before you start' : 'So far'}</h3><div id="rc">${wait()}</div><p class="muted" style="margin:16px 0 18px">${n ? 'No spoilers.' : `From what you’ve read, up to ${Math.round(frac(b) * 100)}%. Nothing ahead of you.`}</p><button class="btn" data-a="close">${n ? 'Start reading' : 'Keep reading'}</button>`); const el = $('#rc'), id = b.id, s = S.s, before = text.slice(0, endOfPage());
@@ -344,6 +349,19 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
+  makeCard(b) { open('makeCard','full',KEPT.find(k => k.id === b.dataset.id)); },
+  async saveCard(b) {
+    const k = S.arg, input = $('#prompt'), phrase = input.value.trim(), hide = b.dataset.hide;
+    if (!phrase || (hide && (!k.text.includes(phrase) || phrase === k.text))) {
+      input.focus(); return toast(hide ? 'Copy a few words from this passage' : 'Enter a question');
+    }
+    const card = {q:hide ? k.text.split(phrase).join('______') : phrase, kept:k.id, s:k.s,
+      options:[hide ? phrase : k.text], answer:0, quote:k.text, why:''};
+    try {
+      await putAns(k.b + '/review/kept-' + k.id, schedule(card,false));
+      closeSheet(); toast('Saved for tomorrow');
+    } catch { toast('Couldn’t save. Try again.'); }
+  },
   review() { queue = [...$('#reviewSlot').cards]; if (queue.length) open('review','full'); },
   choices() { reviewCard('choices'); },
   reveal(b) {
