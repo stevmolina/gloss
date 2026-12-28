@@ -370,7 +370,20 @@ extension GlossUITests {
         see("same demonstration")
         shot(prefix + "answer")
         tap("Done")
-        tap("Export")
+        // WebKit can auto-scroll Export to y=0, under the status bar.
+        let exportButton = button("Export")
+        XCTAssertTrue(exportButton.waitForExistence(timeout: 5))
+        let top: CGFloat = pad ? 80 : 64
+        if exportButton.frame.minY < top || !exportButton.isHittable {
+            at(0.10, 0.35).press(forDuration: 0.05, thenDragTo: at(0.10, 0.78))
+        }
+        let visible = expectation(for: NSPredicate { _, _ in
+            exportButton.frame.minY >= top && exportButton.isHittable
+        }, evaluatedWith: exportButton)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "Export must clear the top bars")
+        shot(prefix + "export-ready")
+        exportButton.tap()
+        see("Take these with you")
         see("Backlink [[#^p-")
         see("Links to [[#^p-")
         tap("Copy")
