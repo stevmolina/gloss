@@ -1,0 +1,104 @@
+# The iPhone app. `check` runs it on a simulator and saves screenshots; it needs no Apple key.
+# `release` signs it and uploads it to TestFlight, from main only. Mac minutes cost ten times the
+# normal ones, so the check runs once when a pull request opens, and again when it gets the label `ios`.
+name: iPhone app
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: Check on a simulator, or release to TestFlight
+        type: choice
+        options: [release, check]
+        default: release
+  pull_request:
+    types: [opened, reopened, labeled]
+    paths: &app
+      - 'web/**'
+      - 'samples/**'
+      - 'ios/**'
+      - build.mjs
+      - capacitor.config.json
+      - package.json
+      - pnpm-lock.yaml
+      - scripts/ios.sh
+      - .github/workflows/ios.yml
+  push:
+    branches: [main]
+    paths: *app
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Simulator check
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'check' || github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'ios')
+    concurrency:
+      group: ios-check-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and drive the app
+        run: scripts/ios.sh check
+      - name: Save the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build-ios/shots
+          retention-days: 14
+
+  release:
+    name: TestFlight
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' && inputs.what == 'release')
+    concurrency:
+      group: ios-release
+      cancel-in-progress: false
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Stop early when a key is missing
+        env:
+          READY: ${{ secrets.APPLE_IOS_P12 != '' && secrets.APPLE_IOS_PROFILE != '' && secrets.APPLE_P12_PASSWORD != '' && secrets.APPLE_API_KEY_P8 != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
+        run: '[[ "$READY" == true ]] || { echo "::error::Add the six APPLE_ secrets to this repository first."; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the web part
+        run: scripts/ios.sh web
+      # Apple refuses a number that is not higher than the last upload. A rerun gets a new one too.
+      - name: Archive without any key
+        run: |
+          export BUILD=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          scripts/ios.sh archive
+      - name: Sign and upload to TestFlight
+        env:
+          APPLE_IOS_P12: ${{ secrets.APPLE_IOS_P12 }}
+          APPLE_IOS_PROFILE: ${{ secrets.APPLE_IOS_PROFILE }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          keys="$(mktemp -d)"
+          export KEYCHAIN="$keys/release.keychain-db" PROFILE="$keys/store.mobileprovision" KEY_DIR="$keys"
+          trap 'security delete-keychain "$KEYCHAIN" || true; rm -rf "$keys"' EXIT
+          printf '%s' "$APPLE_IOS_P12" | base64 --decode > "$keys/ios.p12"
+          printf '%s' "$APPLE_IOS_PROFILE" | base64 --decode > "$PROFILE"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$keys/AuthKey_$APPLE_API_KEY_ID.p8"
+          security create-keychain -p "$APPLE_P12_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$APPLE_P12_PASSWORD" "$KEYCHAIN"
+          security import "$keys/ios.p12" -k "$KEYCHAIN" -P "$APPLE_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$APPLE_P12_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+          scripts/ios.sh sign
+          scripts/ios.sh upload
+          echo "Build $BUILD is with Apple. It shows in TestFlight after processing." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,7 @@
+{
+ "appId": "com.stevmolina.gloss",
+ "appName": "Gloss",
+ "webDir": "dist-app",
+ "ios": {"scrollEnabled": false, "contentInset": "never", "allowsLinkPreview": false},
+ "plugins": {"CapacitorHttp": {"disabled": true}, "CapacitorCookies": {"disabled": true}}
+}

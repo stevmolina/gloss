@@ -1,0 +1,83 @@
+#!/bin/bash
+# Builds the iPhone app. GitHub runs it from .github/workflows/ios.yml on a Mac; `web` also works on Linux.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+team=XH364AH8HH id=com.stevmolina.gloss out="$PWD/build-ios" project=ios/App/App.xcodeproj
+case "${1:-}" in
+  web)
+    npx -y pnpm@10 install --frozen-lockfile
+    node build.mjs app
+    npx cap sync ios
+    ;;
+  check)
+    # The app on a simulator, talking to this repo's own server, with a stand-in for the model.
+    export GLOSS_API=http://localhost:8080/api/ai
+    mkdir -p "$out/shots"
+    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+    bash scripts/ios.sh web
+    node build.mjs
+    node test/fake-ai.mjs &
+    AI_BASE=http://localhost:9090 AI_KEY=none ACCESS=test-code DATA="$out/data" node server.mjs > "$out/server.log" 2>&1 &
+    # Only this throwaway build may use http, and only to this machine.
+    /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
+    phone=$(xcrun simctl list devices available -j | node -e 'const d=Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([r])=>/iOS/.test(r)).sort(([a],[b])=>b.localeCompare(a,"en",{numeric:true})).flatMap(([,l])=>l).filter(x=>/^iPhone \d+( Pro)?$/.test(x.name));console.log(d[0].udid)')
+    xcrun simctl boot "$phone" || true
+    xcodebuild build-for-testing -project "$project" -scheme App -destination "id=$phone" -derivedDataPath "$out/dd" CODE_SIGNING_ALLOWED=NO -quiet
+    xcrun simctl bootstatus "$phone" -b
+    xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+    xcrun simctl io "$phone" recordVideo --codec h264 --force "$out/shots/check.mp4" &
+    film=$!
+    ok=0
+    TEST_RUNNER_SHOTS="$out/shots" TEST_RUNNER_BOOKS="$PWD/samples" xcodebuild test-without-building -project "$project" -scheme App -destination "id=$phone" -derivedDataPath "$out/dd" > "$out/shots/test.log" 2>&1 || ok=$?
+    # One more start without the test tools, so the film shows what a tap on the icon shows.
+    xcrun simctl terminate "$phone" "$id" || true; sleep 1; xcrun simctl launch "$phone" "$id" || true; sleep 5
+    kill -INT "$film" && wait "$film" || true
+    cp "$out/server.log" "$out/shots/"
+    grep -E "Test Case|error:|never saw|Executed" "$out/shots/test.log" || true
+    exit "$ok"
+    ;;
+  archive)
+    # No key and no certificate here: the build scripts never see them.
+    : "${BUILD:?Set a build number higher than the last upload}"
+    xcodebuild archive -project "$project" -scheme App -configuration Release -destination 'generic/platform=iOS' \
+      -derivedDataPath "$out/dd" -archivePath "$out/Gloss.xcarchive" CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO -quiet
+    app="$out/Gloss.xcarchive/Products/Applications/App.app"
+    [[ $(plutil -extract CFBundleIdentifier raw "$app/Info.plist") == "$id" ]]
+    [[ $(plutil -extract CFBundleVersion raw "$app/Info.plist") == "$BUILD" ]]
+    [[ -f "$app/PrivacyInfo.xcprivacy" && -f "$app/public/index.html" ]]
+    if grep -rq 'localhost:8080' "$app/public"; then echo 'This build points at a test server'; exit 1; fi
+    ;;
+  sign)
+    # Signs the archived app with the App Store profile and packs the IPA.
+    : "${PROFILE:?Set the path of the App Store profile}" "${KEYCHAIN:?Set the keychain that holds the Apple Distribution certificate}"
+    rm -rf "$out/ipa"; mkdir -p "$out/ipa/Payload"
+    app="$out/ipa/Payload/App.app"
+    ditto "$out/Gloss.xcarchive/Products/Applications/App.app" "$app"
+    [[ ! -e "$app/PlugIns" && ! -e "$app/Extensions" ]] || { echo "An app extension needs its own profile"; exit 1; }
+    security cms -D -i "$PROFILE" -o "$out/ipa/profile.plist"
+    [[ $(plutil -extract Entitlements.application-identifier raw "$out/ipa/profile.plist") == "$team.$id" ]] || { echo "The profile is for another app"; exit 1; }
+    # Only what a plain profile grants. A new right (push, app groups) needs a new profile.
+    rights="$out/ipa/app.entitlements"
+    plutil -create xml1 "$rights"
+    plutil -insert application-identifier -string "$team.$id" "$rights"
+    plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$rights"
+    plutil -insert get-task-allow -bool false "$rights"
+    plutil -insert beta-reports-active -bool true "$rights"
+    cp "$PROFILE" "$app/embedded.mobileprovision"
+    who=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Apple Distribution/ {print $2; exit}')
+    [[ -n "$who" ]] || { echo "No Apple Distribution certificate in the keychain"; exit 1; }
+    sign=(codesign --force --timestamp --generate-entitlement-der --keychain "$KEYCHAIN" --sign "$who")
+    for item in "$app"/Frameworks/*; do [[ ! -e "$item" ]] || "${sign[@]}" "$item"; done
+    "${sign[@]}" --entitlements "$rights" "$app"
+    codesign --verify --deep --strict "$app"
+    codesign -dv --verbose=4 "$app" 2>&1 | grep -Fx "TeamIdentifier=$team"
+    (cd "$out/ipa" && ditto -c -k --norsrc --keepParent Payload Gloss.ipa)
+    ;;
+  upload)
+    : "${KEY_DIR:?Set the folder that holds AuthKey_<id>.p8}"
+    for action in --validate-app --upload-app; do
+      API_PRIVATE_KEYS_DIR="$KEY_DIR" xcrun altool "$action" --type ios --file "$out/ipa/Gloss.ipa" --apiKey "$APPLE_API_KEY_ID" --apiIssuer "$APPLE_API_ISSUER"
+    done
+    ;;
+  *) echo 'Use web, check, archive, sign or upload' >&2; exit 2 ;;
+esac

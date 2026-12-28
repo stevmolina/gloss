@@ -10,6 +10,8 @@ const files = {}; (function walk(d) { for (const f of fs.readdirSync(d, {withFil
 const sha = s => crypto.createHash('sha256').update(String(s)).digest(), good = k => !!ACCESS && !!k && crypto.timingSafeEqual(sha(k), sha(ACCESS));
 let use = {day: '', n: 0}; const uf = path.join(DATA, 'use.json'); try { use = JSON.parse(fs.readFileSync(uf)); } catch {}
 const spend = () => { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) use = {day: d, n: 0}; if (use.n >= +DAILY) return false; use.n++; fs.mkdir(DATA, {recursive: true}, () => fs.writeFile(uf, JSON.stringify(use), () => {})); return true; };
+// The iPhone app's pages live at capacitor://localhost, so it may read answers from here. No other site may.
+const APP = 'capacitor://localhost', cors = req => req.headers.origin === APP ? {'access-control-allow-origin': APP, vary: 'origin'} : {};
 const bad = new Map(); setInterval(() => bad.clear(), 6e5).unref();
 
 function body(model, t, p, stream) {
@@ -28,7 +30,7 @@ async function attempt(model, t, p, wait, gone) {
 async function* words(stream) { const d = new TextDecoder(); let buf = ''; for await (const ch of stream) { buf += d.decode(ch, {stream: true}); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue; let j; try { j = JSON.parse(l.slice(5)); } catch { continue; } const x = j.choices?.[0]?.delta?.content; if (x) yield x; } } }
 
 async function ai(req, res) {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim(), say = (c, o) => { res.writeHead(c, {...HEAD, 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(o)); };
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim(), say = (c, o) => { res.writeHead(c, {...HEAD, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(o)); };
   if ((bad.get(ip) || 0) > 30) return say(429, {error: 'slow'});
   if (!good(req.headers['x-gloss-key'])) { bad.set(ip, (bad.get(ip) || 0) + 1); return say(401, {error: 'key'}); }
   if (req.method === 'GET') return say(200, {ok: true});
@@ -41,7 +43,7 @@ async function ai(req, res) {
     try {
       const [first, it] = await attempt(m, t, p, w, gone.signal), ttf = Date.now() - t0;
       if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else say(200, JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
-      else { res.writeHead(200, {...HEAD, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); res.write(first); for await (const x of it) res.write(x); res.end(); }
+      else { res.writeHead(200, {...HEAD, ...cors(req), 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); res.write(first); for await (const x of it) res.write(x); res.end(); }
       console.log(p.task, m, 'first', ttf + 'ms', 'all', Date.now() - t0 + 'ms'); return;
     } catch (e) { if (e.wait) hold = hold ? Math.min(hold, e.wait) : e.wait; console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : e.message); if (res.headersSent) { res.destroy(); return; } }
   }
@@ -49,7 +51,8 @@ async function ai(req, res) {
 }
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'); if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }
-  if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500); res.end(); });
+  if (u.pathname === '/api/ai' && req.method === 'OPTIONS') { const c = cors(req); res.writeHead(204, {...HEAD, ...c, ...(c.vary ? {'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, x-gloss-key', 'access-control-max-age': '86400'} : {})}); return res.end(); }
+  if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500, cors(req)); res.end(); });
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   let k = u.pathname === '/' ? '/index.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
   let {b, br, tag} = f; const code = u.searchParams.get('k');

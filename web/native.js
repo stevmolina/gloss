@@ -1,0 +1,15 @@
+// What the iPhone app adds around the reader. The other half is ios/App/App/Gloss.swift.
+import {Capacitor, registerPlugin} from '@capacitor/core';
+const G = registerPlugin('Gloss'), hex = c => c.length === 4 ? c.replace(/\w/g, '$&$&') : c;
+export const paint = (bg, dark) => G.paint({bg: hex(bg), dark}), tap = () => G.tap(), ready = () => G.ready();
+// The web view gets its size and the notch a moment after the page starts, and no event tells the page. An element with those edges does.
+export const edges = f => new Promise(done => {
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.append(p);
+  new ResizeObserver(([e]) => { if (e.contentRect.height < 1) return; f(); done(); }).observe(p);
+});
+// gloss://key?k=CODE switches the companion on. Anything else that arrives is a book from Files, Mail or Safari.
+export const arrivals = (key, book) => G.addListener('open', async ({url}) => {
+  if (/^gloss:/i.test(url)) { const u = new URL(url); if (u.host === 'key') key(u.searchParams.get('k') || ''); return; }
+  let f = null; try { const r = await fetch(Capacitor.convertFileSrc(url)); if (r.ok) f = new File([await r.blob()], decodeURIComponent(url.split('/').pop())); } catch (e) { console.warn(e); }
+  try { await book(f); } finally { G.done({url}); }
+});
