@@ -7,6 +7,29 @@ final class GlossUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    func testLoopback() {
+        var passed = 0
+        for mode in ["session", "safari"] {
+            app.launchEnvironment["LOOPBACK"] = mode
+            app.launch()
+            let spring = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            for _ in 0..<18 {
+                if has("Loopback verified " + mode).waitForExistence(timeout: 1) {
+                    passed += 1
+                    print("Verified callback via " + mode)
+                    break
+                }
+                for target in [spring, app] {
+                    let button = target.buttons["Continue"].firstMatch
+                    if button.exists && button.isHittable { button.tap() }
+                }
+            }
+            shot(mode)
+            app.terminate()
+        }
+        XCTAssertGreaterThan(passed, 0)
+    }
+
     private func shot(_ name: String) {
         let png = XCUIScreen.main.screenshot().pngRepresentation
         XCTAssertNoThrow(try png.write(to: URL(fileURLWithPath: env["SHOTS"] ?? NSTemporaryDirectory()).appendingPathComponent(name + ".png")))

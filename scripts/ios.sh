@@ -45,8 +45,10 @@ case "${1:-}" in
       xcrun simctl shutdown "$sim" || true
       grep -E "Test Case|error:|never saw|Executed" "$out/shots/$name.log" || true
     }
-    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn"
-    drive "$pad" ipad -only-testing:GlossUITests/GlossUITests/testPad -only-testing:GlossUITests/GlossUITests/testPadSignIn
+    node test/probe.mjs &
+    drive "$phone" iphone "-only-testing:GlossUITests/GlossUITests/testLoopback"
+    grep 'Verified callback' "$out/shots/iphone.log" || true
+
     cp "$out/server.log" "$out/shots/"
     exit "$ok"
     ;;

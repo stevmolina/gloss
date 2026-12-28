@@ -23,6 +23,11 @@ final class GlossViewController: CAPBridgeViewController {
         cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(cover)
         super.viewDidLoad()
+        #if targetEnvironment(simulator)
+        if let mode = ProcessInfo.processInfo.environment["LOOPBACK"] {
+            DispatchQueue.main.asyncAfter(deadline: .now()+3) { LoopbackProbe.shared.start(self, mode: mode) }
+        }
+        #endif
         // If the page never answers, show whatever is there.
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.uncover() }
     }
@@ -104,3 +109,59 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         call.resolve()
     }
 }
+
+#if targetEnvironment(simulator)
+import Network
+import SafariServices
+import AuthenticationServices
+
+final class LoopbackProbe: NSObject, ASWebAuthenticationPresentationContextProviding {
+    static let shared = LoopbackProbe()
+    var listener: NWListener?
+    var auth: ASWebAuthenticationSession?
+    weak var owner: UIViewController?
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        owner!.view.window!
+    }
+    func start(_ vc: UIViewController, mode: String) {
+        owner = vc
+        let config = NWParameters.tcp
+        config.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let server = try! NWListener(using: config)
+        listener = server
+        let state = UUID().uuidString
+        server.newConnectionHandler = { connection in
+            connection.start(queue: .main)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
+                let request = String(decoding: data ?? Data(), as: UTF8.self)
+                let ok = request.hasPrefix("GET /auth/callback?code=example&state=\(state) HTTP/")
+                let response = "HTTP/1.1 \(ok ? "200 OK" : "400 Bad Request")\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok"
+                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
+                    connection.cancel()
+                    guard ok else { return }
+                    server.cancel()
+                    self.auth?.cancel()
+                    vc.dismiss(animated: false)
+                    let label = UILabel(frame: CGRect(x: 24,y: 160,width: 330,height: 60))
+                    label.text = "Loopback verified " + mode
+                    label.backgroundColor = .systemBackground
+                    vc.view.addSubview(label)
+                })
+            }
+        }
+        server.stateUpdateHandler = { status in
+            guard case .ready = status, let port = server.port else { return }
+            let url = URL(string:"http://127.0.0.1:19191/authorize?port=\(port.rawValue)&state=\(state)")!
+            if mode == "session" {
+                let session = ASWebAuthenticationSession(url: url, callbackURLScheme: nil) { _,_ in }
+                session.presentationContextProvider = self
+                self.auth = session
+                _ = session.start()
+            } else {
+                vc.present(SFSafariViewController(url: url), animated: true)
+            }
+        }
+        server.start(queue: .main)
+    }
+}
+#endif
