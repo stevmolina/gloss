@@ -45,13 +45,25 @@ case "${1:-}" in
       xcrun simctl shutdown "$sim" || true
       grep -E "Test Case|error:|never saw|Executed" "$out/test-local/$name.log" || true
     }
-    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn"
+    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn -skip-testing:GlossUITests/GlossUITests/testPlanAnswer -skip-testing:GlossUITests/GlossUITests/testPlanRevoked"
     drive "$pad" ipad -only-testing:GlossUITests/GlossUITests/testPad -only-testing:GlossUITests/GlossUITests/testPadSignIn
-    # Publish only the welcome screen. Keep libraries, accounts and logs on the runner.
+    # Each fresh install has its own device ID. Give it a fresh loopback provider, too.
+    for scenario in Answer Revoked; do
+      node test/device-openai.mjs &
+      provider=$!
+      curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:19191/counts >/dev/null
+      kill -0 "$provider"
+      drive "$phone" "plan$scenario" "-only-testing:GlossUITests/GlossUITests/testPlan$scenario"
+      kill "$provider" && wait "$provider" || true
+    done
+    # Keep account tests and raw logs private. Only the local fixture uses the plan prefix.
     mkdir -p "$out/shots"
     if [[ -f "$out/test-local/00-welcome.png" ]]; then
       cp "$out/test-local/00-welcome.png" "$out/shots/"
     fi
+    for proof in "$out/test-local"/plan-*.png "$out/test-local"/planAnswer.mp4; do
+      if [[ -f "$proof" ]]; then cp "$proof" "$out/shots/"; fi
+    done
     exit "$ok"
     ;;
   archive)

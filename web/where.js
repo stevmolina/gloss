@@ -1,3 +1,4 @@
+import {plan} from './plan.js';
 // Which Gloss server this device talks to, and how it says who is asking. A website is always its own server; the app can choose one.
 const LIVE = __SERVER__, TEST = LIVE.startsWith('http:'); let token = '';
 const box = {get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} }};
@@ -9,4 +10,4 @@ export const api = (p, o = {}) => fetch(server() + p, {...o, headers: {...(__APP
 // Retire the old credential without changing any library data.
 box.set('k', '');
 if (__APP__) box.set('k@' + server(), '');
-export const K = {get on() { return Who.user?.owner === true; }};
+export const K = {get on() { return Who.user?.owner === true || (__APP__ && plan.connected); }};

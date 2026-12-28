@@ -72,8 +72,104 @@ final class GlossUITests: XCTestCase {
         sleep(1); shot("03-sentence-held")
 
         toggle("Explain").tap()
-        see("Sign in as the server owner")
+        see("Connect ChatGPT")
         shot("04-local-reading")
+    }
+
+    private func providerMode(_ mode: String, renewals: Int? = nil, replies: Int? = nil) {
+        let done = expectation(description:"Stand-in ready")
+        var request = URLRequest(url:URL(string:"http://127.0.0.1:19191/mode")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data(mode.utf8)
+        URLSession.shared.dataTask(with:request) { data, response, _ in
+            defer { done.fulfill() }
+            guard let data, let counts = try? JSONDecoder().decode([String:Int].self, from:data) else {
+                XCTFail("Missing stand-in counts")
+                return
+            }
+            if let renewals { XCTAssertEqual(counts["renewed"], renewals) }
+            if let replies { XCTAssertEqual(counts["replies"], replies) }
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode,200)
+        }.resume()
+        wait(for:[done],timeout:6)
+    }
+
+    private func connectPlan(_ label: String) {
+        let button = app.buttons["Continue with ChatGPT"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout:10))
+        button.tap()
+        let spring = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        for _ in 0..<18 {
+            if has(label).waitForExistence(timeout:1) { return }
+            for target in [spring,app] {
+                let allow = target.buttons["Continue"].firstMatch
+                if allow.exists && allow.isHittable { allow.tap() }
+            }
+        }
+        shot("plan-error")
+        XCTFail("No expected plan state: " + label)
+    }
+
+
+    private func localReader() {
+        app.launchEnvironment["GLOSS_PLAN_TEST"] = "1"
+        app.launch()
+        see("Read without an account", within: 40)
+        sleep(2)
+        app.buttons["Read without an account"].tap()
+        see("Read anything.")
+        pageReady()
+        app.buttons["Sign in"].firstMatch.tap()
+        see("Continue with ChatGPT")
+        sleep(1)
+    }
+
+    private func explainWithPlan(_ mode: String) {
+        connectPlan("Got it")
+        shot("plan-welcome")
+        app.buttons["Got it"].tap()
+        see("Using ChatGPT plan")
+        see("Manage usage")
+        see("Disconnect")
+        shot("plan-connected")
+        providerMode(mode)
+        app.buttons["Close"].firstMatch.tap()
+        sleep(1)
+        openFirstBook()
+        app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
+        at(0.5, 0.35).press(forDuration: 1.6)
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5))
+        toggle("Explain").tap()
+    }
+
+    func testPlanAnswer() {
+        localReader()
+        shot("plan-before")
+        providerMode("decline")
+        connectPlan("Permission declined")
+        shot("plan-declined")
+        providerMode("wrongNonce")
+        connectPlan("Couldn’t verify")
+        providerMode("noScope")
+        connectPlan("Permission declined")
+        providerMode("short")
+        explainWithPlan("ok")
+        see("The guests doubt the messenger")
+        sleep(1)
+        shot("plan-answer")
+        providerMode("limit", renewals: 1, replies: 1)
+        toggle("Translate").tap()
+        see("ChatGPT usage limit reached")
+        shot("plan-limit")
+    }
+
+    func testPlanRevoked() {
+        localReader()
+        providerMode("ok")
+        explainWithPlan("revoked")
+        see("Reconnect ChatGPT")
+        shot("plan-revoked")
+        providerMode("ok", renewals: 0, replies: 0)
     }
 
     func test2SkipPersists() {
