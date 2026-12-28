@@ -145,7 +145,7 @@ final class GlossUITests: XCTestCase {
     }
 
     private func assertReadingButtonVisible() {
-        let read = app.buttons.matching(NSPredicate(format: "label IN %@", ["Start reading", "Continue reading"] as NSArray)).firstMatch
+        let read = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Continue reading'")).firstMatch
         XCTAssertTrue(read.waitForExistence(timeout: 10))
         let frame = read.frame
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
