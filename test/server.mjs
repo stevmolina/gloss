@@ -44,6 +44,8 @@ try {
   const guest = new Web(8390); await as({email: 'guest@example.net', name: 'Guest'}); await guest.google(); const gm = await guest.me(); ok('someone else gets their own account', gm && !gm.owner && gm.acct !== (await a.me()).acct && gm.daily === 3 && gm.room === 1048576, gm);
   const anon = new Web(8390);
   ok('signed out cannot sync or ask', (await anon.post('/api/sync', {})).status === 401 && await anon.ask() === 401);
+  const oldApp = await app.go('/api/ai', {method:'OPTIONS'});
+  ok('old iOS owners can still ask with the obsolete header', oldApp.headers.get('access-control-allow-headers').includes('x-gloss-key') && (await app.go('/api/ai', {headers:{'x-gloss-key':'test-code'}})).status === 200);
   ok('a retired code grants nothing', (await anon.go('/api/ai', {headers: {'x-gloss-key': 'test-code'}})).status === 401);
   ok('unpaid sync works without AI', !gm.ai && (await guest.post('/api/sync', {changes: []})).status === 200 && await guest.ask() === 403);
   const admin = (mode, id = gm.acct.split('.')[1]) => spawnSync(process.execPath, ['paid.mjs', mode, id], {env: {DATA: D}}).status;

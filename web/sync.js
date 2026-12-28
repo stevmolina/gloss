@@ -14,7 +14,7 @@ const alone = (name, f, wait) => navigator.locks ? navigator.locks.request(name 
 // `note` remembers a change and `rows` gives the lines that go into the same save as the change itself. Before the first sign-in there is nothing to remember: that sign-in sends everything.
 // `by` is the window that made the change. Other open windows hear what it is now, so what they show, save and send is never older.
 const TAB = Math.random().toString(36).slice(2), NOW = ['pos', 'mark', 'sum', 'kept', 'set'];
-export function note(k, id, more = {}) { if (!st.acct) return; const key = k + '/' + id, old = Q.get(key), e = {t: Date.now(), base: old ? old.base : R.get(key) || 0, by: TAB, n: TAB + '.' + ++n, ...(old?.add && !more.del ? {add: old.add} : {}), ...more}; Q.set(key, e); queueMicrotask(async () => { const v = NOW.includes(k) && (e.del ? null : await OUT[k](id, HERE)); tell({q: [[key, e]], ...(v === undefined || v === false ? {} : {now: [{k, id, v}]})}); }); soon(); }
+export function note(k, id, more = {}) { if (!st.acct) return; const key = k + '/' + id, old = Q.get(key), e = {t: Date.now(), base: old ? old.base : R.get(key) || 0, by: TAB, n: TAB + '.' + ++n, ...(old?.add && !more.del ? {add: old.add} : {}), ...more}; Q.set(key, e); if (st.acct.on && !first) L.changed({}); queueMicrotask(async () => { const v = NOW.includes(k) && (e.del ? null : await OUT[k](id, HERE)); tell({q: [[key, e]], ...(v === undefined || v === false ? {} : {now: [{k, id, v}]})}); }); soon(); }
 export const rows = keys => st.acct ? keys.map(k => ['kv', 'q:' + k, Q.get(k)]) : [], row = (k, id, more) => { note(k, id, more); return rows([k + '/' + id]); };
 const drop = key => { Q.delete(key); return ['kv', 'q:' + key, undefined]; };
 export const waiting = () => Q.size;

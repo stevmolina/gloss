@@ -56,7 +56,8 @@ async function ai(req, res) {
 }
 const server = http.createServer(async (req, res) => {
   let u; try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); } if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }
-  if (u.pathname === '/api/ai' && req.method === 'OPTIONS') { const c = cors(req); res.writeHead(204, {...HEAD, ...c, ...(c.vary ? {'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, authorization, x-gloss', 'access-control-max-age': '86400'} : {})}); return res.end(); }
+  // Older signed-in iOS clients still send this header. Ignore it for authorization.
+  if (u.pathname === '/api/ai' && req.method === 'OPTIONS') { const c = cors(req); res.writeHead(204, {...HEAD, ...c, ...(c.vary ? {'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, authorization, x-gloss, x-gloss-key', 'access-control-max-age': '86400'} : {})}); return res.end(); }
   if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500, cors(req)); res.end(); });
   if (await acct.handle(req, res, u, from(req))) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }

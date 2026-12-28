@@ -473,6 +473,7 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 .welcome p{font:400 1.25rem/1.5 var(--disp);margin:1rem auto 3rem;text-wrap:balance}
 .welcome small,.welcome #welcomeMessage{display:block;color:var(--soft);font-size:.96rem;text-wrap:balance}
 .welcome .quiet,.welcome .goog{font-size:1rem;min-height:3.25rem;height:auto;padding:.75rem}
+.welcome [data-a=nome]{background:transparent;color:var(--soft);font-weight:500}
 .welcome .next{margin:2rem auto 0;color:var(--soft)}
 #dev #tabs .mee{font:500 .875rem/1.2 var(--ui);color:var(--soft);max-width:12em;text-align:center;white-space:normal}
 #dev #tabs .mee.on{color:var(--acc)}

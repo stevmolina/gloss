@@ -132,6 +132,15 @@ const T = {
     await d.offline(false); await wait(1200);
     await d.p.reload(); await d.p.waitForFunction(() => window.Who?.user);
     ok('signed in skips welcome', !await d.p.locator('.intro').count());
+    await d.p.route('**/api/sync', r => r.fulfill({status:503,json:{error:'failed'}}), {times:1});
+    await d.ev(() => sync.run());
+    ok('sync failures give a retry', await d.ev(() => document.querySelector('.mee').textContent.includes('Retry')));
+    await d.p.click('.mee');
+    ok('retry recovers', await d.until(() => document.querySelector('.mee').textContent === 'Synced'));
+    const offline = await w.device('offline launch');
+    await offline.p.route('**/api/me', r => r.abort());
+    await offline.p.reload(); await offline.p.click('[data-a=nome]');
+    ok('unreachable accounts do not block local reading', await offline.p.locator('[data-a=pick]').isVisible());
     for (const [width,height] of [[820,1180],[1180,820],[375,667]]) {
       const t = await w.device('large text', width, height);
       await t.ev(() => { look('clear','night'); document.documentElement.style.fontSize = '24px'; });
@@ -143,6 +152,6 @@ const T = {
     }
   }
 };
-const names = Object.keys(T).filter(k => !want.length || want.includes(k)), ENV = {other: {SIGNUPS: 'open', USER_DAILY: '2'}, files: {}, web: {}}; let bad = 0;
+const names = Object.keys(T).filter(k => !want.length || want.includes(k)), ENV = {welcome: {PASSWORD:''}, other: {SIGNUPS: 'open', USER_DAILY: '2'}, files: {}, web: {}}; let bad = 0;
 await Promise.all(names.map(async k => { const w = await world(k, Object.keys(T).indexOf(k), ENV[k]); try { await T[k](w); } catch (e) { w.ok('ran to the end', false, e.message.slice(0, 600)); } await w.end(); })); await browser.close();
 bad = all.filter(l => l.startsWith('FAIL')).length; console.log(`${all.length - bad}/${all.length} passed`); process.exit(bad ? 1 : 0);
