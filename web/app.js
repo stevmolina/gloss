@@ -1,6 +1,7 @@
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, bind} from './viz.js'; import {call, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
+import {organize,practiceCards} from './focus.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const dev = $('#dev'), flow = $('#flow'), lift = $('#lift'), pager = $('#pager'), sheet = $('#sheet'), head = $('#head'), body = $('#body'), act = $('#act');
@@ -151,13 +152,15 @@ async function saveMiss(id,x) {
   await putAns(key, schedule({s, a:x.a, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:x.quote}, false));
 }
 function reviewCard(mode) {
-  const [key,v,source] = queue[0], b = BOOKS[key.slice(0,16)];
+  if (mode === 'loading') return put('',wait('Checking passages'));
+  const [key,v,source,last] = queue[0], b = BOOKS[key.slice(0,16)];
   if (!b) return closeSheet();
   const options = v.options.map((o,i) => '<button data-a="reveal" data-n="' + i + '">' + esc(o) + '</button>').join('');
   put('', '<div class="practice"><p class="muted">' + esc(b.t) + '</p><h3 class="serif">' + esc(v.q) + '</h3>' +
     (mode === 'answer' ? '<p class="say">' + esc(v.options[v.answer]) + '</p><p>' + esc(v.why) + '</p>' +
       (v.quote && v.quote !== v.options[v.answer] ? '<blockquote class="serif">' + esc(v.quote) + '</blockquote>' : '') +
-      source + '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div><button class="quiet" data-a="grade" data-retire="1">Retire question</button>' :
+      source + (practice ? last ? '<button class="btn" data-a="close">Done</button>' : '<div class="row-a"><button class="quiet" data-a="close">Done</button><button class="btn" data-a="nextPractice">Next</button></div>' :
+      '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div><button class="quiet" data-a="grade" data-retire="1">Retire question</button>') :
       '<p class="muted">Try saying it aloud first.</p>' + (!v.kept && mode === 'choices' ? '<div class="opts">' + options + '</div>' : v.kept ? '' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
       '<button class="btn" data-a="reveal">Show answer</button>') + '</div>');
   grow();
@@ -189,9 +192,36 @@ function lib() {
 }
 function look(k, th) { const nt = /dusk|night/.test(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; S.theme = dev.dataset.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; const bg = L_().t.find(x => x[0] === S.theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, /dusk|night/.test(S.theme)); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
 function kept() {
-  const l = [...KEPT].sort((a, b) => b.when - a.when), el = $('#kept'), src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
+  const el = $('#kept');
+  if (!KEPT.length) {
+    el.innerHTML = `<h1>Kept</h1><p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
+    return;
+  }
+  el.innerHTML = `<div class="focusTitle"><h1>Kept</h1><button class="quiet" data-a="out">${I(IC.share)}Export</button></div><div class="focusTools"></div><div class="focusResults"></div>`;
+  organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
+}
+function keptList(l) {
+  const src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
   const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
-  el.innerHTML = `<h1>Kept</h1>${l.length ? `<button class="quiet out" data-a="out">${I(IC.share)}Take these with you</button>` : ''}${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}${l.length ? '' : `<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`}`;
+  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
+}
+let practice;
+function startPractice(items) {
+  practice = practiceCards(items,BOOKS,() => KEPT);
+  open('review','full','loading');
+  nextPractice();
+}
+async function nextPractice() {
+  const session = practice;
+  if (queue.length) put('',wait('Checking passages'));
+  try {
+    const {value} = await session.next();
+    if (session !== practice || S.kind !== 'review') return;
+    if (value) { queue = [value]; reviewCard(); }
+    else { closeSheet(); toast('Open the matching books to check their passages'); }
+  } catch {
+    if (session === practice && S.kind === 'review') { closeSheet(); toast('Couldn’t load practice'); }
+  }
 }
 async function openBook(id, from, then) { closeSheet(); if (BOOKS[id].away && !await bring(id)) return; const c = from && (from.matches('.cover') ? from : $('.cover', from) || $('.hero .cover')); let cl;
   if (c && !calm) { const r = c.getBoundingClientRect(), d = dev.getBoundingClientRect(); cl = c.cloneNode(true); cl.id = 'clone'; Object.assign(cl.style, {left: r.left - d.left + 'px', top: r.top - d.top + 'px', width: r.width + 'px', height: r.height + 'px'}); dev.append(cl); const sx = Math.max(P / r.width, H / r.height), full = `translate(${d.left + W - P - r.left}px,${d.top + H / 2 - (r.top + r.height / 2)}px) scale(${sx})`; await cl.animate([{transform: 'none'}, {transform: full}], {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}).finished; cl.full = full; }
@@ -255,7 +285,7 @@ function snapTo(s) { if (!S.kind) return; if (WIDE && s === 'full') s = 'half'; 
   let v = vis(s); const kb = S.kb > 80 ? S.kb : 0; dev.style.setProperty('--kb', kb + 'px'); if (kb && !side()) v = Math.min(H - (b ? 0 : st() + 8), Math.max(v, kb + Math.min(340, H - kb - st() - 12))); S.vis = v; sheet.classList.remove('drag'); lift.classList.remove('drag'); lay(v); clearTimeout(shrink); const fit = () => body.style.height = Math.max(0, v - g - head.offsetHeight - (kb ? kb - 8 : 0)) + 'px'; v >= was || b || kb || WIDE ? fit() : shrink = setTimeout(fit, 430); body.inert = s === 'compact'; liftFor(); if (S.sel) handles(); }
 let gr; const grow = () => { if (gr) return; gr = setTimeout(() => { gr = 0; if (S.kind && S.snap !== 'compact' && !sheet.classList.contains('drag')) { const y = body.scrollTop; snapTo(S.snap); body.scrollTop = y; } }, 130); };
 function liftFor(v = S.vis) { let y = 0; if (WIDE) v = S.kb && S.kb + 8; if (S.sel && v && S.kind) { const cur = new DOMMatrix(getComputedStyle(lift).transform).m42, d = dev.getBoundingClientRect(), rs = onPage(); if (rs.length) { const bot = Math.max(...rs.map(r => r.bottom)) - d.top - cur, top = Math.min(...rs.map(r => r.top)) - d.top - cur; y = clamp(bot + 26 - (H - v), 0, Math.max(0, top - st() - clamp(H - v - st() - 64, 8, 76))); } } lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); }
-function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
+function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'review') { practice = null; queue = []; } if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
 let sd;
 drag(sheet, {start(p, e) { sd = {in: body.contains(e.target), st: body.scrollTop, on: 0, v: S.vis, sc: body.scrollHeight > body.clientHeight + 2, s: S.snap}; return !S.kb && !e.target.closest('input,textarea,select,pre'); },
   move(dx, dy) { if (side()) { if (!sd.on && Math.hypot(dx, dy) > 9) { sd.on = !big() && dx > Math.abs(dy) * 1.5 ? 2 : -1; if (sd.on > 0) sheet.classList.add('drag'); } if (sd.on !== 2) return false; sheet.style.transform = `translateX(${Math.max(0, dx)}px)`; return true; }
@@ -389,7 +419,7 @@ async function compareSources(k) {
   }
   return sources.join('');
 }
-const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
+const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note or #topic">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
   study() {
@@ -530,7 +560,8 @@ const A = {
       closeSheet(); toast('Saved for tomorrow');
     } catch { toast('Couldn’t save. Try again.'); }
   },
-  review() { queue = [...$('#reviewSlot').cards]; if (queue.length) open('review','full'); },
+  nextPractice,
+  review() { practice = null; queue = [...$('#reviewSlot').cards]; if (queue.length) open('review','full'); },
   choices() { reviewCard('choices'); },
   reveal(b) {
     reviewCard('answer');
@@ -622,7 +653,7 @@ function size() { const p = document.createElement('div'); p.style.cssText = 'po
   // A page is about 30 letters m wide, which is 60 to 68 characters.
   const m = !ROOM ? W > 700 ? Math.round((W - 620) / 2) : W < 380 ? 24 : W > 420 ? 32 : 27 : Math.round(Math.max(WIDE ? P * .072 : 56, (P - 31 * Math.max(19, S.fs) * Z) / 2)), pad = ROOM ? Math.round(Math.max(W * .05, (W - 1200) / 2)) : W > 760 ? Math.round((W - 700) / 2) : 24;
   const v = {'--W': W, '--H': H, '--P': P, '--hero': ROOM ? clamp(H * (WIDE ? .35 : .33), 240, 400) : clamp(H * .37, 208, 330), '--m': m, '--pad': pad, '--st': Math.max(12, t), '--t': t, '--sb': Math.max(10, bt - 8)}; for (const k in v) dev.style.setProperty(k, v[k] + 'px'); dev.classList.toggle('room', ROOM); dev.classList.toggle('duo', WIDE);
-  if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!WIDE && S.item) open('item', 'half', S.item); } } }
+  if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!WIDE && S.item && !S.kind) open('item', 'half', S.item); } } }
   if (!same && S.kind === 'pass') passage(); if (!same && S.kind === 'type') { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } layout(); if (S.kind) snapTo(S.snap); }
 let rz; const typing = () => S.kb || /INPUT|TEXTAREA/.test(document.activeElement?.tagName); 
 // The keyboard changes the height and must not move the text. Turning the iPad changes the width and always counts.
