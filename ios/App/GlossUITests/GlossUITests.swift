@@ -216,3 +216,55 @@ final class GlossUITests: XCTestCase {
         if button("Just read").exists { button("Just read").tap(); sleep(1) }
     }
 }
+
+extension GlossUITests {
+    // The test-only page allows connections to bundled files only.
+    func testGraphOffline() {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let prefix = pad ? "graphPad-" : "graphPhone-"
+        func tap(_ name: String) {
+            let b = button(name)
+            XCTAssertTrue(b.waitForExistence(timeout: 10), name)
+            b.tap()
+            sleep(1)
+        }
+        app.launch()
+        see("Kept")
+        sleep(2)
+        tap("Kept")
+        shot(prefix + "list")
+        tap("Knowledge graph")
+        see("Search graph")
+        shot(prefix + "focus")
+        tap("Links to")
+        see("Backlink")
+        shot(prefix + "backlink")
+        tap("Practice connection")
+        see("How do these two passages differ")
+        shot(prefix + "practice")
+        tap("Show answer")
+        see("same demonstration")
+        shot(prefix + "answer")
+        tap("Done")
+        tap("Export")
+        see("Backlink [[#^p-")
+        see("Links to [[#^p-")
+        tap("Copy")
+        see("Copied")
+        shot(prefix + "export")
+        app.terminate()
+        app.launch()
+        see("Kept")
+        sleep(2)
+        tap("Kept")
+        tap("Knowledge graph")
+        tap("Links to")
+        tap("Open in book")
+        see("Highlight")
+        see("The fact is, the Time Traveller")
+        sleep(1)
+        shot(prefix + "source")
+    }
+}

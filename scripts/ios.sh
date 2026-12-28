@@ -45,9 +45,20 @@ case "${1:-}" in
       xcrun simctl shutdown "$sim" || true
       grep -E "Test Case|error:|never saw|Executed" "$out/test-local/$name.log" || true
     }
-    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn"
+    # Test offline with the bundled sample before the ordinary clean installs.
+    public="$out/dd/Build/Products/Debug-iphonesimulator/App.app/public"
+    node test/graph-simulator.mjs "$public"
+    drive "$phone" graphPhone -only-testing:GlossUITests/GlossUITests/testGraphOffline
+    drive "$pad" graphPad -only-testing:GlossUITests/GlossUITests/testGraphOffline
+    cp dist-app/index.html "$public/index.html"
+    rm "$public/fixture.js"
+    mkdir -p "$out/shots"
+    for f in "$out"/test-local/graph{Phone,Pad}*.{mp4,png}; do
+      if [[ -f "$f" ]]; then cp "$f" "$out/shots/"; fi
+    done
+    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testGraphOffline -skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn"
     drive "$pad" ipad -only-testing:GlossUITests/GlossUITests/testPad -only-testing:GlossUITests/GlossUITests/testPadSignIn
-    # Publish only the welcome screen. Keep libraries, accounts and logs on the runner.
+    # For the account tests publish only the welcome screen. Keep libraries, accounts and logs on the runner.
     mkdir -p "$out/shots"
     if [[ -f "$out/test-local/00-welcome.png" ]]; then
       cp "$out/test-local/00-welcome.png" "$out/shots/"
