@@ -1,3 +1,4 @@
+import {today,schedule} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, bind} from './viz.js'; import {call, check, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -100,12 +101,54 @@ function roomy(l) { const k = S.look, b = l[0], o = l.slice(1), have = new Set(l
   const f = Math.round(frac(b) * 100), c = b.pos ? chap(b, b.pos.s, b.pos.o) : '', T = esc(b.t), big = b.t.length > 34 ? ' class="sm"' : b.t.length > 17 ? ' class="md"' : '';
   const card = (a, cv, t, au, s) => `<button ${a}>${k === 'clear' ? `<span class="tile">${cv}</span>` : cv}<span><b>${esc(t)}</b><small>${k === 'ink' || k === 'slate' ? esc(au) + (k === 'ink' ? '. ' + s : '') : s}</small></span>${k === 'slate' ? `<small>${s}</small>` : ''}</button>`;
   const cards = o.map(x => card(`data-a="book" data-id="${x.id}"`, cover(x), x.t, x.a, st8(x))).join('') + (o.length < 5 && !(Who.user && l.some(x => x.away)) ? free.map(([s, i]) => card(`data-a="sample" data-n="${i}"`, cover({...s, id: s.f}), s.t, s.a, 'Free classic')).join('') : '');
-  return `<div class="stage"><button class="hero" data-a="open" data-id="${b.id}" aria-label="Open ${T}">${cover(b)}</button><div class="meta"><h1${big}>${T}</h1><p class="au">${esc(b.a)}</p>${b.d ? `<p class="ds">${esc(b.d)}</p>` : ''}<div class="prog"><i class="pg" style="--p:${f}%"></i><p><span>${esc(f > 0 && f < 99 && c.toLowerCase() !== b.t.toLowerCase() ? c : '')}</span><span>${st8(b)}</span></p></div><button class="btn" data-a="open" data-id="${b.id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button></div></div>${banner()}<h2>${o.length ? 'On the shelf' : 'Next on the shelf'}</h2><div class="${{clear: 'grid', ink: 'names', slate: 'rows', harbour: 'shelf'}[k]} rg">${cards}<button data-a="add" class="ad">${`<span class="tile plus">${I(IC.plus)}</span>`}<span><b>Add a book</b><small>EPUB, or a classic</small></span></button></div>${banner() ? '' : ME.offer()}`; }
+  return `<div class="stage"><button class="hero" data-a="open" data-id="${b.id}" aria-label="Open ${T}">${cover(b)}</button><div class="meta"><h1${big}>${T}</h1><p class="au">${esc(b.a)}</p>${b.d ? `<p class="ds">${esc(b.d)}</p>` : ''}<div class="prog"><i class="pg" style="--p:${f}%"></i><p><span>${esc(f > 0 && f < 99 && c.toLowerCase() !== b.t.toLowerCase() ? c : '')}</span><span>${st8(b)}</span></p></div><button class="btn" data-a="open" data-id="${b.id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button></div></div><div id="reviewSlot"></div>${banner()}<h2>${o.length ? 'On the shelf' : 'Next on the shelf'}</h2><div class="${{clear: 'grid', ink: 'names', slate: 'rows', harbour: 'shelf'}[k]} rg">${cards}<button data-a="add" class="ad">${`<span class="tile plus">${I(IC.plus)}</span>`}<span><b>Add a book</b><small>EPUB, or a classic</small></span></button></div>${banner() ? '' : ME.offer()}`; }
+let reviewVersion = 0, queue = [];
+async function refreshReview() {
+  const version = ++reviewVersion;
+  const rows = await Promise.all(Object.keys(BOOKS).map(async id => {
+    const prefix = id + '/review/';
+    return (await db.under('ans', prefix)).map(([key,v]) => [prefix + key, v]);
+  }));
+  const slot = $('#reviewSlot');
+  if (!slot || version !== reviewVersion) return;
+  const cards = today(rows.flat(), BOOKS);
+  slot.innerHTML = cards.length ? '<button class="next" data-a="review">Review ' + cards.length + (cards.length === 1 ? ' question' : ' questions') + chev + '</button>' : '';
+  slot.cards = cards;
+}
+function midnight() {
+  const d = new Date();
+  d.setHours(24,0,0,0);
+  setTimeout(() => { if (S.view === 'lib') refreshReview(); midnight(); }, d - Date.now() + 100);
+}
+midnight();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'lib') refreshReview(); });
+async function missed(x) {
+  const id = S.book, s = x.source ?? S.s;
+  const r = proofOf(x.quote);
+  const passage = x.source != null ? x.quote : r && r[1] <= endOfPage() ? text.slice(...r) : '';
+  const key = id + '/review/' + await hashOf(new TextEncoder().encode(s + '/' + x.q).buffer);
+  await putAns(key, schedule({s, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:passage}, false));
+  if (S.view === 'lib') refreshReview();
+}
+function reviewCard(mode) {
+  const [key,v] = queue[0], b = BOOKS[key.slice(0,16)];
+  if (!b) return closeSheet();
+  const options = v.options.map((o,i) => '<button data-a="reveal" data-n="' + i + '">' + esc(o) + '</button>').join('');
+  put('', '<div class="practice"><p class="muted">' + esc(b.t) + '</p><h3 class="serif">' + esc(v.q) + '</h3>' +
+    (mode === 'answer' ? '<p class="say">' + esc(v.options[v.answer]) + '</p><p>' + esc(v.why) + '</p>' +
+      (v.quote ? '<blockquote class="serif">' + esc(v.quote) + '</blockquote>' : '') +
+      '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div>' :
+      (mode === 'choices' ? '<div class="opts">' + options + '</div>' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
+      '<button class="btn" data-a="reveal">Show answer</button>') + '</div>');
+  grow();
+}
+
 function lib() {
+  queueMicrotask(refreshReview);
   const l = order(), el = $('#lib'), k = S.look, b = l[0], o = l.slice(1), lk = `<button class="ic lookb" data-a="look" aria-label="Change the look">${I(IC.look)}</button>`; dev.style.setProperty('--tint', b ? tintOf(b) : 'transparent'); dev.classList.toggle('lighttint', !!b && !darkTint(tintOf(b)));
   if (ROOM) { el.innerHTML = roomy(l); el.className = 'view scroll' + (b ? '' : ' empty'); el.scrollTop = 0; el.onscroll = null; dev.classList.remove('past'); return; }
   if (!b) { el.className = 'view scroll empty'; el.innerHTML = lk + `<h1>Read anything.<br>Understand it.</h1><p class="lead2">Hold any sentence and Gloss explains it, draws it, or links it to something you’ve already read. It never gives away what comes next.</p>${banner()}<button class="btn" data-a="pick">Add an EPUB</button>${ME.offer(1)}<h2>Or start with a classic</h2><div class="rows">${SAMPLES.map(samp).join('')}</div>`; return; }
-  el.className = 'view scroll'; const f = Math.round(frac(b) * 100), c = b.pos ? chap(b, b.pos.s, b.pos.o) : '', where = b.away ? st8(b) : f >= 99 ? 'Finished' : f > 0 ? `${c && c.length < 34 && c.toLowerCase() !== b.t.toLowerCase() ? c + '. ' : ''}${f}% read` : 'Not started', T = esc(b.t), st = st8, ad = banner() || ME.offer();
+  el.className = 'view scroll'; const f = Math.round(frac(b) * 100), c = b.pos ? chap(b, b.pos.s, b.pos.o) : '', where = b.away ? st8(b) : f >= 99 ? 'Finished' : f > 0 ? `${c && c.length < 34 && c.toLowerCase() !== b.t.toLowerCase() ? c + '. ' : ''}${f}% read` : 'Not started', T = esc(b.t), st = st8, ad = '<div id="reviewSlot"></div>' + (banner() || ME.offer());
   const hero = x => `<button class="hero" data-a="open" data-id="${b.id}" aria-label="Open ${T}">${x}</button>`, bt = `<button class="btn" data-a="open" data-id="${b.id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button>`, row = (x, h) => `<button data-a="book" data-id="${x.id}">${h}</button>`, big = b.t.length > 34 ? ' class="sm"' : b.t.length > 17 ? ' class="md"' : '';
   const plus = `<button data-a="add"><span class="tile plus">${I(IC.plus)}</span><b>Add a book</b><small>EPUB, or a classic</small></button>`;
   el.innerHTML = lk + (k === 'clear' ? hero(`<h1${big}>${T}</h1><p>${esc(b.a)}${b.a ? '. ' : ''}${esc(where)}</p><span class="tile">${cover(b)}</span>`) + bt + ad + `<h2>On the shelf</h2><div class="grid">${o.map(x => row(x, `<span class="tile">${cover(x)}</span><b>${esc(x.t)}</b><small>${st(x)}</small>`)).join('')}${plus}</div>`
@@ -161,7 +204,7 @@ const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
 const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', add: 'Add a book'};
-function open(kind, snap, arg) { if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['book', 'add', 'out', 'code', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+function open(kind, snap, arg) { if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['review', 'book', 'add', 'out', 'code', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -249,6 +292,7 @@ const lines = s => `<ul class="tk">${s.trim().split('\n').filter(l => l.trim()).
 const readText = async () => { const o = endOfPage(), t = text.slice(0, o); if (t.length > 2500 || !S.s) return t; const p = await db.sec(S.book, S.s - 1); return (p?.text.slice(-12000) || '') + t; };
 const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea><div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
+  review: reviewCard,
   pass: passage,
   resume(a) { const n = a === 'intro'; put(`<div style="padding:2px 22px 4px"><p class="say" style="font-size:17px">${n ? 'New book. Want a one-minute way in?' : a.days > 1 ? `It’s been ${a.days} days. Want a quick recap?` : 'Want a quick recap before you go on?'}</p><div class="row-a" style="margin-top:12px"><button class="quiet" data-a="close">Just read</button><button class="btn" style="min-height:48px;font-size:16px" data-a="recap">${n ? 'Show me' : 'Catch me up'}</button></div></div>`, ''); },
   recap(a) { const b = B(), n = a === 'intro'; put('', `<h3>${n ? 'Before you start' : 'So far'}</h3><div id="rc">${wait()}</div><p class="muted" style="margin:16px 0 18px">${n ? 'No spoilers.' : `From what you’ve read, up to ${Math.round(frac(b) * 100)}%. Nothing ahead of you.`}</p><button class="btn" data-a="close">${n ? 'Start reading' : 'Keep reading'}</button>`); const el = $('#rc'), id = b.id, s = S.s, before = text.slice(0, endOfPage());
@@ -300,6 +344,23 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
+  review() { queue = [...$('#reviewSlot').cards]; if (queue.length) open('review','full'); },
+  choices() { reviewCard('choices'); },
+  reveal(b) {
+    reviewCard('answer');
+    if (b.dataset.n != null) $('.practice .muted').textContent = (+b.dataset.n === queue[0][1].answer ? 'That’s right' : 'Take another look');
+  },
+  async grade(b) {
+    const current = queue, [id,v] = current[0];
+    $$('.practice button').forEach(el => el.disabled = true);
+    try {
+      await putAns(id, {...schedule(v, !!b.dataset.got), seen:true});
+      refreshReview();
+      if (current !== queue || S.kind !== 'review') return;
+      current.shift();
+      if (current.length) reviewCard(); else closeSheet();
+    } catch { toast('Couldn’t save. Try again.'); $$('.practice button').forEach(el => el.disabled = false); }
+  },
   v: b => view(b.dataset.v), open: b => openBook(b.dataset.id, b), book: b => open('book', 'half', b.dataset.id), add: () => open('add', 'half'), pick: () => $('#file').click(),
   async sample(b) { const s = SAMPLES[+b.dataset.n], have = Object.values(BOOKS).find(x => x.art === s.art); if (have) return openBook(have.id); toast(`Opening ${s.t}…`); try { const r = await fetch(`/samples/${s.f}.epub`); if (!r.ok) throw 0; const buf = await r.arrayBuffer(); await addFiles([{name: s.f + '.epub', arrayBuffer: async () => buf}], {art: s.art, t: s.t, a: s.a, d: s.d}); } catch (e) { console.warn(e); toast('You need a connection to get this one.'); } },
   async rm(b) { if (!b.sure) { b.sure = 1; b.textContent = b.dataset.all ? 'Tap again to remove it everywhere. Your notes stay.' : Who.user ? 'Tap again. You can download it later.' : 'Tap again to remove. Your notes stay.'; return; } const id = b.dataset.id; clearTimeout(pend[id]); delete pend[id]; delete moved[id]; await sync.remove(id, b.dataset.all || !BOOKS[id].file); freeCover(id); forget(id); closeSheet(); view('lib'); },
@@ -312,7 +373,7 @@ const A = {
   async keeplink(b) { const c = S.t.con, k = isKept(); if (k?.link) { delete k.link; await putKept(k); b.textContent = 'Keep the link'; } else { await keep({link: {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}}); b.textContent = 'Link kept'; } },
   async back() { const r = S.ret; $('#pill').hidden = true; closeSheet(); dark(); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (!r.sel && r.kind !== 'ask') dark(); },
   tonote() { const a = S.arg; jump({b: S.book, s: a.s, o: a.o}); }, nextsec() { closeSheet(); goSec(S.s + 1); }, quiz: () => open('quiz', 'full'), own: () => open('own', 'full'),
-  ans(b) { const z = S.quiz, x = z.q[z.i], n = +b.dataset.n, ok = n === x.answer; if (!z.tried) { z.tried = 1; if (ok) z.right++; } b.classList.add(ok ? 'y' : 'n'); if (!ok) { b.disabled = true; $('#fb').innerHTML = '<p class="say" style="font-size:17px;margin-top:14px">Not that one. Have another go.</p>'; grow(); return; } $$('.opts button', body).forEach(o => o.disabled = true); $('#fb').innerHTML = `<p class="say" style="font-size:17px;margin:16px 0">${esc(x.why)}</p>${(q => q ? `<button class="qsrc serif" data-a="proof">“${esc(text.slice(...q).replace(/\n/g, ' '))}”</button>` : '')(proofOf(x.quote))}<button class="btn" data-a="nextq">${z.i < z.q.length - 1 ? 'Next question' : 'Finish'}</button>`; grow(); setTimeout(() => $('#fb')?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'nearest'}), 300); },
+  ans(b) { const z = S.quiz, x = z.q[z.i], n = +b.dataset.n, ok = n === x.answer; if (!z.tried) { z.tried = 1; if (ok) z.right++; else missed(x).catch(() => toast('Couldn’t save this question')); } b.classList.add(ok ? 'y' : 'n'); if (!ok) { b.disabled = true; $('#fb').innerHTML = '<p class="say" style="font-size:17px;margin-top:14px">Not that one. Have another go.</p>'; grow(); return; } $$('.opts button', body).forEach(o => o.disabled = true); $('#fb').innerHTML = `<p class="say" style="font-size:17px;margin:16px 0">${esc(x.why)}</p>${(q => q ? `<button class="qsrc serif" data-a="proof">“${esc(text.slice(...q).replace(/\n/g, ' '))}”</button>` : '')(proofOf(x.quote))}<button class="btn" data-a="nextq">${z.i < z.q.length - 1 ? 'Next question' : 'Finish'}</button>`; grow(); setTimeout(() => $('#fb')?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'nearest'}), 300); },
   nextq() { S.quiz.i++; S.quiz.tried = 0; quizAt(); }, proof() { const r = proofOf(S.quiz.q[S.quiz.i].quote); if (r) jump({b: S.book, s: S.s, o: r[0], z: r[1]}); },
   theme: b => { S.theme = b.dataset.k; look(S.look, S.theme); KINDS[S.kind](); saveSet(); }, look: () => open('look', 'half'), setlook: b => { look(b.dataset.k); saveSet(); }, expand: () => snapTo(big() ? S.prev || 'half' : 'screen'),
   psel(b) { const s = sents()[sentAt(+b.dataset.n)]; light(s.a, s.z); if (!onPage().length) go(pageOf(s.a), false); const y = body.scrollTop; $$('.par', body).forEach(p => { p.classList.toggle('on', p === b); p.setAttribute('aria-pressed', p === b); }); body.scrollTop = y; },
@@ -342,7 +403,7 @@ let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind &
 // Opens a book that is only on the shelf here. It comes from the account, and he can go on with something else meanwhile.
 async function bring(id) { const b = BOOKS[id]; S.want = id; const say = () => S.want === id && toast(`Getting ${b.t}${sync.st.down[id] > .02 ? `, ${Math.round(sync.st.down[id] * 100)}%` : '…'}`); say(); const t = setInterval(say, 700); try { await sync.fetchBook(id); } catch (e) { if (S.want === id) toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.code === 'none' ? 'This book is still on its way from your other device. Open Gloss there for a moment.' : e.code === 'net' ? 'You need a connection to get this book.' : e.message.length > 20 ? e.message : 'This book didn’t arrive. Try again in a moment.'); return false; } finally { clearInterval(t); } if (S.want !== id) return false; S.want = ''; $('#toast').hidden = true; return !BOOKS[id]?.away; }
 const again = (f, el) => { const y = el.scrollTop, x = $('.shelf', el)?.scrollLeft; f(); el.scrollTop = y; if (x) $('.shelf', el).scrollLeft = x; };
-const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() { if (S.view === 'lib') again(lib, $('#lib')); ME.show(); }, answer(id) { if (S.t?.k !== id) TH.delete(id); }, filled(id) { forget(id); },
+const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() { if (S.view === 'lib') again(lib, $('#lib')); ME.show(); }, answer(id) { if (id.includes('/review/') && S.view === 'lib') setTimeout(refreshReview, 0); if (S.t?.k !== id) TH.delete(id); }, filled(id) { forget(id); },
   changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib') again(lib, $('#lib')); if (x.kept && S.view === 'kept' && !S.kind && !typing()) again(kept, $('#kept')); if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } ME.show(); },
   // A newer place for the book that is open. The page stays where it is, and he can go there with one tap.
   place(b, p) { if (S.view !== 'reader' || S.book !== b.id || S.at?.s === p.s && S.at.o === p.o) return; const d = frac(b, p); S.far = p; if (S.ret || Math.abs(d - frac(b, {s: S.s, o: S.anchor})) < .002) return; toast(`Your other device is at ${Math.round(d * 100)}%`, '<button data-a="far">Go there</button>'); },

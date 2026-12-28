@@ -466,3 +466,10 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 .pw{margin-top:20px}.or+.pw{margin-top:0}.pw .btn{margin-top:10px}.say.sm{font-size:16.5px;margin:8px 0}#mm{margin-top:14px}#mm:empty{display:none}.muted.note{margin-top:14px;font-size:14px}#me .li:first-of-type{margin-top:0}#me .note+.li{margin-top:14px}
 #lib .offer.next{border:0;justify-content:center;margin:-22px 0 18px;min-height:44px}.room #lib .offer.next{margin:14px 0 0;justify-content:flex-start}
 .inst.offer>div{display:flex;flex-direction:column;align-items:center}.nah{min-height:44px;color:var(--soft);font-size:14px;font-weight:550;padding:0 8px}.inst.offer{padding:12px 10px 8px 18px}.room .inst.offer{padding:8px 12px 8px 18px;margin-top:34px}.room .inst.offer>div{flex-direction:row}.room .inst.offer b{display:inline;margin-right:8px}
+
+#reviewSlot:empty{display:none}
+#reviewSlot .next{width:100%;margin:12px 0;min-height:48px;color:var(--acc);border-block:1px solid var(--line)}
+.practice{max-width:34rem;margin:auto;overflow-wrap:anywhere;display:grid;gap:16px}
+.practice h3{line-height:1.35;font-size:clamp(22px,1.2em + 1vw,32px)}
+.practice blockquote{margin:0;padding:4px 16px;border-inline-start:2px solid var(--acc);font-size:1.15em;line-height:1.6}
+.practice button{min-height:46px}
