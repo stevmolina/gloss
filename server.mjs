@@ -54,7 +54,7 @@ http.createServer((req, res) => {
   let k = u.pathname === '/' ? '/index.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
   let {b, br, tag} = f; const code = u.searchParams.get('k');
   // The install link carries the access code into the home-screen app, which on iPhone starts with empty storage.
-  if (code && good(code) && (k === '/index.html' || k === '/manifest.webmanifest')) { const q = '?k=' + encodeURIComponent(code); b = Buffer.from(k === '/index.html' ? String(b).replace('/manifest.webmanifest', '/manifest.webmanifest' + q) : JSON.stringify({...JSON.parse(b), start_url: '/' + q})); br = null; tag = null; }
+  if (code && good(code) && (k === '/index.html' || k === '/manifest.webmanifest')) { const q = '?k=' + encodeURIComponent(code); b = Buffer.from(k === '/index.html' ? String(b).replace('/manifest.webmanifest', '/manifest.webmanifest' + q) : JSON.stringify({...JSON.parse(b), start_url: '/' + q + '&home=1'})); br = null; tag = null; }
   const h = {...HEAD, 'content-type': T[f.e] || 'application/octet-stream', 'cache-control': k.startsWith('/a/') || f.e === 'woff2' ? 'public, max-age=31536000, immutable' : 'no-cache'};
   if (tag) { h.etag = tag; if (req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); } }
   if (br && /\bbr\b/.test(req.headers['accept-encoding'] || '')) { h['content-encoding'] = 'br'; h.vary = 'accept-encoding'; b = br; }
