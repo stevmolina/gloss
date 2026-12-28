@@ -1,7 +1,7 @@
 // Serves the app and answers the companion's questions. No books or notes are stored here.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
 import {TASKS} from './prompts.mjs';
-const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', ACCESS = '', DAILY = 1500, DATA = './data'} = process.env;
+const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = 'gemini-3.1-flash-lite,gemini-3.6-flash', ACCESS = '', DAILY = 1500, DATA = './data'} = process.env;
 const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)', 'x-robots-tag': 'noindex'};
@@ -21,7 +21,7 @@ async function attempt(model, t, p, wait, gone) {
   const c = new AbortController(), stop = () => c.abort(), timer = setTimeout(stop, wait); gone.addEventListener('abort', stop);
   try {
     const r = await fetch(AI_BASE + '/chat/completions', {method: 'POST', signal: c.signal, headers: {authorization: 'Bearer ' + AI_KEY, 'content-type': 'application/json'}, body: body(model, t, p, true)});
-    if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 160));
+    if (!r.ok) { const x = await r.text(), e = new Error(r.status + ' ' + (x.match(/"quotaId":\s*"([^"]+)/)?.[1] || x.replace(/\s+/g, ' ').slice(0, 160))); e.wait = r.status === 429 ? +(x.match(/retry in ([\d.]+)s/)?.[1] || x.match(/"retryDelay":\s*"([\d.]+)s/)?.[1] || 0) * 1000 : 0; throw e; }
     const it = words(r.body), first = await it.next(); clearTimeout(timer); if (first.done) throw new Error('empty'); return [first.value, it];
   } catch (e) { clearTimeout(timer); c.abort(); throw e; }
 }
@@ -35,15 +35,15 @@ async function ai(req, res) {
   let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > 4e6) return say(413, {error: 'big'}); parts.push(c); }
   let p; try { p = JSON.parse(Buffer.concat(parts)); } catch { return say(400, {error: 'json'}); }
   const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!spend()) return say(429, {error: 'daily'});
-  const t0 = Date.now(), order = t.fast ? [[FAST, 6000], [DEEP, 12000], [FAST, 15000]] : [[DEEP, t.schema ? 9000 : 6000], [FAST, 12000], [DEEP, 20000]], gone = new AbortController(); res.on('close', () => gone.abort());
+  const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = (t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]]), gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
   for (const [m, w] of order) {
-    if (gone.signal.aborted) return;
+    if (gone.signal.aborted) return; if (++k === order.length && hold) await new Promise(r => setTimeout(r, Math.min(hold, 14000)));
     try {
       const [first, it] = await attempt(m, t, p, w, gone.signal), ttf = Date.now() - t0;
       if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else say(200, JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
       else { res.writeHead(200, {...HEAD, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); res.write(first); for await (const x of it) res.write(x); res.end(); }
       console.log(p.task, m, 'first', ttf + 'ms', 'all', Date.now() - t0 + 'ms'); return;
-    } catch (e) { console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : e.message); if (res.headersSent) { res.destroy(); return; } }
+    } catch (e) { if (e.wait) hold = hold ? Math.min(hold, e.wait) : e.wait; console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : e.message); if (res.headersSent) { res.destroy(); return; } }
   }
   if (!res.headersSent) say(503, {error: 'busy'});
 }

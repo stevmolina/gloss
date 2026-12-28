@@ -17,7 +17,9 @@ An ebook reader that helps you understand any book. It runs in the browser and i
 
 Settings (environment): `AI_KEY`, `AI_BASE` (any OpenAI-compatible address), `FAST` and `DEEP` (model names), `ACCESS` (the code in the install link), `DAILY` (answers per day).
 
-Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/?k=test-code`. Tests: `node test/run.mjs`.
+Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/?k=test-code`.
+
+Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice) and `node test/webkit.mjs` (Safari engine).
 
 Deploys from `main` with Dokploy on Contabo. Secrets are in Doppler, project `gloss`, config `prd`.
 
