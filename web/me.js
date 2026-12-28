@@ -29,6 +29,8 @@ export function setup({S, $, N, open, toast, body, put, grow, closeSheet, view, 
     if (!navigator.onLine || st.err === 'net') return 'Offline, will sync later';
     if (st.err || sync.fileError()) return 'Sync failed · Retry';
     const pending = books().filter(b => !b.off && (b.away || !b.file));
+    if (navigator.connection?.saveData && !st.busy && !sync.waiting() && pending.length &&
+        pending.every(b => b.away && b.file && !(b.id in st.down))) return 'Download on tap';
     if (pending.length) return 'Syncing · ' + plural(pending.length, 'book');
     return st.busy || sync.waiting() || !st.acct?.at ? 'Syncing' : 'Synced';
   }
@@ -45,6 +47,7 @@ export function setup({S, $, N, open, toast, body, put, grow, closeSheet, view, 
     async out2(b) { b.textContent = 'Signing out…'; await flush(); await Promise.race([sync.run(), new Promise(r => setTimeout(r, 4000))]); await sync.out(); closeSheet(); toast('Signed out. Your books and notes are still here.'); }
   }, FORMS: {pass(f) { const q = f.elements.q.value; if (q) attempt(() => sync.password(q)); }, server(f) { use(f.elements.q.value); }},
   welcome() {
+    if (st.storageBlocked) return '<div role="alert">Gloss can’t open your library. Allow storage for this site and reload.</div>';
     if (Who.user || st.acct || skipped) return '';
     if (!st.ready && !st.info) return '<div role="status">Opening Gloss…</div>';
     if (st.info && !can() && !N) return '';

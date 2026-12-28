@@ -393,7 +393,10 @@ $('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one s
   if (!S.lang) { const l = (navigator.languages || ['en']).map(x => x.slice(0, 2)).find(x => x !== 'en' && LANGS[x]); S.lang = l || 'es'; } $('[data-a=rate]').textContent = S.rate + '×'; look(LOOKS[S.look] ? S.look : 'clear', S.theme); noted(); view('lib'); size(); document.fonts?.addEventListener('loadingdone', () => { if (S.view === 'reader' && !S.kind) layout(); });
   if (q.has('shared')) { const c = await caches.open('shared'), r = await c.match('/shared-book'); if (r) { await c.delete('/shared-book'); addFiles([new File([await r.blob()], decodeURIComponent(r.headers.get('x-name') || 'book.epub'))]); } }
   if (si && words(si)) { S.meSay = words(si); open('me', 'half'); } else if (sync.moved()) toast('This account has its own library here. Your other books are safe in the first one.');
-  sync.start(LIB).catch(e => console.warn(e));
+  sync.start(LIB).catch(e => {
+    console.warn(e);
+    if (!sync.st.info && !sync.st.ready) { sync.st.storageBlocked = true; LIB.who(); }
+  });
   if (!__APP__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (N) { N.keyboard(k => { told = true; keys(k); for (const t of [60, 250, 500]) setTimeout(() => S.kb && scrollTo(0, 0), t); }); await Promise.race([Promise.all([document.fonts.ready, N.edges(resized)]), new Promise(r => setTimeout(r, 900))]); requestAnimationFrame(() => requestAnimationFrame(N.ready)); N.arrivals(async f => { if (!f) return toast('That file didn’t open.'); if (S.view === 'reader') { stop(); closeSheet(); S.ret = null; view('lib'); } await addFiles([f]); }); }
 })();
