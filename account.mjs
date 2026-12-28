@@ -99,10 +99,11 @@ export function accounts({env, app: APP, head, cors}) {
     return {rev: write(u, k, id, t, v)};
   }
   function sync(u, p) {
-    const cs = p.changes || [], since = +p.since || 0, now = Date.now(), trash = [], off = Number.isFinite(p.now) ? now - p.now : 0; 
+    const cs = p.changes || [], since = +p.since || 0, now = Date.now(), trash = [], off = Number.isFinite(p.now) ? now - p.now : 0;
     // `off` is how far the device's clock is from ours.
     if (!Array.isArray(cs) || cs.length > 500) throw bad('changes'); const done = cs.length ? tx(() => { const left = {n: u.owner ? Infinity : ROOM - stored(u.id)}; return cs.map(c => ({k: c?.k, id: c?.id, ...change(u.id, c && typeof c === 'object' ? {...c, t: +c.t + off} : null, now, left, trash)})); }) : []; gone(trash);
-    const items = []; let size = 0, more = false; for (const r of q('SELECT kind, id, rev, t, v FROM items WHERE user = ? AND rev > ? ORDER BY rev').iterate(u.id, since)) { if (items.length >= 1000 || size > 2 * MB) { more = true; break; } size += r.v?.length || 0; items.push(show(r.kind, r.id, r)); }
+    const own = new Set(done.map(d => d.rev)), items = []; let size = 0, more = false; // What this device just sent comes back as a number only.
+    for (const r of q('SELECT kind, id, rev, t, v FROM items WHERE user = ? AND rev > ? ORDER BY rev').iterate(u.id, since)) { if (items.length >= 1000 || size > 2 * MB) { more = true; break; } if (own.has(r.rev)) { items.push({k: r.kind, id: r.id, rev: r.rev}); continue; } size += r.v?.length || 0; items.push(show(r.kind, r.id, r)); }
     return {now, done, items, more, rev: q('SELECT rev FROM users WHERE id = ?').get(u.id).rev};
   }
 
