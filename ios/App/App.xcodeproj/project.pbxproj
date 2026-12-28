@@ -18,6 +18,7 @@
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
+		AED7EC8DDBA58CC75A2C6133 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = C49D9FA4F2488A9B4E2C06C2 /* Account.swift */; };
 		AED7EC8DDBA58CC75A2C6132 /* Gloss.swift in Sources */ = {isa = PBXBuildFile; fileRef = C49D9FA4F2488A9B4E2C06C1 /* Gloss.swift */; };
 /* End PBXBuildFile section */
 
@@ -45,6 +46,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A5AD99327FCA876BA35248FD /* GlossUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlossUITests.swift; sourceTree = "<group>"; };
+		C49D9FA4F2488A9B4E2C06C2 /* Account.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		C49D9FA4F2488A9B4E2C06C1 /* Gloss.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Gloss.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -97,6 +99,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				C49D9FA4F2488A9B4E2C06C2 /* Account.swift */,
 				C49D9FA4F2488A9B4E2C06C1 /* Gloss.swift */,
 				177FEC2FCD20FB6F30981A84 /* PrivacyInfo.xcprivacy */,
 			);
@@ -225,6 +228,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
+				AED7EC8DDBA58CC75A2C6133 /* Account.swift in Sources */,
 				AED7EC8DDBA58CC75A2C6132 /* Gloss.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

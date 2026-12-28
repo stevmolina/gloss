@@ -2,6 +2,7 @@ node_modules
 dist
 data
 .env*
+!.env.example
 test/shots
 dist-app
 build-ios

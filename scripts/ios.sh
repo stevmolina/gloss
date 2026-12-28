@@ -10,13 +10,15 @@ case "${1:-}" in
     npx cap sync ios
     ;;
   check)
-    # The app on a simulator, talking to this repo's own server, with a stand-in for the model.
+    # The app on a simulator, talking to this repo's own server, with a stand-in for the model and one for Google.
     export GLOSS_API=http://localhost:8080/api/ai
     mkdir -p "$out/shots"
     trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
     bash scripts/ios.sh web
     node build.mjs
     node test/fake-ai.mjs &
+    node test/fake-google.mjs &
+    export GOOGLE_CLIENT_ID=test-client GOOGLE_CLIENT_SECRET=test-secret TEST_GOOGLE=http://localhost:9091 PUBLIC_URL=http://localhost:8080 OWNERS=owner@example.com PASSWORD='correct horse battery'
     AI_BASE=http://localhost:9090 AI_KEY=none ACCESS=test-code DATA="$out/data" node server.mjs > "$out/server.log" 2>&1 &
     # Only this throwaway build may use http, and only to this machine.
     /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
@@ -26,22 +28,25 @@ case "${1:-}" in
     # One build for both, with the pictures and colours of both.
     xcodebuild build-for-testing -project "$project" -scheme App -destination "id=$phone" -derivedDataPath "$out/dd" CODE_SIGNING_ALLOWED=NO ENABLE_ONLY_ACTIVE_RESOURCES=NO -quiet
     ok=0
-    # drive <simulator> <film and log name> <which tests>
+    # drive <simulator> <film and log name> <which tests …>  Each one after the first starts with a freshly installed app.
     drive() {
       xcrun simctl boot "$1" 2>/dev/null || true
       xcrun simctl bootstatus "$1" -b
       xcrun simctl status_bar "$1" override --time 9:41 --batteryState charged --batteryLevel 100
       xcrun simctl io "$1" recordVideo --codec h264 --force "$out/shots/$2.mp4" &
-      local film=$!
-      TEST_RUNNER_SHOTS="$out/shots" TEST_RUNNER_BOOKS="$PWD/samples" xcodebuild test-without-building -project "$project" -scheme App -destination "id=$1" -derivedDataPath "$out/dd" "$3" > "$out/shots/$2.log" 2>&1 || ok=$?
+      local film=$! sim=$1 name=$2; shift 2; : > "$out/shots/$name.log"
+      for tests in "$@"; do
+      xcrun simctl uninstall "$sim" "$id" || true
+      TEST_RUNNER_SHOTS="$out/shots" TEST_RUNNER_BOOKS="$PWD/samples" xcodebuild test-without-building -project "$project" -scheme App -destination "id=$sim" -derivedDataPath "$out/dd" $tests >> "$out/shots/$name.log" 2>&1 || ok=$?
+      done
       # One more start without the test tools, so the film shows what a tap on the icon shows.
-      xcrun simctl terminate "$1" "$id" || true; sleep 1; xcrun simctl launch "$1" "$id" || true; sleep 5
+      xcrun simctl terminate "$sim" "$id" || true; sleep 1; xcrun simctl launch "$sim" "$id" || true; sleep 5
       kill -INT "$film" && wait "$film" || true
-      xcrun simctl shutdown "$1" || true
-      grep -E "Test Case|error:|never saw|Executed" "$out/shots/$2.log" || true
+      xcrun simctl shutdown "$sim" || true
+      grep -E "Test Case|error:|never saw|Executed" "$out/shots/$name.log" || true
     }
-    drive "$phone" iphone -skip-testing:GlossUITests/GlossUITests/testPad
-    drive "$pad" ipad -only-testing:GlossUITests/GlossUITests/testPad
+    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn"
+    drive "$pad" ipad -only-testing:GlossUITests/GlossUITests/testPad -only-testing:GlossUITests/GlossUITests/testPadSignIn
     cp "$out/server.log" "$out/shots/"
     exit "$ok"
     ;;

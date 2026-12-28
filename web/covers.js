@@ -24,7 +24,7 @@ export function cover(b, st = '') {
   const art = b.art && ART[b.art], ar = !art && b.cover ? b.ar || .667 : .667; let x;
   if (b.cover && !art) { if (!urls.has(b.id)) urls.set(b.id, URL.createObjectURL(b.cover)); x = `<img src="${urls.get(b.id)}" alt="Cover of ${esc(b.t)}" draggable="false">`; }
   else x = `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Cover of ${esc(b.t)}${b.a ? ' by ' + esc(b.a) : ''}">${art ? art() : made(b)}</svg>`;
-  return `<span class="cover" style="aspect-ratio:${ar};${st}">${x}</span>`;
+  return `<span class="cover${b.away ? ' far' : ''}" style="aspect-ratio:${ar};${st}">${x}</span>`;
 }
 export async function measure(blob) { try { const m = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(m, 0, 0, m.width, Math.max(1, m.height * .08), 0, 0, 1, 1); const [r, g, b] = x.getImageData(0, 0, 1, 1).data; return {ar: Math.min(1, Math.max(.5, m.width / m.height)), tint: `rgb(${r},${g},${b})`}; } catch { return {}; } }
 export const darkTint = c => { const m = c.startsWith('#') ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).map(Number); return m[0] * .3 + m[1] * .59 + m[2] * .11 < 140; };

@@ -118,6 +118,46 @@ final class GlossUITests: XCTestCase {
         print(app.debugDescription)
     }
 
+    /// Signing in with Google and with the password, and out again. Google is a stand-in here; the system's sign-in window is the real one.
+    func test6SignIn() {
+        app.launch(); pageReady()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.buttons["Account"].tap(); see("Your books on every device"); sleep(1); shot("40-sign-in")
+
+        // Closing the system's window is quiet and leaves everything as it was.
+        app.buttons["Sign in with Google"].tap()
+        XCTAssertTrue(system.buttons["Cancel"].waitForExistence(timeout: 15)); shot("41-google-asks"); system.buttons["Cancel"].tap()
+        sleep(2); XCTAssertTrue(app.buttons["Sign in with Google"].isHittable); XCTAssertFalse(has("That didn’t work").exists)
+
+        app.buttons["Sign in with Google"].tap()
+        XCTAssertTrue(system.buttons["Continue"].waitForExistence(timeout: 15)); system.buttons["Continue"].tap()
+        see("No limit", within: 25); see("owner@example.com"); see("Just now", within: 40); shot("42-signed-in")
+
+        app.buttons["Sign out"].tap(); see("Your books and notes are still here.")
+        XCTAssertTrue(button("The Time Machine").exists || has("The Time Machine").exists, "signing out must keep the books"); sleep(4)
+        app.buttons["Account"].tap()
+        signInWithPassword(); see("No limit", within: 25); see("Just now", within: 40); sleep(1); shot("43-password-signed-in")
+        app.terminate(); app.launch(); sleep(3); app.buttons["Account"].tap(); see("Sync now"); shot("44-still-signed-in-after-a-restart")
+    }
+
+    private func signInWithPassword() {
+        let field = app.secureTextFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10)); field.tap(); field.typeText("correct horse battery\n")
+    }
+
+    /// iPad only, after the iPhone: a new device signs in, gets the books, opens one at the same place, and answers work without a code.
+    func testPadSignIn() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch(); see("Read anything."); pageReady(); shot("50-pad-new-device")
+        app.buttons["Account"].tap(); see("Your books on every device"); sleep(1); shot("51-pad-sign-in")
+        signInWithPassword(); see("No limit", within: 25)
+        app.buttons["Close"].tap(); see("Frankenstein", within: 40); see("Meditations"); sleep(4); shot("52-pad-library-arrived")
+        openAnyBook(); shot("53-pad-synced-book")
+        at(0.25, 0.4).press(forDuration: 1.2)
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); toggle("Explain").tap()
+        see("The rest of it.", within: 25); XCTAssertFalse(has("Switch it on").exists, "someone signed in needs no code"); shot("54-pad-answer-without-a-code")
+    }
+
     /// iPad only: two pages when it lies on its side, the answer beside the sentence, and turns that lose nothing.
     func testPad() {
         let turn = { (o: UIDeviceOrientation) in XCUIDevice.shared.orientation = o; sleep(3) }
