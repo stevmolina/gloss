@@ -432,7 +432,7 @@ private let apiRoot = "https://api.openai.com/v1"
 final class ChatPlanPlugin: CAPInstancePlugin, CAPBridgedPlugin {
     let identifier = "ChatPlanPlugin"
     let jsName = "GlossPlan"
-    let pluginMethods = [CAPPluginMethod(name:"planAction",returnType:CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name:"planAction",returnType:CAPPluginReturnPromise)]
     @objc func planAction(_ call: CAPPluginCall) {
         Task { @MainActor in
             guard self.webView?.url?.scheme == "capacitor", self.webView?.url?.host == "localhost" else {
