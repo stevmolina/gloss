@@ -144,6 +144,16 @@ final class GlossUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10)); field.tap(); field.typeText("correct horse battery\n")
     }
 
+    private func assertReadingButtonVisible() {
+        let read = app.buttons.matching(NSPredicate(format: "label IN %@", ["Start reading", "Continue reading"] as NSArray)).firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 10))
+        let frame = read.frame
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(app.frame.contains(frame), "Reading button \(frame) outside \(app.frame)")
+        XCTAssertTrue(read.isHittable)
+    }
+
     /// iPad only, after the iPhone: a new device signs in, gets the books, opens one at the same place, and answers work without a code.
     func testPadSignIn() {
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -151,6 +161,7 @@ final class GlossUITests: XCTestCase {
         app.buttons["Use server password"].tap(); see("Your books on every device"); sleep(1); shot("51-pad-sign-in")
         signInWithPassword(); see("Synced", within: 40)
         see("Frankenstein", within: 40); see("Meditations"); sleep(4); shot("52-pad-library-arrived")
+        assertReadingButtonVisible()
         openAnyBook(); shot("53-pad-synced-book")
         at(0.25, 0.4).press(forDuration: 1.2)
         XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); toggle("Explain").tap()
@@ -207,6 +218,7 @@ final class GlossUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(toggle("Explain").frame.minY, 0)
         XCTAssertEqual(field.value as? String, "Who is Filby?"); inSight()
         app.terminate(); app.launch(); sleep(3); shot("30-pad-library"); see("Continue reading")
+        assertReadingButtonVisible()
         turn(.portrait); shot("31-pad-library-portrait")
     }
 

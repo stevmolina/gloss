@@ -397,6 +397,8 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 #dev.room #lib .btn{margin:0;width:auto;min-width:220px;max-width:none;padding:0 28px;align-self:flex-start}
 .room .stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(32px,5vw,64px);align-items:center;margin-bottom:44px}
 #dev.room .hero{width:auto}#dev.room .hero .cover{height:var(--hero);width:auto;margin:0;max-width:none}
+/* Keep the image's natural width out of the grid. The cover sets its own aspect ratio. */
+.room .stage .hero .cover img{position:absolute;inset:0}
 .room .meta{display:flex;flex-direction:column;max-width:560px}
 #dev.room .meta h1{font:500 44px/1.08 var(--disp);letter-spacing:-.018em;text-wrap:balance}#dev.room .meta h1.md{font-size:38px}#dev.room .meta h1.sm{font-size:30px;line-height:1.14}
 .meta .au{font-size:18px;color:var(--soft);margin-top:8px}.meta .ds{font-size:16.5px;line-height:1.5;color:var(--soft);margin-top:16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
