@@ -133,7 +133,10 @@ final class GlossUITests: XCTestCase {
         see("Disconnect")
         shot("plan-connected")
         providerMode(mode)
-        app.buttons["Close"].firstMatch.tap()
+        // Narrow screens dismiss this sheet by tapping the backdrop.
+        let close = app.buttons["Close"].firstMatch
+        if close.exists && close.isHittable { close.tap() } else { at(0.1, 0.1).tap() }
+        XCTAssertTrue(app.buttons["Disconnect"].waitForNonExistence(timeout: 5))
         sleep(1)
         openFirstBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
