@@ -1,0 +1,62 @@
+// Serves the app and answers the companion's questions. No books or notes are stored here.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
+import {TASKS} from './prompts.mjs';
+const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', ACCESS = '', DAILY = 1500, DATA = './data'} = process.env;
+const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)', 'x-robots-tag': 'noindex'};
+const files = {}; (function walk(d) { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p); continue; } const b = fs.readFileSync(p), e = path.extname(p).slice(1); files['/' + path.relative(ROOT, p)] = {b, e, tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"', br: /^(html|js|css|json|svg|webmanifest)$/.test(e) ? zlib.brotliCompressSync(b) : null}; } })(ROOT);
+
+const sha = s => crypto.createHash('sha256').update(String(s)).digest(), good = k => !!ACCESS && !!k && crypto.timingSafeEqual(sha(k), sha(ACCESS));
+let use = {day: '', n: 0}; const uf = path.join(DATA, 'use.json'); try { use = JSON.parse(fs.readFileSync(uf)); } catch {}
+const spend = () => { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) use = {day: d, n: 0}; if (use.n >= +DAILY) return false; use.n++; fs.mkdir(DATA, {recursive: true}, () => fs.writeFile(uf, JSON.stringify(use), () => {})); return true; };
+const bad = new Map(); setInterval(() => bad.clear(), 6e5).unref();
+
+function body(model, t, p, stream) {
+  const [sys, usr] = t.make(p), content = t.audio ? [{type: 'text', text: usr}, {type: 'input_audio', input_audio: {data: p.audio, format: 'wav'}}] : usr;
+  return JSON.stringify({model, stream, max_tokens: t.max + 1200, reasoning_effort: 'low', messages: [{role: 'system', content: sys}, {role: 'user', content}], ...(t.schema ? {response_format: {type: 'json_schema', json_schema: {name: 'reply', schema: t.schema}}} : {})});
+}
+// One attempt: resolves only when the first words arrive, so a busy model can be replaced before the reader sees anything.
+async function attempt(model, t, p, wait, gone) {
+  const c = new AbortController(), stop = () => c.abort(), timer = setTimeout(stop, wait); gone.addEventListener('abort', stop);
+  try {
+    const r = await fetch(AI_BASE + '/chat/completions', {method: 'POST', signal: c.signal, headers: {authorization: 'Bearer ' + AI_KEY, 'content-type': 'application/json'}, body: body(model, t, p, true)});
+    if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 160));
+    const it = words(r.body), first = await it.next(); clearTimeout(timer); if (first.done) throw new Error('empty'); return [first.value, it];
+  } catch (e) { clearTimeout(timer); c.abort(); throw e; }
+}
+async function* words(stream) { const d = new TextDecoder(); let buf = ''; for await (const ch of stream) { buf += d.decode(ch, {stream: true}); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue; let j; try { j = JSON.parse(l.slice(5)); } catch { continue; } const x = j.choices?.[0]?.delta?.content; if (x) yield x; } } }
+
+async function ai(req, res) {
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim(), say = (c, o) => { res.writeHead(c, {...HEAD, 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(o)); };
+  if ((bad.get(ip) || 0) > 30) return say(429, {error: 'slow'});
+  if (!good(req.headers['x-gloss-key'])) { bad.set(ip, (bad.get(ip) || 0) + 1); return say(401, {error: 'key'}); }
+  if (req.method === 'GET') return say(200, {ok: true});
+  let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > 4e6) return say(413, {error: 'big'}); parts.push(c); }
+  let p; try { p = JSON.parse(Buffer.concat(parts)); } catch { return say(400, {error: 'json'}); }
+  const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!spend()) return say(429, {error: 'daily'});
+  const t0 = Date.now(), order = t.fast ? [[FAST, 6000], [DEEP, 12000], [FAST, 15000]] : [[DEEP, t.schema ? 9000 : 6000], [FAST, 12000], [DEEP, 20000]], gone = new AbortController(); res.on('close', () => gone.abort());
+  for (const [m, w] of order) {
+    if (gone.signal.aborted) return;
+    try {
+      const [first, it] = await attempt(m, t, p, w, gone.signal), ttf = Date.now() - t0;
+      if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else say(200, JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
+      else { res.writeHead(200, {...HEAD, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); res.write(first); for await (const x of it) res.write(x); res.end(); }
+      console.log(p.task, m, 'first', ttf + 'ms', 'all', Date.now() - t0 + 'ms'); return;
+    } catch (e) { console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : e.message); if (res.headersSent) { res.destroy(); return; } }
+  }
+  if (!res.headersSent) say(503, {error: 'busy'});
+}
+http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x'); if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500); res.end(); });
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+  let k = u.pathname === '/' ? '/index.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
+  let {b, br, tag} = f; const code = u.searchParams.get('k');
+  // The install link carries the access code into the home-screen app, which on iPhone starts with empty storage.
+  if (code && good(code) && (k === '/index.html' || k === '/manifest.webmanifest')) { const q = '?k=' + encodeURIComponent(code); b = Buffer.from(k === '/index.html' ? String(b).replace('/manifest.webmanifest', '/manifest.webmanifest' + q) : JSON.stringify({...JSON.parse(b), start_url: '/' + q})); br = null; tag = null; }
+  const h = {...HEAD, 'content-type': T[f.e] || 'application/octet-stream', 'cache-control': k.startsWith('/a/') || f.e === 'woff2' ? 'public, max-age=31536000, immutable' : 'no-cache'};
+  if (tag) { h.etag = tag; if (req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); } }
+  if (br && /\bbr\b/.test(req.headers['accept-encoding'] || '')) { h['content-encoding'] = 'br'; h.vary = 'accept-encoding'; b = br; }
+  h['content-length'] = b.length; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : b);
+}).listen(PORT, () => console.log('gloss on', PORT));
