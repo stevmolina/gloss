@@ -271,7 +271,7 @@ input,textarea,select,pre{user-select:text;-webkit-user-select:text;font:inherit
 #flow p.cap{text-indent:0;font-size:.86em;color:var(--soft);text-align:center;margin:.3em 0 1em}
 #flow p.fig{text-indent:0;text-align:center;margin:.6em 0;break-inside:avoid;line-height:0}#flow img{max-width:100%;max-height:calc(var(--H) - var(--st) - var(--sb) - 110px);object-fit:contain;border-radius:3px;transition:opacity .3s}#flow img.gl{height:1.1em;width:auto;vertical-align:-.15em}
 #flow.lit img{opacity:.35}#dev:is([data-theme=night],[data-theme=dusk]) #flow img{opacity:.88}
-#flow pre{font:.8em/1.5 ui-monospace,Menlo,monospace;background:none;padding:0;margin:.8em 0;max-height:none;overflow:visible;user-select:none;-webkit-user-select:none}
+#flow pre{font:.8em/1.5 ui-monospace,Menlo,monospace;background:none;padding:0;margin:.8em 0;max-height:none;overflow:visible}
 #flow table{border-collapse:collapse;width:100%;font-size:.86em;line-height:1.35;margin:.9em 0;hyphens:auto}#flow :is(td,th){border-top:1px solid var(--line);padding:.45em .5em .45em 0;text-align:start;vertical-align:top}
 #flow hr{border:0;height:1.9em;background:radial-gradient(circle,var(--faint) 2px,transparent 2.4px) center/22px 100% repeat-x;width:66px;margin:.3em auto}
 #flow a{color:var(--acc)}#flow a[data-h]{padding:.3em .1em;margin:-.3em -.1em}#flow :is(sup,sub){line-height:0;font-size:.72em}
@@ -335,3 +335,5 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 #sheet[data-snap=screen] #body{padding-left:max(24px,calc((var(--W) - 640px)/2));padding-right:max(24px,calc((var(--W) - 640px)/2))}
 .item{max-width:680px}
 @media (min-width:760px){#lib .btn{max-width:420px}[data-look=clear] .hero .tile{max-width:none}}
+
+#flow,#flow *{user-select:text;-webkit-user-select:text;-webkit-touch-callout:none}
