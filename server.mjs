@@ -1,7 +1,7 @@
 // Serves the app and answers the companion's questions. No books or notes are stored here.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
 import {TASKS} from './prompts.mjs';
-const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = 'gemini-3.1-flash-lite,gemini-3.6-flash', ACCESS = '', DAILY = 1500, DATA = './data'} = process.env;
+const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = 'gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash', ACCESS = '', DAILY = 1500, DATA = './data'} = process.env;
 const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)', 'x-robots-tag': 'noindex'};
