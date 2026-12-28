@@ -7,6 +7,22 @@ final class GlossUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    func testDevicePlan() {
+        app.launchEnvironment["GLOSS_PLAN_TEST"] = "1"
+        app.launch()
+        let spring = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<45 {
+            if has("Plan checks passed").waitForExistence(timeout: 1) { shot("passed"); return }
+            if has("Plan failed").exists { break }
+            for target in [spring, app] {
+                let button = target.buttons["Continue"].firstMatch
+                if button.exists && button.isHittable { button.tap() }
+            }
+        }
+        shot("failed")
+        XCTFail("No successful plan check")
+    }
+
     func testLoopback() {
         var passed = 0
         for mode in ["session", "safari"] {

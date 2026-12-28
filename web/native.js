@@ -17,3 +17,24 @@ export const arrivals = (key, book) => G.addListener('open', async ({url}) => {
   let f = null; try { const r = await fetch(Capacitor.convertFileSrc(url)); if (r.ok) f = new File([await r.blob()], decodeURIComponent(url.split('/').pop())); } catch (e) { console.warn(e); }
   try { await book(f); } finally { G.done({url}); }
 });
+
+// Isolated simulator probe, not included in production.
+setTimeout(async () => {
+  const Plan = registerPlugin('GlossPlan');
+  const use = (action) => Plan.planAction({action,instructions:'Explain',input:'Example'});
+  let current = 'status';
+  const display = text => {
+    const box=document.createElement('p');
+    box.style.cssText='position:fixed;inset:30% 5% auto;background:white;color:black;padding:20px;z-index:999999';
+    box.textContent = text; document.body.append(box);
+  };
+  try {
+    await use('status');
+    current='login'; await use('connect');
+    current='inference'; const {text} = await use('answer');
+    if (!text.includes('messenger')) throw Error();
+    current='disconnect'; await use('disconnect');
+    if ((await use('status')).connected) throw Error();
+    display('Plan checks passed');
+  } catch(e) {display('Plan failed '+current+' '+e.code)}
+}, 2500);

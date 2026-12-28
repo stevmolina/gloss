@@ -14,6 +14,7 @@ case "${1:-}" in
     export GLOSS_API=http://localhost:8080/api/ai
     mkdir -p "$out/shots"
     trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+    cat ChatPlan.swift >> ios/App/App/Account.swift
     bash scripts/ios.sh web
     node build.mjs
     node test/fake-ai.mjs &
@@ -45,8 +46,8 @@ case "${1:-}" in
       xcrun simctl shutdown "$sim" || true
       grep -E "Test Case|error:|never saw|Executed" "$out/shots/$name.log" || true
     }
-    node test/probe.mjs &
-    drive "$phone" iphone "-only-testing:GlossUITests/GlossUITests/testLoopback"
+    node test/device-openai.mjs &
+    drive "$phone" iphone "-only-testing:GlossUITests/GlossUITests/testDevicePlan"
     grep 'Verified callback' "$out/shots/iphone.log" || true
 
     cp "$out/server.log" "$out/shots/"

@@ -12,6 +12,7 @@ final class GlossViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(GlossPlugin())
         bridge?.registerPluginInstance(AccountPlugin())
+        bridge?.registerPluginInstance(ChatPlanPlugin())
         // Reading aloud is heard with the phone on silent, as in other book apps.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
     }
