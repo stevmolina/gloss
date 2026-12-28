@@ -43,7 +43,9 @@ final class GlossUITests: XCTestCase {
         app.launch()
         see("Read anything.")
         XCTAssertFalse(has("Home Screen").exists, "the app must not ask to be installed")
-        XCTAssertGreaterThan(app.buttons["Change the look"].frame.minY, 50, "the page must start below the status bar")
+        // A first start is covered until the page knows the notch, but the tests can see through the cover.
+        let below = expectation(for: NSPredicate { _, _ in self.app.buttons["Change the look"].frame.minY > 50 }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [below], timeout: 8), .completed, "the page must start below the status bar")
         sleep(1); shot("01-library")
         openFirstBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
