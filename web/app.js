@@ -318,7 +318,14 @@ const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if 
 /* ---------- other sheets ---------- */
 const themes = () => S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}" style="background:${t[2]};color:${t[3]}">${t[1]}</button>`).join('')}</div>` : `<div class="seg">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}">${t[1]}</button>`).join('')}</div>`;
 const voices = () => speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
-async function streamInto(el, key, task, p, fmt = rich) { const c = await db.get('ans', key); const ok = () => el.isConnected; if (c) { if (ok()) { el.innerHTML = fmt(c); grow(); } return c; } try { const r = await call(task, typeof p === 'function' ? await p() : p, s => { if (ok()) { el.innerHTML = fmt(s); grow(); } }); putAns(key, r); if (ok()) { el.innerHTML = fmt(r); grow(); } return r; } catch (e) { if (ok()) { el.innerHTML = fail(e, 'redo'); S.redo = () => { el.innerHTML = wait(); streamInto(el, key, task, p, fmt); }; grow(); } } }
+async function streamInto(el, key, task, p, fmt = rich) { function complete(value) {
+    el.innerHTML = fmt(value);
+    if (task === 'recap' && synth && value.trim()) {
+      el.insertAdjacentHTML('afterend','<button class="next" data-a="hear">Listen to recap</button>');
+    }
+    grow();
+  }
+  const c = await db.get('ans', key); const ok = () => el.isConnected; if (c) { if (ok()) { complete(c); } return c; } try { const r = await call(task, typeof p === 'function' ? await p() : p, s => { if (ok()) { el.innerHTML = fmt(s); grow(); } }); putAns(key, r); if (ok()) { complete(r); } return r; } catch (e) { if (ok()) { el.innerHTML = fail(e, 'redo'); S.redo = () => { el.innerHTML = wait(); streamInto(el, key, task, p, fmt); }; grow(); } } }
 const lines = s => `<ul class="tk">${s.trim().split('\n').filter(l => l.trim()).map(l => `<li>${esc(l.replace(/^[\s\-•*\d.)]+/, ''))}</li>`).join('')}</ul>`;
 const readText = async () => { const o = endOfPage(), t = text.slice(0, o); if (t.length > 2500 || !S.s) return t; const p = await db.sec(S.book, S.s - 1); return (p?.text.slice(-12000) || '') + t; };
 const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea>${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
@@ -424,6 +431,20 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
+  hear(b) {
+    const reset = () => { b.textContent = 'Listen to recap'; };
+    if (saying) { hush(); reset(); return; }
+    if (S.play?.on) pause();
+    say($('#rc').innerText);
+    const utterance = S.u;
+    b.textContent = 'Stop listening';
+    utterance.onend = () => { if (utterance === S.u) { saying = 0; reset(); } };
+    utterance.onerror = () => {
+      if (utterance !== S.u || !saying) return;
+      saying = 0; reset();
+      if (b.isConnected) toast('Couldn’t play this voice');
+    };
+  },
   explainLink() { LENS.explainLink(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
   makeCard(b) { open('makeCard','full',KEPT.find(k => k.id === b.dataset.id)); },
