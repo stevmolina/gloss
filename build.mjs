@@ -11,7 +11,6 @@ const h = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10), j
 const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https:${LIVE.startsWith('http:') ? ' ' + LIVE : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'`;
 let page = r('index.html').replace('/app.css', cn).replace('/app.js', jn); if (APP) page = page.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace('viewport-fit=cover', 'maximum-scale=1,user-scalable=no,viewport-fit=cover').replace('<meta name="viewport"', `<meta http-equiv="content-security-policy" content="${CSP}"><meta name="viewport"`);
 fs.writeFileSync(D + '/index.html', page); for (const f of fs.readdirSync('samples')) fs.copyFileSync('samples/' + f, `${D}/samples/${f}`);
-if (!APP) { fs.copyFileSync('web/manifest.webmanifest', D + '/manifest.webmanifest'); for (const f of fs.readdirSync('web/icons')) fs.copyFileSync('web/icons/' + f, `${D}/icons/${f}`); const pre = ['/', jn, cn, '/manifest.webmanifest', '/icons/icon-192.png', ...fs.readdirSync(D + '/f').map(f => '/f/' + f)]; fs.writeFileSync(D + '/sw.js', r('sw.js').replace('__V__', h(js + css + r('index.html') + r('sw.js'))).replace('__PRE__', JSON.stringify(pre))); }
 console.log(jn, (js.length / 1024 | 0) + 'k', cn, (css.length / 1024 | 0) + 'k');
 
 // Pin and verify the offline narrator. Only a reader who uses it downloads these files on web.
@@ -46,3 +45,4 @@ fs.copyFileSync(nm('misaki-js-es-data/es-protophone.bin'), offline + '/es-protop
 const notices = ['misaki-js/LICENSE','misaki-js/NOTICE','misaki-js/THIRD_PARTY_NOTICES.md','misaki-js/licenses/phonemis-MIT.txt','misaki-js/licenses/spacy.txt','misaki-js-es-data/LICENSE'];
 fs.writeFileSync(offline + '/licenses.txt', 'Kokoro-82M v1.0 (hexgrad, ONNX Community), Apache 2.0\n' +
   notices.map(f => f + '\n' + fs.readFileSync(nm(f),'utf8')).join('\n'));
+if (!APP) { fs.copyFileSync('web/manifest.webmanifest', D + '/manifest.webmanifest'); for (const f of fs.readdirSync('web/icons')) fs.copyFileSync('web/icons/' + f, `${D}/icons/${f}`); const pre = ['/', jn, cn, '/manifest.webmanifest', '/icons/icon-192.png', ...fs.readdirSync(D + '/f').map(f => '/f/' + f)]; fs.writeFileSync(D + '/sw.js', r('sw.js').replace('__VOICE_FILES__', JSON.stringify(fs.readdirSync(offline).filter(f => !f.endsWith('.txt')))).replace('__V__', h(js + css + r('index.html') + r('sw.js'))).replace('__PRE__', JSON.stringify(pre))); }

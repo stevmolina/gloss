@@ -29,3 +29,17 @@ export async function localSpeech(text, lang, signal, {download = false} = {}) {
   }));
   return queue;
 }
+
+// Start after playback has begun. The service worker keeps the download alive
+// if the reader switches tabs. The iOS app already contains both voices.
+let preparing = false;
+export async function prepareOfflineVoice() {
+  if (__APP__ || preparing || !navigator.serviceWorker || navigator.onLine === false || navigator.connection?.saveData) return;
+  preparing = true;
+  try {
+    const storage = await navigator.storage?.estimate?.();
+    if (storage && storage.quota - storage.usage < 200 * 1024 * 1024) return;
+    const registration = await navigator.serviceWorker.ready;
+    registration.active?.postMessage('prepare-offline-voice');
+  } catch { preparing = false; }
+}
