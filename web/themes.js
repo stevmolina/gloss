@@ -123,7 +123,7 @@ export function setup({S, $, open, put, grow, closeSheet, toast, chev, books, ke
     }
   };
   const A = {
-    today: () => open('today', 'full'),
+    today() { open('today', 'full'); $('#scrim').classList.add('on'); },
     todayPick(b) { plan.pick = plan.groups.find(g => g.id === b.dataset.g); shut('today.other'); shut('today.more'); start(); },
     todayStart() {
       const g = plan.pick, before = plan.record?.day === day() ? plan.record.ids : [];
