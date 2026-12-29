@@ -37,7 +37,7 @@ try {
 
   await contents();
   assert.deepEqual(await p.locator('.fhead .seg button').allTextContents(), ['Chapters', 'Highlights', 'Bookmarks']); assert.equal(await p.getAttribute('.fsearch input', 'placeholder'), 'Search this book'); assert.equal(await p.getAttribute('.fsearch input', 'enterkeyhint'), 'search');
-  assert.deepEqual(await ev(() => [...document.querySelectorAll('.fchips button')].map(b => b.dataset.a)), ['study', 'recapnow', 'map']); assert.ok(await p.locator('[data-a=chap]').count() > 5); assert.match(await p.textContent('.li.sel'), /You are here.*%/); assert.ok(await p.locator('.lig [data-a=guide]').count() > 5);
+  assert.deepEqual(await ev(() => [...document.querySelectorAll('.fchips button')].map(b => b.dataset.a)), ['study', 'recapnow', 'map', 'overview']); assert.ok(await p.locator('[data-a=chap]').count() > 5); assert.match(await p.textContent('.li.sel'), /You are here.*%/); assert.ok(await p.locator('.lig [data-a=guide]').count() > 5);
   ok('contents has the search, three lists and today’s three actions on one line');
   // After a low sheet (the one a marked passage opens), Contents still starts where it should.
   const opened = async s => { await ev(async s => { closeSheet(); await goSec(s); go(0, false); const l = sents()[1]; light(l.a, l.z); S.lens = null; open('pass', 'compact'); }, s); await wait(600); await ev(() => closeSheet()); await wait(600); await ev(() => open('toc', 'half')); await wait(700); return ev(() => { const b = document.querySelector('#body').getBoundingClientRect(), e = document.querySelector('#body .li.sel').getBoundingClientRect(); return {top: document.querySelector('#body').scrollTop, seen: e.top >= b.top && e.bottom <= b.bottom}; }); };
