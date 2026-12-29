@@ -1,7 +1,7 @@
 // What the iPhone app adds around the reader. The other half is ios/App/App/Gloss.swift, and Account.swift for signing in.
 import {Capacitor, registerPlugin} from '@capacitor/core';
 const G = registerPlugin('Gloss'), hex = c => c.length === 4 ? c.replace(/\w/g, '$&$&') : c;
-export const paint = (bg, dark) => G.paint({bg: hex(bg), dark}), tap = () => G.tap(), ready = () => G.ready();
+export const paint = (bg, dark, auto) => G.paint({bg: hex(bg), dark, auto}), tap = () => G.tap(), ready = () => G.ready();
 // Google's page opens in the system's sign-in window. What the server gives back is kept in the keychain, one entry for each server.
 const ID = registerPlugin('GlossAccount'); export const account = {signIn: async url => { try { return (await ID.signIn({url})).url; } catch (e) { throw Object.assign(new Error(e.message), {code: e.code === 'cancelled' ? 'cancelled' : 'failed'}); } }, token: async (server, value) => (await ID.token({server, ...(value === undefined ? {} : {value})})).value || ''};
 // The web view gets its size and the notch a moment after the page starts, and no event tells the page. An element with those edges does.

@@ -29,11 +29,13 @@ final class GlossViewController: CAPBridgeViewController {
     }
 
     /// The window's style colours the status bar, the keyboard and menus to match the theme.
-    func paint(_ hex: String, dark: Bool) {
+    /// With a theme that follows the system, the window is left to the system: forcing a style would hide its changes from the page.
+    func paint(_ hex: String, dark: Bool, auto: Bool) {
         guard let color = UIColor.capacitor.color(fromHex: hex) else { return }
-        UserDefaults.standard.set(hex, forKey: Self.saved)
+        // Before the next start the system may change, so the launch colour, which has both, covers that one.
+        if auto { UserDefaults.standard.removeObject(forKey: Self.saved) } else { UserDefaults.standard.set(hex, forKey: Self.saved) }
         fill(color)
-        view.window?.overrideUserInterfaceStyle = dark ? .dark : .light
+        view.window?.overrideUserInterfaceStyle = auto ? .unspecified : dark ? .dark : .light
     }
 
     func uncover() {
@@ -85,8 +87,8 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
     }
 
     @objc func paint(_ call: CAPPluginCall) {
-        let hex = call.getString("bg", "#ffffff"), dark = call.getBool("dark", false)
-        DispatchQueue.main.async { self.page?.paint(hex, dark: dark); call.resolve() }
+        let hex = call.getString("bg", "#ffffff"), dark = call.getBool("dark", false), auto = call.getBool("auto", false)
+        DispatchQueue.main.async { self.page?.paint(hex, dark: dark, auto: auto); call.resolve() }
     }
 
     @objc func ready(_ call: CAPPluginCall) {
