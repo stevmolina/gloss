@@ -27,7 +27,8 @@ export function plan(items, books, tall = true) {
   B.sort((a, b) => b.list.length - a.list.length || (a.id < b.id ? -1 : 1)); const L = [...T.values()].sort((a, b) => b.list.length - a.list.length || (a.tag < b.tag ? -1 : 1)), most = L[0]?.list.length || 1;
   for (const b of B) {
     const cols = Math.ceil(Math.sqrt(b.list.length)), rows = Math.ceil(b.list.length/cols);
-    b.r = hyp((cols-1)*134, (rows-1)*105+124) + 32;
+    // Enclose card corners as well as their centers in the wide layout.
+    b.r = hyp((cols-1)*134+CW/2, (rows-1)*105+(rows%2 ? 124 : 20)+CH/2) + 24;
   }
   const R = B[0]?.r || C; for (const t of L) t.r = clamp(R * (.12 + .17 * Math.sqrt(t.list.length / most)), 90, 180);
   // Books start around the largest one, tags next to the books they are in. Then everything moves apart until nothing overlaps.
@@ -53,30 +54,45 @@ export function plan(items, books, tall = true) {
       p.r = CW/2;
     });
   }
-  // A small portrait library can keep two legible columns all the way
-  // down a phone. Reserve the gutter beside each book for its tags.
-  if (tall && P.length <= 16 && L.length <= 8) {
-    let y = 0;
+  // Pack whole circles before placing their contents. Alternate sides on
+  // narrow screens so the gaps can hold tags and connecting paths.
+  const stacked = tall && P.length <= 16 && L.length <= 8 && B.every(b=>b.list.length<=5);
+  if (stacked) {
     const pending = new Set(L);
-    for (const b of B) {
-      b.x=-195; b.y=y;
-      const topic=(B.length===1 ? L : [...L].reverse()).find(t=>pending.has(t) && t.list.some(p=>p.book===b));
-      if (topic) { topic.x=195; topic.y=y; pending.delete(topic); }
-      y+=140;
-      b.list.forEach((p,i)=>{
-        p.x=i%2 ? 195 : -195;
-        p.y=y+Math.floor(i/2)*210+(i%2)*45;
-      });
-      y+=Math.ceil(b.list.length/2)*210-20;
-    }
+    let cy=0, previous=0;
+    // Keep strongly linked books next to each other, with the busiest
+    // book near the middle to avoid long lines across intervening groups.
+    const order=[...B].sort((a,b)=>near.get(b).length-near.get(a).length);
+    const groups=[];
+    order.forEach((b,i)=>i%2 ? groups.unshift(b) : groups.push(b));
+    groups.forEach((b,index)=>{
+      const side=index%2 ? 1 : -1;
+      b.r=110+88*b.list.length;
+      b.offset=b.r-96;
+      if (index) cy+=Math.max(b.r+64,previous+64,Math.sqrt((previous+b.r+64)**2-360**2));
+      b.x=side*180; b.y=cy-b.offset;
+      b.list.forEach((p,i)=>{ p.x=b.x; p.y=b.y+144+i*176; });
+      const topic=[...pending].reverse().find(t=>t.list.some(p=>p.book===b));
+      if (topic) { topic.x=-side*(b.r+40); topic.y=cy; pending.delete(topic); }
+      previous=b.r;
+    });
     let i=0;
-    for (const t of pending) { t.x=i%2 ? 195 : -195; t.y=y+Math.floor(i++/2)*90; }
+    for (const t of pending) { t.x=i%2 ? 190 : -190; t.y=cy+previous+160+Math.floor(i++/2)*260; }
   }
   const ordered = [...all,...B.flatMap(b => b.list)];
   separate(ordered);
   for (const n of ordered) { n.homeX = n.x; n.homeY = n.y; }
-  bx = bounds(ordered);
-  return {nodes, ordered, books: B, tags: L, passages: P, roads: [...pull.values()].filter(e => e.a.kind === 'book' && e.b.kind === 'book').map(e => ({...e, n: e.n / 2})), box: all.length ? bx : [0, 0, 1, 1]};
+  bx = graphBounds(ordered,B);
+  return {nodes, stacked, ordered, books: B, tags: L, passages: P, roads: [...pull.values()].filter(e => e.a.kind === 'book' && e.b.kind === 'book').map(e => ({...e, n: e.n / 2})), box: all.length ? bx : [0, 0, 1, 1]};
+}
+function graphBounds(nodes,books) {
+  const box=bounds(nodes);
+  for (const b of books) {
+    const y=b.y+(b.offset || 0);
+    box[0]=Math.min(box[0],b.x-b.r); box[1]=Math.min(box[1],y-b.r);
+    box[2]=Math.max(box[2],b.x+b.r); box[3]=Math.max(box[3],y+b.r);
+  }
+  return box;
 }
 // What belongs to one thing: it stays lit while the rest steps back.
 export function around(n) {
@@ -90,8 +106,8 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
   const fitK = (b, pad = 18) => Math.min((W - pad * 2) / (b[2] - b[0]), (H - pad * 2) / (b[3] - b[1])), LOW = () => Math.min(fitK(m.box) * .8, .12), HIGH = 1.9, sx = v => (v - cx) * k + W / 2, sy = v => (v - cy) * k + H / 2, wx = v => (v - W / 2) / k + cx, wy = v => (v - H / 2) / k + cy;
   let drag = null, shift = null, touched = false;
   function arrange(fixed, animate, old) {
-    separate(m.ordered, fixed, fixed && [wx(0),wy(0),wx(W),wy(H)]);
-    m.box = bounds(m.ordered);
+    separate(m.ordered, fixed, fixed && [wx(0),wy(0),wx(W),wy(H)], fixed && m.stacked ? 67/k : 0);
+    m.box = graphBounds(m.ordered,m.books);
     low = LOW();
     shift = null;
     if (!calm && animate) {
@@ -147,7 +163,7 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
   let hits = [];
   function paint() {
     if (!W) return; const t0 = performance.now(); skin(); x.setTransform(D, 0, 0, D, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); x.textBaseline = 'alphabetic'; x.lineCap = 'round';
-    const cards = k >= LEVEL.lines, full = k >= LEVEL.words, afar = k < LEVEL.dots;
+    const cards = k >= (m.stacked ? .29 : m.passages.length<=16 ? .39 : LEVEL.lines), full = k >= LEVEL.words, afar = k < LEVEL.dots;
     const dark = !!canvas.closest('[data-theme=night],[data-theme=dusk]');
     const color = b => dark ? col.acc : bookColor(b.id);
     hits = [];
@@ -196,18 +212,9 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
       if (dashed) x.setLineDash([]);
       if (full && why && (on || !sel)) said.push([(ax+2*mx+bx)/4,(ay+2*my+by)/4,why]);
     }
-    // Book circles sit below every link and never intercept a pan. In the
-    // two-column layout the passages are below the title, not around it.
+    // Keep circles stable when a passage is dragged out of its group.
     for (const b of m.books) {
-      let left=b.x, right=b.x, top=b.y, bottom=b.y;
-      for (const p of b.list) {
-        // A passage dragged across the map must not stretch its whole group.
-        if (hyp(p.x-b.x,p.y-b.y)>Math.max(460,b.r*2)) continue;
-        left=Math.min(left,p.x); right=Math.max(right,p.x);
-        top=Math.min(top,p.y); bottom=Math.max(bottom,p.y);
-      }
-      const r=Math.min(b.r+72,hyp(right-left,bottom-top)/2+52);
-      disc(sx((left+right)/2),sy((top+bottom)/2),r*k);
+      disc(sx(b.x),sy(b.y+(b.offset || 0)),b.r*k);
       x.globalAlpha=dim(b); x.fillStyle=col.now; x.fill();
       x.strokeStyle=b===sel ? col.acc : col.bg;
       x.lineWidth=b===sel ? 2 : 5; x.stroke();
@@ -238,11 +245,22 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
       x.strokeStyle=active ? col.acc : col.line; x.stroke();
     }
     function passage(n,px,py) {
-      const w=Math.max(138,CW*k), h=(full ? CH : 124)*k;
+      const compact=!full && (m.stacked || k<.6);
+      const w=compact ? (m.stacked ? Math.max(126,CW*k) : Math.min(138,268*k-12)) : Math.max(138,CW*k);
+      const h=(full ? CH : compact && !m.stacked ? 108 : 124)*k;
       if (!cards || !reserve(px,py,w,h)) return false;
       hits.push({n,px,py,w,h});
       panel(px,py,w,h,n);
       const pad=Math.min(16,w*.075), left=px-w/2+pad, top=py-h/2, width=w-2*pad;
+      if (compact) {
+        if (n.x!==n.homeX || n.y!==n.homeY) {
+          x.fillStyle=color(n.book); slab(px-12,top,24,3,1.5); x.fill();
+        }
+        const size=clamp(24*k,13,18), f='500 '+size+'px '+rd;
+        const lines=wrap(n.label,f,width,Math.min(3,Math.floor(h/(size*1.25))));
+        text(lines,f,col.ink,left,py+size*.33-(lines.length-1)*size*.6,size*1.2);
+        return true;
+      }
       const font='600 '+clamp(14*k,11,16)+'px '+ui;
       disc(left+3,top+h*.2,3); x.fillStyle=bookColor(n.book.id); x.fill();
       text(wrap(n.book.label,font,width-12,1),font,color(n.book),left+11,top+h*.2+4,0);
@@ -264,8 +282,8 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
       if (n.kind === 'passage') {
         if (afar || passage(n,px,py)) return;
       } else {
-        const book=n.kind === 'book', size=book ? 16 : 14, f='650 '+size+'px '+ui;
-        const lines=wrap(n.label,f,Math.min(184,Math.max(118,190*k)),book ? 2 : 1);
+        const book=n.kind === 'book', size=book ? (k<.5 ? 13 : 16) : 14, f='650 '+size+'px '+ui;
+        const lines=wrap(n.label,f,Math.min(184,Math.max(136,210*k)),book ? 2 : 1);
         x.font=f;
         const w=Math.max(42,...lines.map(s=>x.measureText(s).width))+22, h=lines.length*19+18;
         const r=Math.max(Math.min(n.r*k,56),hyp(w-12,h-14)/2+4);
@@ -275,7 +293,10 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
           Math.abs(sy(p.y)-py)<r+(full ? CH : 124)*k/2+3) && reserve(px,py,r*2,r*2);
         if (round || reserve(px,py,w,h)) {
           hits.push(round ? {n,px,py,r} : {n,px,py,w,h});
-          if (book) panel(px,py,w,h,n);
+          if (book) {
+            if (!m.stacked || sel===n || drag?.node===n) panel(px,py,w,h,n);
+            else x.globalAlpha=dim(n);
+          }
           else {
             if (round) disc(px,py,r);
             else slab(px-w/2,py-h/2,w,h,h/2);

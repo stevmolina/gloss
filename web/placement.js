@@ -14,17 +14,18 @@ export function bounds(nodes) {
 
 // Reserve the dropped card first. Place each neighbour at its nearest free
 // edge. A spatial grid keeps distant cards out of each collision check.
-export function separate(nodes, fixed, view) {
+export function separate(nodes, fixed, view, minHalfWidth=0) {
   const cells = new Map(), cell = v => Math.floor(v / 256);
   const place = n => {
-    const [w,h] = half(n), ox = n.x, oy = n.y;
+    const [base,h] = half(n), ox = n.x, oy = n.y;
+    const w = Math.max(base, Math.min(244,minHalfWidth));
     const queue = [{x:ox, y:oy, cost:0}], visited = new Set();
     while (queue.length) {
       const {x,y} = queue.pop(), id = x+','+y;
       if (visited.has(id)) continue;
       visited.add(id);
       let hit;
-      for (let i=cell(x)-1; i<=cell(x)+1 && !hit; i++)
+      for (let i=cell(x)-2; i<=cell(x)+2 && !hit; i++)
         for (let j=cell(y)-1; j<=cell(y)+1 && !hit; j++)
           hit = cells.get(i+','+j)?.find(b => Math.abs(x-b.x) < w+b.w-.001 && Math.abs(y-b.y) < h+b.h-.001);
       if (!hit) {
