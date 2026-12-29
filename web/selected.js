@@ -32,7 +32,7 @@ export function selected(root, notes, books, language, visit) {
   box.onclose = () => {pending?.abort(); box.remove()};
   const find = s => box.querySelector(s);
   box.innerHTML = `<div class="practice">
-    <div class="row-a"><h3>Ask Kept</h3><button class="quiet" id="finish">Close</button></div>
+    <div class="dlg-head"><h3>Ask Kept</h3><button class="quiet" id="finish">Close</button></div>
     <p class="muted">Choose up to six passages. Only these words and your question go to AI.</p>
     <input class="fld" type="search" aria-label="Filter passages" placeholder="Find a book or passage">
     <div class="picks scroll"></div>
