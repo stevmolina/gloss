@@ -130,3 +130,11 @@ The three sample books come from Project Gutenberg and are in the public domain 
 ## License
 
 The code is open source under the [MIT license](LICENSE). The sample books keep their own Project Gutenberg terms, which are inside each file.
+
+## Reading aloud
+
+Choose **Reading voice** in the book settings. Automatic uses Gemini 3.8 Flash TTS for the signed-in owner. It sends the title, language, a short passage, and preceding text for pronunciation. The next passage can be prepared during playback. Sentence highlighting is approximate. Dictation sends the recording and a short excerpt as spelling hints to the existing transcription model. Google can use free-tier inputs to improve its products. Keep the Google project on the free tier to avoid charges. A billed key will incur usage charges.
+
+Automatic saves up to 256 MiB of recent Gemini audio per local library. Removing a book from the device removes its recordings. If Gemini is unavailable, Gloss tries Kokoro in English or Spanish and then a device voice. On web, first use of Kokoro downloads about 125 MB. Select Kokoro and play online once in each language before going offline. The iOS build includes the files. Spanish pronunciation in Misaki is experimental. Choose Device voice to avoid sending passages for narration.
+
+The build downloads checksum-verified [Kokoro weights](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) and caches them in node_modules. The reader runs [Misaki](https://www.npmjs.com/package/misaki-js) and ONNX Runtime Web in a worker. Run `node test/voice-server.mjs` after building. With the local test server and Playwright paths from test/lib.mjs, use `OFFLINE_VOICE=1 node test/voice-reader.mjs` for playback, dictation and real offline synthesis.
