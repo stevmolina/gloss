@@ -1,0 +1,90 @@
+import {phone} from './lib.mjs';
+import assert from 'node:assert/strict';
+import {network,markdown,graphHtml,searchGraph} from '../web/graph.js';
+const records = Array.from({length:5000},(_,i)=>({id:'example-'+i,b:'a',t:'One',s:0,a:i,z:i+1,text:'Example '+i}));
+const target = {b:'b',s:1,a:3,z:8,text:'Other',t:'Two'};
+records[0].link = {...target,why:'Related'};
+records[1].link = records[0].link;
+const model = network(records,{});
+assert.equal(model.passages.size,5001);
+assert.equal(model.nodes.get('p-b-1-3-8').edges.filter(e=>e.relation==='Backlink').length,2);
+assert.ok(graphHtml(model,{key:'book-a',start:4996},{}).length<5000);
+assert.match(searchGraph(model,'Example 4999'),/4999/);
+const md = markdown(records.slice(0,2),{});
+assert.equal(md.split('\n^p-b-1-3-8').length,2);
+for (const [,id] of md.matchAll(/\[\[#\^([^|]+)/g)) assert.ok(md.includes('\n^'+id+'\n'));
+assert.doesNotMatch(markdown([records[0]],{}),/Private note/);
+assert.match(markdown([records[0],{...target,id:'target',note:'Private note'}],{}),/Private note/);
+
+for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
+  const film = !!process.env.FILM;
+  const {p,c,b,tap,wait,shot,errs} = await phone(size,{q:'',dsf:1,ctx:{reducedMotion:'reduce',...(film ? {recordVideo:{dir:'test/shots',size:{width:394,height:852}}}:{})}});
+  const capture = async name => {
+    await wait(film?1500:180);
+    assert.ok(await p.evaluate(()=>document.querySelector('#kept').scrollWidth<=innerWidth+1));
+    await shot('graph-'+name+'-'+size);
+  };
+  try {
+    p.setDefaultTimeout(5000);
+    await tap('[data-v=kept]');
+    await tap('[data-a=graphShow]');
+    assert.match(await p.innerText('#kept'),/Highlight a sentence/);
+    await tap('[data-a=graphList]');
+    await tap('[data-v=lib]');
+    await p.setInputFiles('#file',new URL('../samples/time-machine.epub',import.meta.url).pathname);
+    await p.waitForFunction(()=>window.S?.view==='reader' && S.pages>0);
+    await c.setOffline(true);
+    let calls=0;
+    p.on('request',r=>{if(r.url().includes('/api/ai')) calls++});
+    const expected = await p.evaluate(async()=>{
+      const b=BOOKS()[S.book], sections=await dbx.secsOf(S.book,b.lens.length);
+      const s=sections.findIndex(x=>x.text.includes('Had Filby shown'));
+      const t=sections[s].text, a=t.indexOf('Had Filby shown'), z=t.indexOf('scepticism.',a)+11;
+      const start=t.indexOf('The fact is, the Time Traveller'),end=t.indexOf(':',start);
+      if(start<0 || end>a || z<a) throw Error('Fixture mismatch');
+      const source={b:b.id,t:b.t,s,a:start,z:end,text:t.slice(start,end)};
+      const item={id:crypto.randomUUID(),b:b.id,t:b.t,s,a,z,text:t.slice(a,z),when:Date.now(),
+        note:'Who gets believed?',link:{...source,why:'The guests would have trusted the same demonstration more if Filby had given it.'}};
+      await dbx.put('kept',item.id,item);
+      kept().push(item);
+      if(innerWidth>700) look('ink','night');
+      view('kept');
+      return source;
+    });
+    await capture('list');
+    await tap('[data-a=graphShow]');
+    await capture('focus');
+    await p.getByRole('button',{name:/Links to/}).first().tap();
+    assert.match(await p.innerText('.gPlot'),/Backlink/);
+    await capture('backlink');
+    await p.locator('.gEdge .quiet').scrollIntoViewIfNeeded();
+    if (film) await wait(1000);
+    await tap('.gEdge .quiet');
+    await capture('practice');
+    await tap('dialog .btn');
+    assert.match(await p.innerText('dialog'),/demonstration/);
+    await capture('answer');
+    await tap('dialog .quiet');
+    await tap('[data-a=graphSource]');
+    await p.waitForFunction(()=>S.view==='reader' && S.sel);
+    assert.deepEqual(await p.evaluate(()=>[S.s,...S.sel]),[expected.s,expected.a,expected.z]);
+    await capture('source');
+    await p.evaluate(()=>{closeSheet();view('kept')});
+    await p.fill('.gSearch input','believed');
+    await tap('.gSearch button');
+    assert.match(await p.innerText('.gInfo'),/Who gets believed/);
+    await tap('[data-a=out]');
+    assert.match(await p.textContent('#body pre'),/Backlink \[\[#\^p-/);
+    await p.evaluate(()=>{closeSheet();kept()[0].a++;view('kept')});
+    await tap('[data-a=graphSource]');
+    await p.waitForFunction(()=>document.querySelector('#toast').textContent.includes('locate'));
+    await p.evaluate(()=>{kept().push({id:'missing000',t:'Lost book',b:'other',s:0,a:0,z:4,text:'Lost'});view('kept')});
+    await tap('.gCount button');
+    await p.getByRole('button',{name:/Book Lost book/}).first().tap();
+    await tap('.gPlot button');
+    assert.match(await p.innerText('.gInfo'),/Book unavailable/);
+    assert.equal(calls,0);
+    assert.deepEqual(errs,[]);
+    console.log(size,'passed');
+  } finally {await c.close(); if (film) await p.video().saveAs('test/shots/graph.webm'); await b.close()}
+}

@@ -26,7 +26,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 
 ## Accounts and sync
 
-- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the server owner can request AI answers. Personal AI connections for other accounts are unavailable. Old access codes no longer work.
+- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the owner can use the server’s AI key. Other readers can connect their own plan in the iOS app. Old access codes no longer work.
 - **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
@@ -45,8 +45,16 @@ Open `http://localhost:8080`, tap **Use server password** and sign in. Every set
 - **Phones and other computers** need an `https` address: browsers only store books on a secure page. Put any proxy with a certificate in front, for example `caddy reverse-proxy --from gloss.example.com --to localhost:8080`, and set `PUBLIC_URL=https://gloss.example.com`.
 - **The iPhone and iPad app:** tap **Use your own server**, and write that address.
 - **Google instead of a password:** fill in the Google lines and `OWNERS` in `.env`. The redirect address is `PUBLIC_URL/auth/google/callback`.
-- **Answers** need your own `AI_KEY` (Google's Gemini), or `AI_BASE` and model names for any other OpenAI-compatible service.
+- **Server answers** need your own `AI_KEY` (Google's Gemini), or `AI_BASE` and model names for any other OpenAI-compatible service.
 - **After a change in `.env`, or to update:** `git pull`, then `docker compose up -d --build`.
+
+### Personal ChatGPT on iPhone and iPad
+
+Choose **Read without an account** or open your own synced library. In the account sheet, tap **Continue with ChatGPT**. Review the permission request. Hosting and sync are optional and include no AI credits. The server owner keeps the configured server provider.
+
+The system browser returns to a temporary listener on this device. Gloss stores access in the device Keychain and sends questions and relevant passages directly to OpenAI. Saved answers may sync with your library. Use **Manage usage** for limits or **Disconnect** in the same library to remove access. On shared devices, disconnect before handing the device to someone else. The local library is shared by anyone who can unlock the device. Voice input needs the server owner’s provider.
+
+For local verification run `node test/device-routing.mjs`, `node test/probe-contract.mjs` and on a Mac `bash scripts/ios.sh check`. Only debug simulator tests with GLOSS_PLAN_TEST=1 use the stand-in and temporary memory storage.
 
 ### Optional ChatGPT connection for a personal server
 

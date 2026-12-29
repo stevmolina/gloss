@@ -17,3 +17,6 @@ export const arrivals = book => G.addListener('open', async ({url}) => {
   let f = null; try { const r = await fetch(Capacitor.convertFileSrc(url)); if (r.ok) f = new File([await r.blob()], decodeURIComponent(url.split('/').pop())); } catch (e) { console.warn(e); }
   try { await book(f); } finally { G.done({url}); }
 });
+
+const Plan = registerPlugin('GlossPlan');
+export const planAction = options => Plan.planAction(options);

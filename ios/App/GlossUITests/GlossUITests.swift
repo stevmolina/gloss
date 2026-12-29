@@ -8,6 +8,7 @@ final class GlossUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func shot(_ name: String) {
+        let name = name.hasPrefix("plan-") && UIDevice.current.userInterfaceIdiom == .pad ? "pad-" + name : name
         let png = XCUIScreen.main.screenshot().pngRepresentation
         XCTAssertNoThrow(try png.write(to: URL(fileURLWithPath: env["SHOTS"] ?? NSTemporaryDirectory()).appendingPathComponent(name + ".png")))
     }
@@ -72,8 +73,107 @@ final class GlossUITests: XCTestCase {
         sleep(1); shot("03-sentence-held")
 
         toggle("Explain").tap()
-        see("Sign in as the server owner")
+        see("Connect ChatGPT")
         shot("04-local-reading")
+    }
+
+    private func providerMode(_ mode: String, renewals: Int? = nil, replies: Int? = nil) {
+        let done = expectation(description:"Stand-in ready")
+        var request = URLRequest(url:URL(string:"http://127.0.0.1:19191/mode")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data(mode.utf8)
+        URLSession.shared.dataTask(with:request) { data, response, _ in
+            defer { done.fulfill() }
+            guard let data, let counts = try? JSONDecoder().decode([String:Int].self, from:data) else {
+                XCTFail("Missing stand-in counts")
+                return
+            }
+            if let renewals { XCTAssertEqual(counts["renewed"], renewals) }
+            if let replies { XCTAssertEqual(counts["replies"], replies) }
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode,200)
+        }.resume()
+        wait(for:[done],timeout:6)
+    }
+
+    private func connectPlan(_ label: String) {
+        let button = app.buttons["Continue with ChatGPT"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout:10))
+        button.tap()
+        let spring = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        for _ in 0..<18 {
+            if has(label).waitForExistence(timeout:1) { return }
+            for target in [spring,app] {
+                let allow = target.buttons["Continue"].firstMatch
+                if allow.exists && allow.isHittable { allow.tap() }
+            }
+        }
+        shot("plan-error")
+        XCTFail("No expected plan state: " + label)
+    }
+
+
+    private func localReader() {
+        app.launchEnvironment["GLOSS_PLAN_TEST"] = "1"
+        app.launch()
+        see("Read without an account", within: 40)
+        sleep(2)
+        app.buttons["Read without an account"].tap()
+        see("Read anything.")
+        pageReady()
+        app.buttons["Sign in"].firstMatch.tap()
+        see("Continue with ChatGPT")
+        sleep(1)
+    }
+
+    private func explainWithPlan(_ mode: String) {
+        connectPlan("Got it")
+        shot("plan-welcome")
+        app.buttons["Got it"].tap()
+        see("Using ChatGPT plan")
+        see("Manage usage")
+        see("Disconnect")
+        shot("plan-connected")
+        providerMode(mode)
+        // Narrow screens dismiss this sheet by tapping the backdrop.
+        let close = app.buttons["Close"].firstMatch
+        if close.exists && close.isHittable { close.tap() } else { at(0.1, 0.1).tap() }
+        XCTAssertTrue(app.buttons["Disconnect"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        openFirstBook()
+        app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
+        at(0.5, 0.35).press(forDuration: 1.6)
+        XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5))
+        toggle("Explain").tap()
+    }
+
+    func testPlanAnswer() {
+        localReader()
+        shot("plan-before")
+        providerMode("decline")
+        connectPlan("Permission declined")
+        shot("plan-declined")
+        providerMode("wrongNonce")
+        connectPlan("Couldn’t verify")
+        providerMode("noScope")
+        connectPlan("Permission declined")
+        providerMode("short")
+        explainWithPlan("ok")
+        see("The guests doubt the messenger")
+        sleep(1)
+        shot("plan-answer")
+        providerMode("limit", renewals: 1, replies: 1)
+        toggle("Translate").tap()
+        see("ChatGPT usage limit reached")
+        shot("plan-limit")
+    }
+
+    func testPlanRevoked() {
+        localReader()
+        providerMode("ok")
+        explainWithPlan("revoked")
+        see("Reconnect ChatGPT")
+        shot("plan-revoked")
+        providerMode("ok", renewals: 0, replies: 0)
     }
 
     func test2SkipPersists() {
@@ -95,8 +195,21 @@ final class GlossUITests: XCTestCase {
         app.launch(); pageReady()
         app.buttons["Change the look"].tap(); sleep(1); shot("11-looks")
         toggle("Dark").tap(); sleep(1)
-        app.terminate(); app.launch(); shot("12-dark-launch"); sleep(2); shot("13-dark-library")
-        openAnyBook()
+        app.terminate(); app.launch(); shot("12-dark-launch")
+        // The library can still be blank after the app reports idle on relaunch.
+        let read = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Continue reading'")).firstMatch
+        let ready = expectation(for: NSPredicate { _, _ in
+            read.exists && read.isHittable
+        }, evaluatedWith: read)
+        guard XCTWaiter.wait(for: [ready], timeout: 20) == .completed else {
+            shot("failed-dark-library")
+            XCTFail("No reading button became tappable after dark-mode relaunch")
+            return
+        }
+        shot("13-dark-library")
+        read.tap()
+        see("in this chapter", within: 20); sleep(2)
+        if button("Just read").exists { button("Just read").tap(); sleep(1) }
         at(0.5, 0.4).tap(); sleep(1); shot("14-dark-controls")
         button("Listen").tap(); sleep(3); shot("15-listening")
         XCTAssertFalse(has("can’t read aloud").exists)
@@ -144,6 +257,16 @@ final class GlossUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10)); field.tap(); field.typeText("correct horse battery\n")
     }
 
+    private func assertReadingButtonVisible() {
+        let read = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Continue reading'")).firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 10))
+        let frame = read.frame
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(app.frame.contains(frame), "Reading button \(frame) outside \(app.frame)")
+        XCTAssertTrue(read.isHittable)
+    }
+
     /// iPad only, after the iPhone: a new device signs in, gets the books, opens one at the same place, and answers work without a code.
     func testPadSignIn() {
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -151,6 +274,7 @@ final class GlossUITests: XCTestCase {
         app.buttons["Use server password"].tap(); see("Your books on every device"); sleep(1); shot("51-pad-sign-in")
         signInWithPassword(); see("Synced", within: 40)
         see("Frankenstein", within: 40); see("Meditations"); sleep(4); shot("52-pad-library-arrived")
+        assertReadingButtonVisible()
         openAnyBook(); shot("53-pad-synced-book")
         at(0.25, 0.4).press(forDuration: 1.2)
         XCTAssertTrue(toggle("Explain").waitForExistence(timeout: 5)); toggle("Explain").tap()
@@ -207,6 +331,7 @@ final class GlossUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(toggle("Explain").frame.minY, 0)
         XCTAssertEqual(field.value as? String, "Who is Filby?"); inSight()
         app.terminate(); app.launch(); sleep(3); shot("30-pad-library"); see("Continue reading")
+        assertReadingButtonVisible()
         turn(.portrait); shot("31-pad-library-portrait")
     }
 
@@ -214,5 +339,131 @@ final class GlossUITests: XCTestCase {
         for t in ["Continue reading", "Start reading", "The Time Machine"] where button(t).exists { button(t).tap(); break }
         see("in this chapter", within: 20); sleep(2)
         if button("Just read").exists { button("Just read").tap(); sleep(1) }
+    }
+}
+
+extension GlossUITests {
+    // The test-only page allows connections to bundled files only.
+    func testGraphOffline() {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let prefix = pad ? "graphPad-" : "graphPhone-"
+        func tap(_ name: String) {
+            let b = button(name)
+            XCTAssertTrue(b.waitForExistence(timeout: 10), name)
+            b.tap()
+            sleep(1)
+        }
+        app.launch()
+        see("Kept")
+        sleep(2)
+        tap("Kept")
+        shot(prefix + "list")
+        let search = has("Search highlights and notes")
+        search.tap()
+        search.typeText("believed")
+        tap("Practice (1)")
+        see("Complete the passage")
+        tap("Show answer")
+        see("Who gets believed?")
+        shot(prefix + "filtered")
+        tap("Done")
+        tap("Clear")
+        tap("Knowledge graph")
+        see("Search graph")
+        shot(prefix + "focus")
+        tap("Links to")
+        see("Backlink")
+        shot(prefix + "backlink")
+        tap("Practice connection")
+        see("How do these two passages differ")
+        shot(prefix + "practice")
+        tap("Show answer")
+        see("same demonstration")
+        shot(prefix + "answer")
+        tap("Done")
+        // WebKit can auto-scroll Export to y=0, under the status bar.
+        let exportButton = button("Export")
+        XCTAssertTrue(exportButton.waitForExistence(timeout: 5))
+        let top: CGFloat = pad ? 80 : 64
+        if exportButton.frame.minY < top || !exportButton.isHittable {
+            at(0.10, 0.35).press(forDuration: 0.05, thenDragTo: at(0.10, 0.78))
+        }
+        let visible = expectation(for: NSPredicate { _, _ in
+            exportButton.frame.minY >= top && exportButton.isHittable
+        }, evaluatedWith: exportButton)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "Export must clear the top bars")
+        shot(prefix + "export-ready")
+        exportButton.tap()
+        see("Take these with you")
+        see("Backlink [[#^p-")
+        see("Links to [[#^p-")
+        tap("Copy")
+        see("Copied")
+        shot(prefix + "export")
+        app.terminate()
+        app.launch()
+        see("Kept")
+        sleep(2)
+        tap("Kept")
+        tap("Knowledge graph")
+        tap("Links to")
+        tap("Open in book")
+        see("Highlight")
+        see("The fact is, the Time Traveller")
+        sleep(1)
+        shot(prefix + "source")
+    }
+
+    func testStudySync() {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let prefix = pad ? "studyPad-" : "studyPhone-"
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        if pad {
+            see("Use server password", within: 40)
+            sleep(2)
+            app.buttons["Use server password"].tap()
+        } else {
+            see("Sign in", within: 40)
+            sleep(2)
+            app.buttons["Sign in"].firstMatch.tap()
+        }
+        signInWithPassword()
+        see("Synced", within: 60)
+        sleep(3)
+        app.buttons["Kept"].firstMatch.tap()
+        see("Ask Kept", within: 30)
+        button("Ask Kept").tap()
+        let picks = app.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d OR elementType == %d", XCUIElement.ElementType.checkBox.rawValue, XCUIElement.ElementType.switch.rawValue))
+        XCTAssertTrue(picks.element(boundBy: 1).waitForExistence(timeout: 10))
+        for i in 0...1 { picks.element(boundBy: i).tap() }
+        let question = app.textViews.firstMatch
+        question.tap()
+        question.typeText("Who would be believed?")
+        button("Ask about 2").tap()
+        see("Filby would be believed.", within: 25)
+        see("The guests distrust the traveller.")
+        shot(prefix + "answer")
+        for i in 1...2 {
+            button("[\(i)] The Time Machine").tap()
+            see("Back to answer")
+            sleep(2)
+            shot(prefix + "source-\(i)")
+            button("Back to answer").tap()
+            see("Practice answer")
+        }
+        button("Back to passages").tap()
+        button("Close").tap()
+        app.buttons["Library"].firstMatch.tap()
+        openAccount()
+        app.buttons["Sign out"].tap()
+        see("Your books and notes are still here.")
+        app.buttons["Kept"].firstMatch.tap()
+        see("Ask Kept")
+        button("Ask Kept").tap()
+        see("AI is unavailable for this account")
+        shot(prefix + "signed-out")
     }
 }

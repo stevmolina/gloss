@@ -322,7 +322,7 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 .qsrc{display:block;text-align:left;font-size:17px;line-height:1.45;border-left:2.5px solid var(--acc);padding:2px 0 2px 14px;margin:0 0 18px;color:var(--soft)}
 .opts button{text-align:left;line-height:1.35}#fb .btn{margin-top:4px}.next{text-align:left}
 #sheet a{color:var(--acc);font-weight:600;text-decoration:none}
-.sm{width:20px;height:20px}
+svg.sm{width:20px;height:20px}
 /* pictures */
 .vs{list-style:none;padding:0;margin:6px 0 12px}.vs li{display:flex;gap:16px;position:relative;padding:0 0 20px}.vs u{flex:none;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--slip);text-decoration:none;font-weight:650;font-size:15px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}.vs li:not(:last-child):before{content:"";position:absolute;left:14px;top:30px;bottom:0;width:2px;background:var(--line)}.vs b{display:block;font-weight:650;font-size:17px;line-height:1.3;padding-top:3px}.vs small{display:block;color:var(--soft);font-size:15.5px;line-height:1.42;margin-top:3px}
 .vt u{width:14px;height:14px;margin:7px 8px 0;background:var(--pen)}.vt li:not(:last-child):before{top:22px;bottom:-7px}.vt em{font-style:normal;display:block;color:var(--soft);font-size:14px;font-weight:600;padding-top:3px}.vt em+b{padding-top:0}
@@ -397,6 +397,8 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 #dev.room #lib .btn{margin:0;width:auto;min-width:220px;max-width:none;padding:0 28px;align-self:flex-start}
 .room .stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(32px,5vw,64px);align-items:center;margin-bottom:44px}
 #dev.room .hero{width:auto}#dev.room .hero .cover{height:var(--hero);width:auto;margin:0;max-width:none}
+/* Keep the image's natural width out of the grid. The cover sets its own aspect ratio. */
+.room .stage .hero .cover img{position:absolute;inset:0}
 .room .meta{display:flex;flex-direction:column;max-width:560px}
 #dev.room .meta h1{font:500 44px/1.08 var(--disp);letter-spacing:-.018em;text-wrap:balance}#dev.room .meta h1.md{font-size:38px}#dev.room .meta h1.sm{font-size:30px;line-height:1.14}
 .meta .au{font-size:18px;color:var(--soft);margin-top:8px}.meta .ds{font-size:16.5px;line-height:1.5;color:var(--soft);margin-top:16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
@@ -482,6 +484,17 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 @media(max-width:410px){#dev:not(.room) #tabs button{font-size:14px;padding-inline:1px}}
 #reviewSlot:empty{display:none}
 #reviewSlot .next{width:100%;margin:12px 0;min-height:48px;color:var(--acc);border-block:1px solid var(--line)}
+.focusTitle{display:flex;align-items:baseline;justify-content:space-between}
+.focusTitle button{min-height:44px}
+.focusTitle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.focusTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.focusTools input{grid-column:1/-1;background:var(--slip);border:1px solid var(--line);border-radius:var(--rs);padding:10px 14px;min-width:0;font-size:16px}
+.focusTools select{padding:0 10px;width:100%;appearance:auto;min-width:0}
+#kept .focusTools>*{min-height:44px;margin:0}
+.focusTools button:disabled{opacity:.45}
+.room .focusTools{grid-template-columns:2fr 1fr 1fr auto minmax(115px,auto)}
+.room .focusTools input{grid-column:auto}
+
 .practice{max-width:34rem;margin:auto;overflow-wrap:anywhere;display:grid;gap:16px}
 #sheet[data-kind=study] .row-a+h3{margin-top:19px}
 .duo #sheet[data-kind=study] .row-a+h3{margin-top:12px}
@@ -502,3 +515,52 @@ textarea,.fld{display:block;width:100%;border:0;background:var(--now);border-rad
 .practice summary{color:var(--acc);cursor:pointer;padding:12px 0}
 .practice details p{line-height:1.6;white-space:pre-line}
 .practice mark{background:var(--mark);color:var(--markink)}
+
+/* Kept · knowledge graph */
+.gTools,.gPages{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.gTools .quiet{gap:7px;padding:0 12px;font-size:15px}
+.gTools svg{width:18px;height:18px}
+.gSearch input{width:100%;font:inherit;color:inherit;background:var(--slip);border:1px solid var(--line);border-radius:var(--r);padding:12px;min-height:46px}
+.gSearch button,.gEdge button:first-child{display:block;width:100%;padding:12px 0;overflow-wrap:anywhere;min-height:48px}
+.gSearch button{border-bottom:1px solid var(--line)}
+.gGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.gGrid small,.gSearch small{display:block;font:600 13px/1.35 var(--ui);color:var(--acc);margin-bottom:3px}
+.gCount{font-size:14px;color:var(--soft);margin:16px 0 10px}
+.gPlot{position:relative;height:284px;border-radius:var(--rs);background:radial-gradient(var(--line) 1px,transparent 1px) center/14px 14px,var(--slip)}
+.gPlot svg{position:absolute;width:100%;height:100%;stroke:var(--acc);stroke-width:1.6;opacity:.72}
+.gPlot :is(button,div){position:absolute;transform:translate(-50%,-50%);text-align:center;width:43%;padding:9px 6px;background:var(--bg);border-radius:var(--r);box-shadow:0 0 0 1px var(--line),0 3px 8px rgba(var(--shade),.06);font-size:14px;line-height:1.24}
+.gPlot div{left:50%;top:50%;width:54%;background:var(--ink);color:var(--bg);font-weight:600}
+.gPlot div small{color:inherit;opacity:.82}
+.gPlot span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.gPlot button:nth-of-type(1){left:23%;top:16%}
+.gPlot button:nth-of-type(2){left:77%;top:84%}
+.gPlot button:nth-of-type(3){left:77%;top:16%}
+.gPlot button:nth-of-type(4){left:23%;top:84%}
+.gPages{justify-content:space-between;font-size:14px;margin:6px 0}
+.gPages button{min-height:44px;color:var(--acc);font-weight:600}
+.gPages button:disabled{opacity:.5}
+.gInfo{overflow-wrap:anywhere}
+.gInfo .serif{font-size:19px;line-height:1.5;margin:6px 0 16px;white-space:pre-line}
+.gInfo .quiet{width:100%;margin-top:8px}
+.gEdge{border-top:1px solid var(--line);margin-top:16px}
+@media(min-width:760px){
+  .gGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;margin-top:22px}
+  .gPlot{height:350px}
+  .gCount{margin-top:0}
+}
+.gCount button{min-height:44px;color:var(--acc);font-weight:600}
+.gTools svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+.planBox { margin:18px 0; line-height:1.45; font-size:15px }
+.planButton { display:flex; align-items:center; justify-content:center; gap:10px; background:#000; color:#fff; border:1px solid #666; border-radius:24px; width:100%; min-height:48px; font:500 16px -apple-system,system-ui,sans-serif }
+.askKept{margin:0 8px 20px 0;min-height:46px}
+#dev:not(.room) #kept :is(.askKept,.out){display:inline-flex;padding:0 12px;font-size:15px}
+.selected .practice{grid-template-columns:minmax(0,1fr)}
+.selected [role=status]:empty{display:none}
+.selected .picks{position:static;max-height:30dvh;overflow:auto;overscroll-behavior:contain}
+.selected .picks label{display:flex;gap:12px;padding:14px 8px;line-height:1.45;cursor:pointer;border-bottom:1px solid var(--line)}
+.selected .picks b{display:block;color:var(--acc);margin-bottom:4px}
+.selected .picks input{appearance:auto;width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.selected .picks label:has(:checked){background:var(--now)}
+.selected .next{white-space:normal;text-align:left}
+.selected button:disabled{opacity:.55}

@@ -45,13 +45,54 @@ case "${1:-}" in
       xcrun simctl shutdown "$sim" || true
       grep -E "Test Case|error:|never saw|Executed" "$out/test-local/$name.log" || true
     }
-    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn"
+    # Test offline with the bundled sample before the ordinary clean installs.
+    public="$out/dd/Build/Products/Debug-iphonesimulator/App.app/public"
+    clean_graph() {
+      cp dist-app/index.html "$public/index.html"
+      rm -f "$public/fixture.js"
+    }
+    trap 'clean_graph; kill $(jobs -p) 2>/dev/null || true' EXIT
+    node test/graph-simulator.mjs "$public"
+    drive "$phone" graphPhone -only-testing:GlossUITests/GlossUITests/testGraphOffline
+    drive "$pad" graphPad -only-testing:GlossUITests/GlossUITests/testGraphOffline
+    clean_graph
+    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+    mkdir -p "$out/shots"
+    for f in "$out"/test-local/graph{Phone,Pad}*.{mp4,png}; do
+      if [[ -f "$f" ]]; then cp "$f" "$out/shots/"; fi
+    done
+    drive "$phone" iphone "-skip-testing:GlossUITests/GlossUITests/testStudySync -skip-testing:GlossUITests/GlossUITests/testGraphOffline -skip-testing:GlossUITests/GlossUITests/testPad -skip-testing:GlossUITests/GlossUITests/testPadSignIn -skip-testing:GlossUITests/GlossUITests/testPlanAnswer -skip-testing:GlossUITests/GlossUITests/testPlanRevoked"
     drive "$pad" ipad -only-testing:GlossUITests/GlossUITests/testPad -only-testing:GlossUITests/GlossUITests/testPadSignIn
-    # Publish only the welcome screen. Keep libraries, accounts and logs on the runner.
+    # Only the phone receives sample notes. The tablet must obtain them through sync.
+    trap 'clean_graph; kill $(jobs -p) 2>/dev/null || true' EXIT
+    node test/graph-simulator.mjs "$public" study
+    drive "$phone" studyPhone -only-testing:GlossUITests/GlossUITests/testStudySync
+    clean_graph
+    drive "$pad" studyPad -only-testing:GlossUITests/GlossUITests/testStudySync
+    for f in "$out"/test-local/study*.png; do
+      if [[ -f "$f" ]]; then cp "$f" "$out/shots/"; fi
+    done
+    # Each fresh install has its own device ID. Give it a fresh loopback provider, too.
+    for scenario in Answer Revoked Pad; do
+      node test/device-openai.mjs &
+      provider=$!
+      curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:19191/counts >/dev/null
+      kill -0 "$provider"
+      if [[ "$scenario" == Pad ]]; then
+        drive "$pad" planPad -only-testing:GlossUITests/GlossUITests/testPlanAnswer
+      else
+        drive "$phone" "plan$scenario" "-only-testing:GlossUITests/GlossUITests/testPlan$scenario"
+      fi
+      kill "$provider" && wait "$provider" || true
+    done
+    # Keep account tests and raw logs private. Only the local fixture uses the plan prefix.
     mkdir -p "$out/shots"
     if [[ -f "$out/test-local/00-welcome.png" ]]; then
       cp "$out/test-local/00-welcome.png" "$out/shots/"
     fi
+    for proof in "$out/test-local"/{pad-,}plan-*.png "$out/test-local"/planAnswer.mp4; do
+      if [[ -f "$proof" ]]; then cp "$proof" "$out/shots/"; fi
+    done
     exit "$ok"
     ;;
   archive)
