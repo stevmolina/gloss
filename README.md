@@ -3,7 +3,7 @@
 An ebook reader that helps you understand any book. It runs in the browser, installs on the home screen (a PWA), and is an iPhone and iPad app.
 
 - **Books live on the device.** EPUB files are opened, cleaned and stored in the browser's own database, so reading works offline. Without an account the server never receives a book.
-- **An account is optional.** Sign in, and your books, place, bookmarks, highlights, notes, answers and look are the same on every device. They are then also stored on the server you signed in to.
+- **An account is optional.** Sign in, and your books, place, bookmarks, highlights, notes, shelves, book details, answers and look are the same on every device. They are then also stored on the server you signed in to.
 - **The companion** gets only the passage you ask about, the text just before it, and short summaries of chapters you've read. It is told not to reveal what comes later.
 - **Connect and Ask** first search what you've read on the device, then send the best few passages, so every source can be opened.
 - **General first.** Every answer opens as one sentence, with a small picture when it helps. One tap shows a few short points, and a tap on a point explains it. `docs/DESIGN.md` has the rule.

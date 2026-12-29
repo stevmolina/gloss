@@ -21,7 +21,7 @@ function made(b) {
 }
 const urls = new Map(); export const freeCover = id => { const u = urls.get(id); if (u) { URL.revokeObjectURL(u); urls.delete(id); } };
 export function cover(b, st = '') {
-  const art = b.art && ART[b.art], ar = !art && b.cover ? b.ar || .667 : .667; let x;
+  const art = !b.own && b.art && ART[b.art], ar = !art && b.cover ? b.ar || .667 : .667; let x;
   if (b.cover && !art) { if (!urls.has(b.id)) urls.set(b.id, URL.createObjectURL(b.cover)); x = `<img src="${urls.get(b.id)}" alt="Cover of ${esc(b.t)}" draggable="false">`; }
   else x = `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Cover of ${esc(b.t)}${b.a ? ' by ' + esc(b.a) : ''}">${art ? art() : made(b)}</svg>`;
   return `<span class="cover${b.away ? ' far' : ''}" style="aspect-ratio:${ar};${st}">${x}</span>`;

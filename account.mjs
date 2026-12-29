@@ -9,8 +9,11 @@ const list = s => (s || '').split(',').map(x => x.trim().toLowerCase()).filter(B
 
 // What can be kept in step. A book's own things (place, bookmarks, answers, chapter summaries) start with the book's id and go when the book goes. Kept notes stay.
 // The server adds one kind itself: `file` says that a book's file has arrived.
-const B = '[0-9a-f]{16}', KIND = {book: `^${B}$`, pos: `^${B}$`, mark: `^${B}/\\d{1,6}\\.\\d{1,9}$`, sum: `^${B}/\\d{1,6}$`, ans: `^${B}/[\\w./-]{1,120}$`, kept: '^[\\w-]{8,64}$', set: '^[a-zA-Z]{1,20}$'}; for (const k in KIND) KIND[k] = new RegExp(KIND[k]);
-const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file']), BIG = {book: 1.5 * MB}, MOST = 3e5, ROW = 200; // What a row takes besides what is in it. A mark for something deleted is a row too.
+// `meta` is one fact a person added about a book (its state, its own title, a shelf), so that two devices never write over each other's different facts.
+// Kinds that came later are named in /api/me: an app holds these changes back from a server that would refuse them.
+const NEWER = ['meta'];
+const B = '[0-9a-f]{16}', KIND = {book: `^${B}$`, pos: `^${B}$`, mark: `^${B}/\\d{1,6}\\.\\d{1,9}$`, sum: `^${B}/\\d{1,6}$`, ans: `^${B}/[\\w./-]{1,120}$`, kept: '^[\\w-]{8,64}$', set: '^[a-zA-Z]{1,20}$', meta: `^${B}/(state|title|author|cover|in\\.${B})$`}; for (const k in KIND) KIND[k] = new RegExp(KIND[k]);
+const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file', 'meta']), BIG = {book: 1.5 * MB}, MOST = 3e5, ROW = 200; // What a row takes besides what is in it. A mark for something deleted is a row too.
 const bad = (code, status = 400, more) => Object.assign(new Error(code), {code, status, more});
 
 export function accounts({env, app: APP, head, cors}) {
@@ -54,7 +57,7 @@ export function accounts({env, app: APP, head, cors}) {
   }
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
   const stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
-  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
+  const me = u => ({gloss: 1, kinds: NEWER, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
 
   // ---------- signing in ----------
   function person({email, name, sub}) {
@@ -93,8 +96,11 @@ export function accounts({env, app: APP, head, cors}) {
     if (OWN.has(k) && item(u, 'book', id.slice(0, 16))?.v === null) return {gone: 1};
     if (!old) { if (del) return {rev: 0}; }
     // Someone who had seen the last change always counts. Otherwise the newest one does, and a deletion only gives way to a book that is added again (1) or that comes from a device new to this account (2).
-    else if (old.v === null ? del || !(saw || c.add === 2 || c.add === 1 && t > old.t) : !del && k === 'book' || !(saw || t > old.t)) return {lost: show(k, id, old)};
+    // A fact about a book is taken back and given again as often as the person likes, so there the newest one counts, deletion or not.
+    else if (old.v === null ? del || !(saw || c.add === 2 || (c.add === 1 || k === 'meta') && t > old.t) : !del && k === 'book' || !(saw || t > old.t)) return {lost: show(k, id, old)};
     const more = (v ? Buffer.byteLength(v) : 0) - (old?.v ? Buffer.byteLength(old.v) : 0) + (old ? 0 : ROW); if (!del && more > 0 && more > left.n) return {full: 1}; left.n -= more; if (saw) t = Math.max(t, old.t + 1);
+    // A server from before `meta` leaves those rows behind when it removes a book. A book that is added again starts clean.
+    if (k === 'book' && !del && old?.v === null) q('DELETE FROM items WHERE user = ? AND kind = \'meta\' AND id >= ? AND id < ?').run(u, id + '/', id + '0');
     if (del && k === 'book') { for (const o of OWN) q('DELETE FROM items WHERE user = ? AND kind = ? AND (id = ? OR id >= ? AND id < ?)').run(u, o, id, id + '/', id + '0'); trash.push(disk(u, id), ...q('DELETE FROM parts WHERE user = ? AND id = ? RETURNING sha').all(u, id).map(p => disk(u, id, p.sha))); q('DELETE FROM files WHERE user = ? AND id = ?').run(u, id); }
     return {rev: write(u, k, id, t, v)};
   }

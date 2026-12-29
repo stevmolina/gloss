@@ -6,7 +6,10 @@ export const NAME = (() => { try { return localStorage.getItem('db') || 'gloss';
 export async function other(name, k, v) { const d = await start(name); try { return await new Promise((ok, no) => { const t = d.transaction('kv', v ? 'readwrite' : 'readonly'), s = t.objectStore('kv'), r = v ? s.put(v, k) : s.get(k); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } }
 // Safari can refuse to store Blobs (always in private browsing), so pictures are kept as bytes and turned back when read.
 const packed = new WeakMap(), toBlob = v => { const b = new Blob([v.bytes], {type: v.type}); packed.set(b, v); return b; };
-async function pack(v) { if (v instanceof Blob) { if (!packed.has(v)) packed.set(v, {bytes: await v.arrayBuffer(), type: v.type}); return packed.get(v); } return v?.cover instanceof Blob ? {...v, cover: await pack(v.cover)} : v; }
+// A book on screen may carry the person's own title and cover over what it came with (see meta.js). What is saved is always what it came with.
+export function unlay(b) { if (b?.orig) { for (const [k, v] of Object.entries(b.orig)) v === undefined ? delete b[k] : b[k] = v; delete b.orig; } return b; }
+export const plain = b => b?.orig ? unlay({...b}) : b;
+async function pack(v) { v = plain(v); if (v instanceof Blob) { if (!packed.has(v)) packed.set(v, {bytes: await v.arrayBuffer(), type: v.type}); return packed.get(v); } return v?.cover instanceof Blob ? {...v, cover: await pack(v.cover)} : v; }
 const unpack = v => v?.bytes ? toBlob(v) : v?.cover?.bytes ? {...v, cover: toBlob(v.cover)} : v;
 const fail = t => t.error || new Error('This browser didn’t let Gloss save. Check that you’re not in a private tab.');
 const run = async (n, mode, f) => { await opened; return new Promise((ok, no) => { const t = db.transaction(n, mode), r = f(t.objectStore(n)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(fail(t)); }); };
