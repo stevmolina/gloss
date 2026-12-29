@@ -98,7 +98,7 @@ const PHONE = withPlugin => {
     play() { if (P.session && P.state !== 'ended') { P.state = 'playing'; emit(); } },
     pause() { if (P.state === 'playing') { P.state = 'paused'; emit(); } },
     back() { go(Math.max(0, P.i - 1)); emit('sentence'); },
-    set(o) { P.rate = o.rate; },
+    tune(o) { P.rate = o.rate; },
     timer(o) { timer(o.minutes); emit(); },
     stop() { if (P.kill) return; P.state = 'idle'; P.session = null; timer(0); },
     state() { return P.session ? now() : {state: 'idle'}; },
@@ -116,7 +116,7 @@ const PHONE = withPlugin => {
         const n = P.items[P.i + 1];
         if (!n) { P.state = 'ended'; emit(); break; }
         go(P.i + 1);
-        if (P.minutes < 0 && (n.s !== P.end[0] || n.c !== P.end[1])) { timer(0); P.state = 'paused'; emit(); break; }
+        if (P.minutes < 0 && (n.s > P.end[0] || n.s === P.end[0] && n.c > P.end[1])) { timer(0); P.state = 'paused'; emit(); break; }
         emit('sentence');
       }
       save();

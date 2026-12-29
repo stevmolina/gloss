@@ -201,7 +201,7 @@ export function listening(plugin, app) {
       // Still on its way: it starts by itself.
       if (!q.started) return;
       if (q.voice !== S.voice) return start(true);
-      if (q.rate !== S.rate) call('set', {rate: q.rate = S.rate});
+      if (q.rate !== S.rate) call('tune', {rate: q.rate = S.rate});
       call('play');
       more(q);
     },

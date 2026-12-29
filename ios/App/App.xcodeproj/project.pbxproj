@@ -20,6 +20,7 @@
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		AED7EC8DDBA58CC75A2C6133 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = C49D9FA4F2488A9B4E2C06C2 /* Account.swift */; };
 		AE077B28CCF5359B86C19FE3 /* ChatPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BDCB434EB877646D38E107 /* ChatPlan.swift */; };
+		4C3A91D7E2B84F05A6C1D903 /* Listening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E15B2C9A4D64813B0F2C6AA /* Listening.swift */; };
 		AED7EC8DDBA58CC75A2C6132 /* Gloss.swift in Sources */ = {isa = PBXBuildFile; fileRef = C49D9FA4F2488A9B4E2C06C1 /* Gloss.swift */; };
 /* End PBXBuildFile section */
 
@@ -49,6 +50,7 @@
 		A5AD99327FCA876BA35248FD /* GlossUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlossUITests.swift; sourceTree = "<group>"; };
 		C49D9FA4F2488A9B4E2C06C2 /* Account.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		B6BDCB434EB877646D38E107 /* ChatPlan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatPlan.swift; sourceTree = "<group>"; };
+		7E15B2C9A4D64813B0F2C6AA /* Listening.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Listening.swift; sourceTree = "<group>"; };
 		C49D9FA4F2488A9B4E2C06C1 /* Gloss.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Gloss.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -103,6 +105,7 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				C49D9FA4F2488A9B4E2C06C2 /* Account.swift */,
 				B6BDCB434EB877646D38E107 /* ChatPlan.swift */,
+				7E15B2C9A4D64813B0F2C6AA /* Listening.swift */,
 				C49D9FA4F2488A9B4E2C06C1 /* Gloss.swift */,
 				177FEC2FCD20FB6F30981A84 /* PrivacyInfo.xcprivacy */,
 			);
@@ -233,6 +236,7 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				AED7EC8DDBA58CC75A2C6133 /* Account.swift in Sources */,
 				AE077B28CCF5359B86C19FE3 /* ChatPlan.swift in Sources */,
+				4C3A91D7E2B84F05A6C1D903 /* Listening.swift in Sources */,
 				AED7EC8DDBA58CC75A2C6132 /* Gloss.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
