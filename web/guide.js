@@ -116,7 +116,7 @@ export function saved(kind, v) {
   }
   if (kind === 'map') {
     const m = v.map, nodes = {}; if (!m || typeof m !== 'object' || !m.nodes || typeof m.nodes !== 'object') return null;
-    for (const [k, n] of Object.entries(m.nodes).slice(0, 400)) if (KEY.test(k) && n && text(n.i, 1)) nodes[k] = {i: text(n.i, 260), on: (Array.isArray(n.on) ? n.on : []).filter(x => typeof x === 'string' && KEY.test(x)).slice(0, 2), how: text(n.how, 160)};
+    for (const [k, n] of Object.entries(m.nodes).slice(0, 20000)) if (KEY.test(k) && n && text(n.i, 1)) nodes[k] = {i: text(n.i, 260), on: (Array.isArray(n.on) ? n.on : []).filter(x => typeof x === 'string' && KEY.test(x)).slice(0, 2), how: text(n.how, 160)};
     return {qa: [], map: {open: m.open ? 1 : 0, nodes}};
   }
   const t = v.term, claims = list(t?.claims, 6).map(x => ({c: text(x.c, 500), ...spot(x)})).filter(x => x.c && x.q); return claims.length ? {qa: [], term: {w: text(t.w, 80), n: whole(t.n) ? t.n : claims.length, claims}} : null;

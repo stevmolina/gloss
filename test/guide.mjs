@@ -43,13 +43,14 @@ ok('uses of a word stop at the reader’s place');
 const tree = {kind: 'tree', title: 'T', caption: 'C', left: '<img src=x>', items: [{label: 'One', detail: '<b>x</b>', group: ''}, {label: 'Leaf', detail: '', group: 'One'}, {label: 'Two', detail: '', group: ''}]}, arg = {kind: 'argument', title: 'T', caption: 'C', items: [{label: 'Claim', detail: '', group: 'claim'}, {label: 'Reason', detail: '', group: 'reason'}, {label: 'Proof', detail: '', group: 'evidence'}, {label: 'But', detail: '', group: 'objection'}], links: [{from: 'Proof', to: 'Reason'}]};
 for (const v of [tree, arg]) { const h = draw(tidy(v)); assert.doesNotMatch(h, /<img|<b>x/); for (const i of v.items) assert.ok(h.includes(i.label)); }
 for (const v of [null, 'x', {}, {kind: 'tree'}, {kind: 'constructor', items: [{}]}, {kind: 'argument', items: [{label: 'No claim', group: 'reason'}]}]) { const t = tidy(v); assert.ok(!t || t.kind === 'none' || draw(t), JSON.stringify(v)); }
-assert.ok(PICTURES.tree && PICTURES.argument); assert.doesNotMatch(JSON.stringify(TASKS.visualize.schema), /"tree"|"argument"/, 'older apps are never given a kind they can’t draw'); ok('new pictures come from a checked description, never from markup');
+assert.ok(PICTURES.tree && PICTURES.argument); assert.doesNotMatch(JSON.stringify(TASKS.visualize.schema), /"tree"|"argument"/, 'older apps are never given a kind they can’t draw'); { const label = 'B'.repeat(81); assert.ok(draw({kind: 'tree', title: 'T', items: [{label, group: ''}, {label: 'Second', group: ''}, {label: 'Child of a long name', group: label}]}).includes('Child of a long name')); }
+ok('new pictures come from a checked description, never from markup');
 
 // ---------- what arrives from another device ----------
 const v = {qa: [], guide: {fiction: true, about: 'A', why: '', ideas: [{t: 'I', q: 'quote', s: 1, a: 2, z: 7}, {t: 'J', q: 'bad', s: 'x', a: 1, z: 0}], terms: [], question: '', pic: tree, part: 40}, digest: 'D', own: [{n: 'N', p: 'P', x: 'X'}], evil: '<script>'}, c = saved('guide', v);
 assert.equal(c.guide.part, 40); assert.equal(c.guide.pic.kind, 'tree'); assert.deepEqual(c.guide.ideas[1], {t: 'J'}); assert.ok(!('evil' in c)); assert.deepEqual(saved('guide', c), c, 'cleaning twice changes nothing');
 for (const k of ['guide', 'map', 'term']) for (const x of [null, 1, 'x', {}, {[k]: 1}, {[k]: {nodes: 1}}, {qa: [{q: 'old', a: 'answer'}]}]) assert.equal(saved(k, x), null);
-assert.deepEqual(Object.keys(saved('map', {map: {open: 1, nodes: {'1.0': {i: 'ok', on: ['0.0', '<b>']}, '"><b>': {i: 'x'}}}}).map.nodes), ['1.0']); ok('saved guides and maps are cleaned when they arrive');
+assert.deepEqual(Object.keys(saved('map', {map: {open: 1, nodes: {'1.0': {i: 'ok', on: ['0.0', '<b>']}, '"><b>': {i: 'x'}}}}).map.nodes), ['1.0']); assert.equal(Object.keys(saved('map', {map: {nodes: Object.fromEntries(Array.from({length: 900}, (_, i) => [i + '.0', {i: 'Idea'}]))}}).map.nodes).length, 900, 'a very long book keeps its whole map'); ok('saved guides and maps are cleaned when they arrive');
 
 // ---------- the reader's own instructions ----------
 assert.deepEqual(promptsOf({}).map(p => p.k), Object.keys(STARTERS)); assert.equal(promptsOf({promptA: 0}).length, 3, 'a removed starter stays away'); assert.equal(promptsOf({promptB: {n: 'Mine', t: 'Do it'}})[1].n, 'Mine');

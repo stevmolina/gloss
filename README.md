@@ -42,7 +42,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 | You tap | Sent |
 |---|---|
 | About this chapter, another picture, the whole chapter in short, a saved prompt on a chapter | That chapter, up to 60,000 characters, and short notes on the chapters you have read. Of a longer chapter the beginning and the end are used, and the guide says how much. |
-| Fill in the map | The start of each chapter to add, or its guide or summary when there is one. At most 24 chapters and 60,000 characters at a time. Chapters ahead only after you reveal them. |
+| Fill in the map | The beginning and the end of each chapter to add (all of it when it is short), or its guide or summary when there is one. At most 24 chapters and 60,000 characters at a time. Chapters ahead only after you reveal them. |
 | A word so far | Up to 14 passages with the word, none past your place. |
 | Ask your library | Up to 14 passages your device finds, at most 5 from one book, none past your place in a book you have not finished. |
 

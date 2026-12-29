@@ -8,7 +8,7 @@ const MANY = {tree: 16, argument: 9}, t = (v, n) => typeof v === 'string' ? v.re
 // A picture built again from the few fields it may have. Nothing else of the description is kept.
 export function tidy(v) {
   if (!v || typeof v !== 'object' || !(v.kind === 'none' || Object.hasOwn(PICTURES, v.kind))) return null;
-  const items = (Array.isArray(v.items) ? v.items : []).filter(i => i && t(i.label, 1)).slice(0, MANY[v.kind] || 6).map(i => ({label: t(i.label, 80), detail: t(i.detail, 240), group: t(i.group, 240), ...(Number.isFinite(i.value) ? {value: i.value} : {})}));
+  const items = (Array.isArray(v.items) ? v.items : []).filter(i => i && t(i.label, 1)).slice(0, MANY[v.kind] || 6).map(i => ({label: t(i.label, 80), detail: t(i.detail, 240), group: t(i.group, v.kind === 'tree' ? 80 : 240), ...(Number.isFinite(i.value) ? {value: i.value} : {})}));
   const links = (Array.isArray(v.links) ? v.links : []).filter(l => l && t(l.from, 1) && t(l.to, 1)).slice(0, 12).map(l => ({from: t(l.from, 80), to: t(l.to, 80), label: t(l.label, 40)}));
   return {kind: v.kind, title: t(v.title, 120), caption: t(v.caption, 300), left: t(v.left, 80), right: t(v.right, 80), items: v.kind === 'none' ? [] : items, links};
 }

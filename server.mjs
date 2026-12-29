@@ -27,9 +27,11 @@ async function attempt(model, t, p, wait, gone) {
   try {
     const r = await fetch(AI_BASE + '/chat/completions', {method: 'POST', signal: c.signal, headers: {authorization: 'Bearer ' + AI_KEY, 'content-type': 'application/json'}, body: body(model, t, p, true)});
     if (!r.ok) { const x = await r.text(), e = new Error(r.status + ' ' + (x.match(/"quotaId":\s*"([^"]+)/)?.[1] || x.replace(/\s+/g, ' ').slice(0, 160))); e.wait = r.status === 429 ? +(x.match(/retry in ([\d.]+)s/)?.[1] || x.match(/"retryDelay":\s*"([\d.]+)s/)?.[1] || 0) * 1000 : 0; throw e; }
-    const it = words(r.body), first = await it.next(); clearTimeout(timer); if (first.done) throw new Error('empty'); return [first.value, it];
+    const it = words(r.body), first = await it.next(); clearTimeout(timer); if (first.done) throw new Error('empty'); return [first.value, t.wait ? whole(it, stop, +process.env.LONG || t.wait) : it];
   } catch (e) { clearTimeout(timer); c.abort(); throw e; }
 }
+// A long answer that stops halfway is given up too, so another model can try. `stop` ends the connection it is read from.
+async function* whole(it, stop, ms) { const timer = setTimeout(stop, ms); try { yield* it; } finally { clearTimeout(timer); } }
 async function* words(stream) { const d = new TextDecoder(); let buf = ''; for await (const ch of stream) { buf += d.decode(ch, {stream: true}); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue; let j; try { j = JSON.parse(l.slice(5)); } catch { continue; } const x = j.choices?.[0]?.delta?.content; if (x) yield x; } } }
 
 async function ai(req, res) {

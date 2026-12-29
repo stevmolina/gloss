@@ -34,6 +34,8 @@ mock.on('request', async (req, res) => {
   if (req.url === '/chat/completions') {
     gemini++;
     assert.equal(req.headers.authorization, 'Bearer standin');
+    // A model that starts a long answer and then says nothing more.
+    if (mode === 'stalled') { const n = gemini; event({choices: [{delta: {content: n === 1 ? '{"kind":' : '{"kind":"none"}'}}]}); if (n === 1) return; return res.end(); }
     event({choices: [{delta: {content: 'Gemini'}}]});
     return res.end();
   }
@@ -108,4 +110,12 @@ try {
     const m = calls; mode = 'success'; assert.equal(await plan(owner, TASKS.explain, short, gone), undefined); assert.equal(calls, m, 'a refusal pauses all of them');
     console.log('ok slow long task');
   } finally { global.fetch = real; }
+  // On the server a long answer that stops halfway is given up, and the next model answers.
+  mode = 'stalled'; gemini = 0; fs.rmSync(file, {force: true});
+  const child = spawn(process.execPath, ['--import', preload, 'server.mjs'], {env: {DATA: tmp, PORT: '18674', PASSWORD: 'stand-in only', AI_KEY: 'standin', AI_BASE: base, LONG: '400', PULSE: '50'}});
+  try {
+    await once(child.stdout, 'data'); const url = 'http://localhost:18674', post = (p, body, headers = {}) => fetch(url + p, {method: 'POST', headers: {origin: url, 'x-gloss': '1', ...headers}, body: JSON.stringify(body)});
+    const cookie = (await post('/auth/password', {password: 'stand-in only'})).headers.get('set-cookie').split(';')[0], raw = await (await post('/api/ai', {task: 'chapterdraw', text: 'A chapter'}, {cookie})).text();
+    assert.match(raw, /^ +\{/, 'spaces kept the line open'); assert.deepEqual(JSON.parse(raw), {kind: 'none'}); assert.equal(gemini, 2); console.log('ok stalled long task');
+  } finally { child.kill(); await once(child, 'exit'); }
 } finally { mock.close(); fs.rmSync(tmp, {recursive: true, force: true}); }

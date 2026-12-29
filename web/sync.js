@@ -63,14 +63,14 @@ let later = false; async function batch(skip) { const l = [], ops = []; let size
     if (e.by !== TAB && (await db.get('kv', 'q:' + key))?.n !== e.n) { later = true; continue; /* The other window is still saving it. */ }
     if (!e.del) { v = await OUT[k]?.(id, e.by === TAB ? HERE : SAVED); if (!v || Q.get(key) !== e) { if (!v && Q.get(key) === e) ops.push(drop(key)); continue; } } const s = v ? JSON.stringify(v).length : 0; if (s > (MOST[k] || 2.9e5)) { ops.push(drop(key)); console.warn('too large to sync', k); continue; } size += s; l.push({key, n: e.n, c: {k, id, base: e.base, t: e.t, add: e.add, v}}); } if (ops.length) await db.many(ops); return l; }
 async function round(last) {
-  let a = st.acct; if (!a?.on) return; const saved = await db.get('kv', 'acct'); if (saved?.id === a.id) { if (saved.cursor > a.cursor) a.cursor = saved.cursor; a.dev = saved.dev; a.tick = saved.tick; } a.dev ||= crypto.randomUUID(); for (const [k, e] of await db.under('kv', 'q:')) if (!Q.has(k)) Q.set(k, e); if (!a.merged) await everything();
+  let a = st.acct; if (!a?.on) return; const saved = await db.get('kv', 'acct'); if (saved?.id === a.id) { if (saved.cursor > a.cursor) a.cursor = saved.cursor; a.dev = saved.dev; a.tick = saved.tick; } if (replay !== null) a.cursor = Math.min(a.cursor, replay); a.dev ||= crypto.randomUUID(); for (const [k, e] of await db.under('kv', 'q:')) if (!Q.has(k)) Q.set(k, e); if (!a.merged) await everything();
   const skip = new Set(); let late = [], since = a.cursor; st.err = ''; for (;;) {
     const sent = await batch(skip), r = await post('/api/sync', {since, dev: a.dev, tick: a.tick, now: Date.now(), changes: sent.map(x => x.c)}, {last}); if (a !== st.acct || !a.on) return;
     if (r.restored) { /* The server came back from an older copy. This device sends all it has, and nothing is lost. */ a.cursor = since = 0; a.merged = 0; a.tick = ''; const old = [...R.keys()].map(k => ['kv', 'r:' + k, undefined]); R.clear(); for (const e of Q.values()) e.base = 0; await db.many([...old, ['kv', 'acct', a]]); await everything(); continue; }
     const ops = [], lost = [], ok = [], off = [], was = []; r.done.forEach((d, i) => { const {key, n, c} = sent[i], e = Q.get(key), same = e?.n === n; if (d.full) { skip.add(key); st.err = 'storage'; return; } if (d.rev !== undefined) { was.push([key, R.get(key)]); R.set(key, d.rev); ops.push(['kv', 'r:' + key, d.rev]); ok.push({k: c.k, id: c.id, rev: d.rev, v: c.v}); if (e && !same) { e.base = d.rev; ops.push(...rows([key])); } } else if (d.lost) lost.push(d.lost); if (same) { ops.push(drop(key)); off.push([key, null, n]); } });
     const all = [...late.splice(0), ...lost, ...r.items], x = take(all, late), end = r.items.at(-1)?.rev || since, more = r.more || Q.size > skip.size && sent.length > 0; since = Math.max(since, end); const next = {cursor: late.length && more ? Math.min(...late.map(i => i.rev)) - 1 : since, tick: r.tick, ...(more ? {} : {at: Date.now()})};
     // Only what is really saved counts as seen. If this device is full, the same things come again next time.
-    try { await db.many([...ops, ...x.ops, ['kv', 'acct', {...a, ...next}]]); } catch (e) { for (const [k, v] of [...was, ...x.seen].reverse()) v === undefined ? R.delete(k) : R.set(k, v); throw e; } Object.assign(a, next); for (const id of x.gone) await db.dropBook(id); tell({q: off, items: [...ok, ...all.filter(i => 'v' in i)], at: a.at}); if (!more) break; L.changed({});
+    try { await db.many([...ops, ...x.ops, ['kv', 'acct', {...a, ...next}]]); } catch (e) { for (const [k, v] of [...was, ...x.seen].reverse()) v === undefined ? R.delete(k) : R.set(k, v); throw e; } Object.assign(a, next); for (const id of x.gone) await db.dropBook(id); tell({q: off, items: [...ok, ...all.filter(i => 'v' in i)], at: a.at}); if (!more) { replay = null; break; } L.changed({});
   }
 }
 let going = null, again = false, retry; export function run(last) {
@@ -133,10 +133,11 @@ export async function out() { turn++; const a = st.acct; if (a) a.on = 0; Who.us
 export async function move(s) { if (s === server()) return; if (st.acct?.on || Who.user) await out(); turn++; useServer(s); st.info = null; useToken(await N()?.token(server()) || ''); L.who(); await refresh(); }
 
 // An older version of the app passes over saved prompts, and still notes that it saw them. The first start of this version asks for those again.
+// The note that it was seen stays until the prompt is really here, so a start that is cut short, or an older window that moves the place on, only means asking once more.
+let replay = null;
 async function unknown(a) {
   const own = a && await db.get('kv', 'set'), missed = a ? [...R].filter(([k]) => k.startsWith('set/prompt') && own?.[k.slice(4)] === undefined) : []; if (!missed.length) return;
-  a.cursor = Math.min(a.cursor, ...missed.map(([, rev]) => rev - 1)); for (const [k] of missed) R.delete(k);
-  await db.many([...missed.map(([k]) => ['kv', 'r:' + k, undefined]), ['kv', 'acct', a]]);
+  replay = Math.min(...missed.map(([, rev]) => rev - 1)); for (const [k] of missed) R.delete(k);
 }
 export async function start(lib) {
   L = lib; const [a, q, r] = await Promise.all([db.get('kv', 'acct'), db.under('kv', 'q:'), db.under('kv', 'r:')]); st.acct = a || null; for (const [k, v] of q) if (!Q.has(k)) Q.set(k, v); for (const [k, v] of r) R.set(k, v); await unknown(a); if (N() && flag('leaving') !== here()) useToken(await N().token(server()).catch(() => '')); if (a?.on) Who.user = a.user;

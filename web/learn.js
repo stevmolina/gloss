@@ -34,7 +34,13 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
   // It goes on when the sheet is closed, and the answer is there the next time.
   const once = (k, f) => { if (!making.has(k)) making.set(k, f().finally(() => making.delete(k))); return making.get(k); };
   const makeGuide = (b, c, k) => once(k, async () => { const m = await material(b, c), g = readGuide(await call('guide', m.p), m.pieces); if (!g) throw new AiError('odd'); const v = {qa: [], guide: {...g, part: m.part}}; if (books()[b.id]) await putAns(k, v); return v; });
-  const saveG = g => putAns(g.k, JSON.parse(JSON.stringify(g.v)));
+  // Each finished result goes into what is saved now, one after the other, so a slow one never puts back an older guide. What is still being written is kept apart.
+  const queue = new Map(), asking = new Map();
+  function saveG(g, change) {
+    const next = (queue.get(g.k) || Promise.resolve()).catch(() => {}).then(async () => {
+      const v = saved('guide', await db.get('ans', g.k)) || structuredClone(g.v); change(v); for (const o of new Set([g, G])) if (o?.k === g.k) change(o.v); if (books()[g.b.id]) await putAns(g.k, v);
+    }); queue.set(g.k, next); return next;
+  }
   async function guide(a) {
     const b = B(), c = b && chapters(b).find(x => x.k === a?.k); if (!c) { put('', '<p class="say">There isn’t a guide for this part.</p>'); return; }
     put('', `<h3>${esc(c.t)}</h3><p class="muted gsub">Chapter ${c.n} of ${chapters(b).length}</p><div id="gd">${wait()}</div>`); const el = $('#gd'), k = guideKey(b.id, c); G = null;
@@ -61,20 +67,21 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     box.innerHTML = (p && p.kind !== 'none' ? draw(p) : `<p class="muted">${esc(p?.caption || 'No picture yet.')}</p>`) + (K.on ? kindPicker(p?.kind !== 'none' && p?.kind, 'Draw it as') : ''); if (p) bind(box, p); grow();
   }
   async function chapterPic(kind) {
-    const g = G, v = g.v; v.pics ??= {}; if (v.guide.pic && v.guide.pic.kind !== 'none') v.pics[v.guide.pic.kind] = v.guide.pic;
-    if (!v.pics[kind]) { paintPic(1); try { const p = tidy(await call('chapterdraw', {...(await material(g.b, g.c)).p, want: kind})); if (!p) throw new AiError('odd'); if (p.kind === 'none' || !p.items.length) { toast(p.caption || 'This chapter can’t honestly be drawn that way.'); if (G === g) paintPic(); return; } v.pics[p.kind] = p; kind = p.kind; } catch (e) { if (G === g) { paintPic(); toast(e.message); } return; } }
-    v.guide.pic = v.pics[kind]; await saveG(g); if (G === g) paintPic();
+    const g = G, mine = () => G?.k === g.k, old = g.v.guide.pic; let p = g.v.pics?.[kind] || (old?.kind === kind ? old : null);
+    if (!p) { paintPic(1); try { p = tidy(await call('chapterdraw', {...(await material(g.b, g.c)).p, want: kind})); if (!p) throw new AiError('odd'); if (p.kind === 'none' || !p.items.length) { toast(p.caption || 'This chapter can’t honestly be drawn that way.'); if (mine()) paintPic(); return; } } catch (e) { if (mine()) { paintPic(); toast(e.message); } return; } }
+    await saveG(g, v => { v.pics = {...v.pics, ...(v.guide.pic && v.guide.pic.kind !== 'none' ? {[v.guide.pic.kind]: v.guide.pic} : {}), [p.kind]: p}; v.guide.pic = p; }); if (mine()) paintPic();
   }
   async function digest() {
     const g = G, box = $('#gdig'); if (!g || !box) return; const show = t => { if (on(box)) { box.innerHTML = `<section class="gs"><h4>The whole chapter in short</h4>${rich(t)}</section>`; grow(); } };
     if (g.v.digest) return show(g.v.digest); box.innerHTML = wait('Reading all of it'); grow();
-    try { const t = (await call('digest', (await material(g.b, g.c)).p, s => s.trim() && show(s))).trim(); if (!t) throw new AiError('odd'); g.v.digest = t; await saveG(g); show(t); } catch (e) { if (on(box)) { box.innerHTML = fail(e, 'digest'); grow(); } }
+    try { show(await once(g.k + '/digest', async () => { const t = (await call('digest', (await material(g.b, g.c)).p, s => s.trim() && show(s))).trim(); if (!t) throw new AiError('odd'); await saveG(g, v => { v.digest = t; }); return t; })); } catch (e) { if (on(box)) { box.innerHTML = fail(e, 'digest'); grow(); } }
   }
-  function paintOwn() { const box = $('#gown'); if (!box || !G) return; box.innerHTML = (S.asking ? promptChips('ownguide') : '') + (G.v.own || []).map((x, i) => `<div class="qa"><b>${esc(x.n)}</b>${x.err ? fail(x.err, `ownagain" data-n="${i}`) : x.x ? rich(x.x) : wait()}</div>`).join(''); grow(); }
+  const ownOf = g => { const l = asking.get(g.k) || []; return [...(g.v.own || []).filter(x => !l.some(y => y.n === x.n)), ...l]; };
+  function paintOwn() { const box = $('#gown'); if (!box || !G) return; box.innerHTML = (S.asking ? promptChips('ownguide') : '') + ownOf(G).map((x, i) => `<div class="qa"><b>${esc(x.n)}</b>${x.err ? fail(x.err, `ownagain" data-n="${i}`) : x.x ? rich(x.x) : wait()}</div>`).join(''); grow(); }
   async function ownGuide(p) {
-    const g = G, x = {n: p.n, p: p.t, x: ''}; g.v.own = [...(g.v.own || []).filter(y => y.n !== p.n), x].slice(-12); S.asking = 0; paintOwn(); scrollEnd();
-    try { x.x = (await call('customchapter', {...(await material(g.b, g.c)).p, name: p.n, instruction: p.t}, s => { x.x = s.trim(); if (G === g) paintOwn(); })).trim(); if (!x.x) throw new AiError('odd'); await putAns(g.k, JSON.parse(JSON.stringify({...g.v, own: g.v.own.filter(y => y.x && !y.err)}))); }
-    catch (e) { x.err = {message: e.message, code: e.code}; x.x = ''; } if (G === g) paintOwn();
+    const g = G, x = {n: p.n, p: p.t, x: ''}, rest = () => (asking.get(g.k) || []).filter(y => y !== x), again = () => { if (G?.k === g.k) paintOwn(); }; asking.set(g.k, [...rest().filter(y => y.n !== p.n), x]); S.asking = 0; paintOwn(); scrollEnd();
+    try { x.x = (await call('customchapter', {...(await material(g.b, g.c)).p, name: p.n, instruction: p.t}, s => { x.x = s.trim(); again(); })).trim(); if (!x.x) throw new AiError('odd'); if ((asking.get(g.k) || []).includes(x)) await saveG(g, v => { v.own = [...(v.own || []).filter(y => y.n !== x.n), {n: x.n, p: x.p, x: x.x}].slice(-12); }); asking.set(g.k, rest()); }
+    catch (e) { x.err = {message: e.message, code: e.code}; x.x = ''; } again();
   }
 
   // ---------- the book map ----------
@@ -100,15 +107,17 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     const svg = $('svg', box), y = new Map($$('.mn', box).map(e => [e.dataset.k, e.offsetTop + 23])); svg.setAttribute('viewBox', `0 0 44 ${box.offsetHeight}`); svg.style.height = box.offsetHeight + 'px'; let x = '';
     l.forEach((c, i) => { for (const k of node(c.k)?.on || []) { const j = l.findIndex(z => z.k === k), a = y.get(k), z = y.get(c.k), w = 34 - Math.min(32, 8 + (i - j) * 7); if (j >= 0) x += `<path d="M34 ${a}C${w} ${a + 18} ${w} ${z - 18} 34 ${z}"/>`; } }); svg.innerHTML = x;
   }
+  // The map may have been closed and opened again meanwhile, so the new ideas go into the one that is on screen and into what is saved.
+  async function saveM(m, got = {}) { const at = M?.k === m.k ? M : m, now = saved('map', await db.get('ans', m.k))?.map; at.v = {qa: [], map: {open: at.v.map.open, nodes: {...now?.nodes, ...at.v.map.nodes, ...got}}}; if (books()[m.b.id]) await putAns(m.k, at.v); }
   async function fillMap() {
     const m = M, {b} = m, l = chapters(b), todo = missing(m).slice(0, AT_ONCE), each = Math.min(6000, Math.floor(60000 / Math.max(1, todo.length))); if (!todo.length || making.has(m.k)) return;
     const work = once(m.k, async () => {
       const list = []; for (const c of todo) { const g = (await db.get('ans', guideKey(b.id, c)))?.guide, sum = !c.o && c.end.s === c.s && c.end.o === b.lens[c.s] && b.sums?.[c.s]; list.push({number: c.n, title: c.t, text: (g ? [g.about, g.why, ...g.ideas.map(x => x.t)].join(' ') : sum || (await chapterText(c, s => section(b.id, s), each)).text).slice(0, each)}); }
       const at = place(b), known = l.filter(c => m.v.map.nodes[c.k] && (m.v.map.open || passed(b, c, at)) && c.n < todo.at(-1).n).map(c => ({number: c.n, title: c.t, idea: m.v.map.nodes[c.k].i}));
       const got = readMap(await call('map', {title: b.t, author: b.a, chapters: list, known, answerLang: answerLang()}), todo.map(c => c.k), l); if (!Object.keys(got).length) throw new AiError('odd');
-      const now = saved('map', await db.get('ans', m.k))?.map; m.v = {qa: [], map: {open: m.v.map.open, nodes: {...now?.nodes, ...m.v.map.nodes, ...got}}}; if (books()[b.id]) await putAns(m.k, m.v);
+      await saveM(m, got);
     });
-    paintMap(); try { await work; } catch (e) { if (M === m) toast(e.message); } if (M === m && on(m.el)) { const y = $('#body').scrollTop; paintMap(); $('#body').scrollTop = y; }
+    paintMap(); try { await work; } catch (e) { if (M?.k === m.k) toast(e.message); } if (M?.k === m.k && on(M.el)) { const y = $('#body').scrollTop; paintMap(); $('#body').scrollTop = y; }
   }
 
   // ---------- one word through the book ----------
@@ -118,7 +127,7 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     try {
       const {n, list} = uses((await db.secsOf(b.id, at.s)).map(x => x.text), a.w, at, {exact: a.exact}); if (!on(el)) return;
       if (n < 2) { el.innerHTML = `<p class="say">${n ? `“${esc(a.w)}” comes up only once in what you have read. That is too little to say what the author means by it.` : `“${esc(a.w)}” doesn’t come up in what you have read so far.`}</p>${K.on ? '<button class="quiet wide" data-a="word">Explain it in this sentence</button>' : ''}`; grow(); return; }
-      const w = bare(a.w).toLowerCase(), id = `${b.id}/term/${await hashOf(new TextEncoder().encode(w).buffer)}/${lang()}/`;
+      const w = a.exact ? bare(a.w) : bare(a.w).toLowerCase(), id = `${b.id}/term/${await hashOf(new TextEncoder().encode((a.exact ? '=' : '') + w).buffer)}/${lang()}/`;
       // An answer from further on in the book would give things away, so only one from here or before is used.
       const had = (await db.under('ans', id)).map(([k, v]) => { const [s, o] = k.split('.').map(Number); return {p: {s, o}, v: saved('term', v)}; }).filter(x => x.v && before(x.p, at) <= 0).sort((x, y) => before(y.p, x.p))[0]?.v.term;
       let t = a.fresh ? null : had; if (!t) { if (!K.on) { el.innerHTML = locked(); grow(); return; } el.innerHTML = wait(`Reading ${n} uses`); const claims = readClaims(await call('term', {title: b.t, author: b.a, term: a.w, passage: held, passages: list.map(x => x.text), answerLang: answerLang()}), list); if (!claims.length) { if (on(el)) { el.innerHTML = '<p class="say">What you have read so far doesn’t show clearly what the author means by it.</p>'; grow(); } return; } t = {w, n, claims}; if (books()[b.id]) await putAns(`${id}${at.s}.${at.o}`, {qa: [], term: t}); }
@@ -133,9 +142,10 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     const all = []; for (const b of Object.values(books())) { const at = place(b); if (!at) continue; if (!b.away) all.push(...await paras(b, at)); for (const k of kept()) if (k.b === b.id && before({s: k.s, o: k.z}, at) <= 0) { const q = toks(k.text + ' ' + (k.note || '')); all.push({b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}); } }
     return all;
   }
-  function find(all, words) {
-    const per = {}, o = []; // Passages with two of the words come first, those with one only fill up.
-    for (const x of [...(words.length > 1 ? rank(all, words, 60, 2) : []), ...rank(all, words, 60)]) { if ((per[x.b] || 0) >= 5 || o.some(y => y.b === x.b && y.s === x.s && x.a < y.z && y.a < x.z)) continue; per[x.b] = (per[x.b] || 0) + 1; o.push(x); if (o.length === 14) break; } return o;
+  // Passages with two of the words come first, those with one only fill up. `first` are the ones that were found before.
+  function find(all, words, first = []) {
+    const per = {}, o = [];
+    for (const x of [...first, ...(words.length > 1 ? rank(all, words, 60, 2) : []), ...rank(all, words, 60)]) { if ((per[x.b] || 0) >= 5 || o.some(y => y.b === x.b && y.s === x.s && x.a < y.z && y.a < x.z)) continue; per[x.b] = (per[x.b] || 0) + 1; o.push(x); if (o.length === 14) break; } return o;
   }
   // A long paragraph is cut down to the part with the words that were looked for.
   const around = (x, words) => { if (x.text.length <= 1100) return x; const hit = [...x.text.matchAll(/[\p{L}][\p{L}’']{2,}/gu)].find(m => words.includes(toks(m[0])[0]))?.index || 0, i = Math.max(0, Math.min(hit - 300, x.text.length - 1100)), a = i && x.text.indexOf(' ', i) + 1; return {...x, a: x.a + a, text: x.text.slice(a, a + 1100)}; };
@@ -149,7 +159,7 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
   async function askLibrary(q) {
     q = q.trim(); if (!q) return; const me = L = {q, busy: 1, rows: []}; paintLibrary(); const none = 'Nothing you have read or kept so far answers this.';
     try {
-      const all = await shelf(), words = [...new Set(toks(q))]; let hits = find(all, words); if (all.length && hits.length < 3 && words.length) { const {terms} = await call('terms', {passage: q, title: 'the reader’s library'}); const more = [...new Set([...words, ...(Array.isArray(terms) ? toks(terms.filter(t => typeof t === 'string').join(' ')) : [])])]; hits = [...hits, ...find(all, more).filter(x => !hits.includes(x))].slice(0, 14); words.push(...more); }
+      const all = await shelf(), words = [...new Set(toks(q))]; let hits = find(all, words); if (all.length && hits.length < 3 && words.length) { const {terms} = await call('terms', {passage: q, title: 'the reader’s library'}); const more = [...new Set([...words, ...(Array.isArray(terms) ? toks(terms.filter(t => typeof t === 'string').join(' ')) : [])])]; hits = find(all, more, hits); words.push(...more); }
       if (!hits.length) me.none = none;
       else { const list = hits.map(x => around(x, words)), r = await call('library', {q, passages: list.map(x => ({book: books()[x.b]?.t || '', text: x.text})), answerLang: answerLang()}); me.rows = readClaims(r, list).map(x => ({...x, b: list[x.n - 1].b})); if (!me.rows.length) me.none = none; }
     } catch (e) { me.err = {message: e.message, code: e.code}; } me.busy = 0; if (L === me && S.kind === 'library') paintLibrary();
@@ -176,15 +186,15 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     bulb: (b, i) => { const c = chapters(b).find(x => x.i === i); return c ? `<button class="ic" data-a="guide" data-k="${c.k}" aria-label="About ${esc(c.t)}">${I(IC.explain)}</button>` : '<span class="ic"></span>'; },
     nextGuide: (b, s) => { const c = K.on && chapters(b).find(x => x.s > s); return c ? row('guide', 'What the next chapter is about', '', ` data-k="${c.k}"`) : ''; },
     askLibrary: () => K.on && Object.values(books()).some(b => b.pos) ? row('library', 'Ask your library') : '',
-    picker: kindPicker, forget() { G = M = L = null; },
+    picker: kindPicker, forget() { G = M = L = null; asking.clear(); },
     KINDS: {guide, map, term, library, prompts},
     A: {
       guide: b => open('guide', 'half', {k: b.dataset.k}), map: () => open('map', 'half'), library: () => open('library', 'half'), mapfill: fillMap, digest,
       goguide() { const {b, c} = G; stop(); jump({b: b.id, s: c.s, o: c.o}, false); },
       spot(e) { const x = spots[+e.dataset.n]; if (!x) return; stop(); S.arg = {...S.arg, fresh: 0, top: $('#body').scrollTop}; jump(x); },
-      async mapopen() { const m = M; m.v.map.open = m.v.map.open ? 0 : 1; const y = $('#body').scrollTop; paintMap(); $('#body').scrollTop = y; await putAns(m.k, m.v); },
+      async mapopen() { const m = M; m.v.map.open = m.v.map.open ? 0 : 1; const y = $('#body').scrollTop; paintMap(); $('#body').scrollTop = y; await saveM(m); },
       termagain() { S.arg = {...S.arg, fresh: 1}; term(S.arg); }, libopen: e => openSource(L.rows[+e.dataset.n]), libagain: () => askLibrary(L.q),
-      gprompts() { S.asking = !S.asking; paintOwn(); if (S.asking) setTimeout(() => $('#gown')?.scrollIntoView({block: 'nearest', behavior: calm ? 'auto' : 'smooth'}), 160); }, ownguide: e => { const p = byKey(e.dataset.k); if (p) ownGuide(p); }, ownagain: e => { const x = G.v.own[+e.dataset.n]; ownGuide({n: x.n, t: x.p}); },
+      gprompts() { S.asking = !S.asking; paintOwn(); if (S.asking) setTimeout(() => $('#gown')?.scrollIntoView({block: 'nearest', behavior: calm ? 'auto' : 'smooth'}), 160); }, ownguide: e => { const p = byKey(e.dataset.k); if (p) ownGuide(p); }, ownagain: e => { const x = ownOf(G)[+e.dataset.n]; ownGuide({n: x.n, t: x.p}); },
       prompts() { const kind = S.kind; open('prompts', 'half', {from: ['pass', 'guide', 'type'].includes(kind) ? {kind, arg: S.arg} : null}); }, promptlist: listAgain, promptedit(e) { S.arg = {...S.arg, edit: e.dataset.k}; prompts(S.arg); },
       async promptrm() { await setPrompt(S.arg.edit, 0); listAgain(); },
       promptback() { const f = S.arg.from; if (f.kind === 'pass') { open('pass', 'compact'); S.lens = 'explain'; snapTo('half'); } else open(f.kind, 'half', f.arg); }
