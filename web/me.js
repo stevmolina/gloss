@@ -11,7 +11,7 @@ function ago(t) { const m = Math.floor((Date.now() - t) / 6e4); return !t ? 'Not
 export function setup({S, $, N, open, toast, body, put, grow, closeSheet, view, books, flush}) {
   const li = (a, b, x = '') => `<div class="li"><span><b>${a}</b>${x}</span><i>${b}</i></div>`, place = () => N ? `<button class="li" data-a="server"><span><b>Server</b></span><i>${esc(host())}</i></button>` : '';
   // The server says which AI answers, and what steps in when it can't.
-  const by = (s = 'On') => { const [who, more] = s.split(' · '); return [esc(who), more ? `<small>${esc(more)}</small>` : '']; };
+  const by = s => { const [who, more] = (s || 'On').split(' · '); return [esc(who), more ? `<small>${esc(more)}</small>` : '']; };
   const tell = (id, m) => { const e = $('#' + id, body) || $('#welcomeMessage'); if (e) { e.textContent = m; grow(); } };
   const personal = planSheet(show);
   function sheet() {
