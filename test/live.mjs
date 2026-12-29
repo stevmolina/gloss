@@ -14,7 +14,19 @@ try {
   const beyond = await p.evaluate(async l => { const b = BOOKS()[S.book], secs = await dbx.secsOf(S.book, b.lens.length), read = secs.slice(0, S.s).map(x => x.text).join('\n') + '\n' + text().slice(0, at()); function at() { const n = S.page + 1; return n < S.pages ? sents().find(s => pageOf(s.a) >= n)?.a ?? text().length : text().length; } const flat = s => s.replace(/\s+/g, ' '); return l.filter(x => !flat(read).includes(flat(x).slice(0, 200))); }, found); assert.deepEqual(beyond, []); ok('it hears a question and looks in the book, only in the pages that were read');
   await p.waitForFunction(() => /And Filby/.test(document.querySelector('#cy')?.textContent)); await tap('[data-a=callMute]'); assert.equal(await p.getAttribute('[data-a=callMute]', 'aria-pressed'), 'true'); assert.equal(await p.innerText('[data-a=callMute]'), 'Unmute'); await state('You are muted'); const n = (await fake()).sound; await wait(300); assert.ok((await fake()).sound > n, 'silence keeps the call open'); await shot('muted'); assert.deepEqual(await d.over(), []); ok('talking over it stops it, and mute sends only silence');
   await tap('[data-a=callEnd]'); await p.waitForFunction(() => S.kind === 'ask' && S.t?.qa.length === 2); await wait(300); const t = await p.textContent('#body'); assert.match(t, /Why do they doubt him\?/); assert.match(t, /too clever/); assert.match(t, /And Filby\?/); await shot('after'); assert.equal((await fake()).closed, true); const kept = await p.evaluate(async () => (await dbx.get('ans', S.t.k)).qa.map(x => x.q)); assert.deepEqual(kept, ['Why do they doubt him?', 'And Filby?']); ok('after the call everything said is there to read, and saved');
-  await tap('[data-a=live]'); await p.waitForFunction(() => /Hello/.test(document.querySelector('#ct')?.textContent)); await p.evaluate(() => closeSheet()); await wait(400); assert.equal(await p.evaluate(() => S.kind), null); const m = (await fake()).sound; await wait(300); assert.equal((await fake()).sound, m, 'nothing is heard any more'); ok('closing the sheet hangs up');
+  await tap('[data-a=live]'); await p.waitForFunction(() => /Hello/.test(document.querySelector('#ct')?.textContent)); assert.equal(await p.locator('#sheet.open,#scrim.on').count(), 0);
+  assert.ok(await p.evaluate(() => {
+    const orb = document.querySelector('.orb').getBoundingClientRect();
+    return Math.abs(orb.x + orb.width / 2 - innerWidth / 2) < 2 && orb.top > document.querySelector('#pager').getBoundingClientRect().bottom && orb.bottom < innerHeight;
+  }));
+  assert.equal(await p.isVisible('#captions'), false);
+  await tap('.orb'); assert.ok(await p.isVisible('#captions')); await shot('captions'); await tap('.orb');
+  const page = await p.evaluate(() => S.page);
+  await p.touchscreen.tap(d.w / 2, d.h / 2);
+  await d.swipe(d.w * .8, d.h / 2, d.w * .2, d.h / 2);
+  await p.waitForFunction(page => S.page > page && S.kind === 'live', page);
+  await wait(450); await shot('turned');
+  await tap('[data-a=callEnd]'); await wait(400); assert.equal(await p.locator('.call').count(), 0); assert.equal(await p.evaluate(() => S.kind), null); const m = (await fake()).sound; await wait(300); assert.equal((await fake()).sound, m, 'nothing is heard any more'); ok('the orb leaves the page readable, captions toggle and swiping keeps the call open');
   await d.c.route('**/api/ai', r => r.fulfill({status: 503, json: {error: 'busy'}})); await p.evaluate(() => open('ask', 'half')); await tap('[data-a=live]'); await p.waitForFunction(() => S.kind === 'ask' && /didn’t go through/.test(document.querySelector('#toast').textContent)); ok('a call that fails says so and goes back to typing');
   assert.deepEqual(d.errs.filter(x => !/503/.test(x)), []); ok('no script errors');
 } catch (e) { console.log('at the failure:', await p.evaluate(() => [S.kind, document.querySelector('#toast').textContent, document.querySelector('#body').innerText.slice(0, 300)].join(' | ')).catch(() => ''), d.errs); await shot('FAIL'); await d.b.close(); throw e; }
