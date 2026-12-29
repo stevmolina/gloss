@@ -63,6 +63,10 @@ try {
   await a.ev(() => { closeSheet(); A.setlook({dataset: {k: 'clear'}}); }); await type(); await a.tap('[data-a=theme][data-k=night]'); await a.ev(() => sync.run());
   await b.p.waitForFunction(async () => { await sync.run(); return S.theme === 'night'; }, null, {timeout: 20000}); assert.equal(await b.shown(), 'paper'); assert.equal(await b.ev(async () => (await dbx.get('kv', 'set')).theme), 'night'); await b.ev(() => open('type', 'half')); await wait(150); assert.equal(await b.ev(() => document.querySelector('[data-a=theme][aria-pressed=true]').textContent), 'Auto'); ok('a theme from another device is remembered and does not end Auto');
 
+  // A look from another device while the Kept page is showing.
+  await b.ev(() => { closeSheet(); view('kept'); }); await a.ev(() => { if (S.kind) closeSheet(); A.setlook({dataset: {k: 'slate'}}); }); await a.ev(() => sync.run());
+  await b.p.waitForFunction(async () => { await sync.run(); return (await dbx.get('kv', 'set'))?.look === 'slate' && dev.dataset.look === 'slate'; }, null, {timeout: 12000}); ok('a look from another device arrives on any screen');
+
   // ---------- time left ----------
   const t = await device({signed: false}); await t.sample();
   const foot = () => t.ev(() => document.querySelector('#foot').textContent), learned = () => t.ev(() => JSON.parse(localStorage.getItem('gloss-comfort'))?.pace?.en?.length || 0);
