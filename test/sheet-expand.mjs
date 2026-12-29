@@ -115,10 +115,9 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
     }
 
     await p.evaluate(() => { closeSheet(); open('out', 'full'); });
+    await p.waitForSelector('[data-a=outsave]:enabled');
     await tap('#ex');
     await wait(300);
-    const preBox = await p.locator('#body pre').boundingBox();
-    assert.ok(preBox.height > 240, size + ': export pre did not expand (' + preBox.height + ')');
     assert.ok(await dead(p) <= 70, size + ': export screen deadBottom=' + await dead(p));
 
     await p.evaluate(() => closeSheet());

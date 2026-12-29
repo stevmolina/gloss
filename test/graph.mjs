@@ -74,7 +74,10 @@ for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
     await tap('.gSearch button');
     assert.match(await p.innerText('.gInfo'),/Who gets believed/);
     await tap('[data-a=out]');
-    assert.match(await p.textContent('#body pre'),/Backlink \[\[#\^p-/);
+    await p.waitForSelector('[data-a=outsave]:enabled');
+    await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>window.copied=t},configurable:true}));
+    for (const s of ['[data-id="o.other"]','[data-id="o.long"]','[data-a=outcopy]']) await tap(s);
+    assert.match(await p.evaluate(()=>window.copied),/Backlink \[\[#\^p-/);
     await p.evaluate(()=>{closeSheet();kept()[0].a++;view('kept')});
     await tap('[data-a=graphSource]');
     await p.waitForFunction(()=>document.querySelector('#toast').textContent.includes('locate'));
