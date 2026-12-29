@@ -359,7 +359,7 @@ private let apiRoot = "https://api.openai.com/v1"
         var body: ObjectMap = ["model":model,"store":false,"stream":true,"instructions":instructions,
                                "input":[["role":"user","content":input]]]
         if let schema = call.getObject("schema") {
-            body["text"] = ["format":["type":"json_schema","name":"reply","schema":schema] as ObjectMap]
+            body["text"] = ["format":["type":"json_schema","name":"reply","strict":false,"schema":schema] as ObjectMap]
         }
         let data: Data
         do { data = try await request(apiRoot+"/responses",access:access,body:body) }
