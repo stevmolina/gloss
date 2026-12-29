@@ -96,6 +96,6 @@ export function setup({S, $, dev, open, put, grow, closeSheet, toast, wait, book
   input.onchange = () => { const files = [...input.files]; input.value = ''; if (files.length && S.kind === 'import') look(files); };
   return {
     KINDS: {import: () => { run++; start(); }},
-    A: {importOpen() { open('import', 'full'); }, importPick() { input.click(); }, importAdd: save}
+    A: {importOpen() { open('import', 'full'); $('#scrim').classList.add('on'); }, importPick() { input.click(); }, importAdd: save}
   };
 }
