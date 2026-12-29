@@ -69,7 +69,7 @@ async function device({w = 393, h = 852, old, out} = {}) {
 try {
   // ---------- 1. a chapter, partly read ----------
   const a = await device(), id = await a.sample(0); await a.ev(async () => { await goSec(2); go(2, false); }); await wait(300);
-  await a.ev(() => open('toc', 'half')); const contents = await a.p.locator('#body .next').allTextContents(); assert.deepEqual(contents.slice(2, 4), ['Book map', 'Listen to an overview']);
+  await a.ev(() => open('toc', 'half')); const contents = await a.p.locator('.fchips .chip').allTextContents(); assert.deepEqual(contents.slice(2, 4), ['Map', 'Overview']);
   await a.overview(); let t = await a.text(); assert.match(t, /Hear what you have read of this chapter in about three minutes\./); assert.match(t, /The book so far instead/); assert.equal(await a.label(), 'Listen'); assert.equal(await a.p.locator('#body .btn').count(), 1);
   assert.equal(a.asked.length + a.narrated.length, 0, 'nothing is made without a tap'); assert.equal(await a.p.getAttribute('#sheet', 'aria-label'), 'Overview');
   const place = await a.ev(async () => { const all = text(), o = rects && S.page; return {page: o, first: all.slice(0, 40), end: all.slice(-60), here: all.slice(S.anchor, S.anchor + 60)}; });

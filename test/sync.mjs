@@ -175,6 +175,8 @@ const T = {
     await b.ev(()=>sync.run());
     await b.until(id=>BOOKS()[id]?.file,id);
     w.ok('book waiting for download',await b.ev(id=>BOOKS()[id]?.away,id));
+    w.ok('open map received note',await b.until(()=>!!document.querySelector('#kept canvas')));
+    await b.ev(()=>A.graphWords());
     w.ok('open graph received note',await b.until(()=>document.querySelector('.gPlot')?.textContent.includes('Two ideas')));
     await b.p.locator('.gPlot button').filter({hasText:'Links to'}).click();
     w.ok('synced backlink',await b.ev(()=>document.querySelector('.gPlot').textContent.includes('Backlink')));
@@ -183,9 +185,9 @@ const T = {
     await b.ev(()=>{view('kept'); A.graphList()});
     await b.p.fill('.focusTools input','Two ideas');
     await b.p.click('[data-a=graphShow]');
-    w.ok('graph active before sign out',await b.ev(()=>!!document.querySelector('.gPlot')));
+    w.ok('graph active before sign out',await b.ev(()=>!!document.querySelector('#kept canvas')));
     await b.ev(()=>sync.out());
-    w.ok('sign out clears graph and leaves the offline list',await b.ev(()=>!Who.user && !document.querySelector('.gPlot') && !!document.querySelector('[data-a=graphShow]') && kept().length===1 && document.querySelector('.focusTools input').value===''));
+    w.ok('sign out clears graph and leaves the offline list',await b.ev(()=>!Who.user && !document.querySelector('.gPlot,#kept canvas') && !!document.querySelector('[data-a=graphShow]') && kept().length===1 && document.querySelector('.focusTools input').value===''));
 
   }
 };

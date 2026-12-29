@@ -99,7 +99,7 @@ async function device({w = 393, h = 852, old} = {}) {
     sample: async n => { await p.evaluate(n => A.sample({dataset: {n}}), String(n)); await p.waitForFunction(() => S.view === 'reader' && S.pages > 0); await wait(400); await p.evaluate(() => { if (S.kind) closeSheet(); A.leave(); }); await wait(300); },
     kept: () => p.evaluate(() => kept()), toKept: async () => { await p.evaluate(() => { if (S.kind) closeSheet(); view('kept'); }); },
     // Chooses files through the sheet, as a person does, and waits for what it says.
-    bring: async (...files) => { if (await p.evaluate(() => S.kind !== 'import')) await p.tap('#kept [data-a=importOpen]'); else await p.evaluate(() => open('import', 'full')); const chooser = p.waitForEvent('filechooser'); await p.tap('#body [data-a=importPick]'); await (await chooser).setFiles(files); await p.waitForFunction(() => !document.querySelector('#body .wait')); await wait(350); return p.textContent('#body'); },
+    bring: async (...files) => { if (await p.evaluate(() => S.kind !== 'import')) { if (!await p.isVisible('#kept [data-a=importOpen]')) await p.tap('.keptMore'); await p.tap('#kept [data-a=importOpen]'); } else await p.evaluate(() => open('import', 'full')); const chooser = p.waitForEvent('filechooser'); await p.tap('#body [data-a=importPick]'); await (await chooser).setFiles(files); await p.waitForFunction(() => !document.querySelector('#body .wait')); await wait(350); return p.textContent('#body'); },
     add: async () => { await p.tap('#body [data-a=importAdd]'); await p.waitForFunction(() => S.kind !== 'import'); await wait(200); return p.textContent('#toast'); },
     // Nothing wider than the screen, and everything to tap is big enough.
     fits: async () => assert.deepEqual(await p.evaluate(() => { const W = innerWidth, bad = []; for (const e of document.querySelectorAll('#sheet *,#kept *')) { if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden' || e.closest('svg')) continue; const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1)) bad.push(e.tagName + '.' + e.className); if (e.matches('#body button,#kept .gTools button') && r.height && r.height < 43.5) bad.push('small ' + e.textContent); } return bad.slice(0, 4); }), [])};
@@ -129,14 +129,15 @@ try {
   t = await a.bring(file('My Clippings.txt', KINDLE)); assert.match(await seen(a), /Everything in this file is in Kept already\./); assert.equal(await a.p.locator('#sheet .btn').textContent(), 'Done'); await a.tap('#sheet .btn'); assert.equal((await a.kept()).length, 7); ok('adding saves all of it, and the same file again adds nothing');
 
   // A placed one opens at its words. One without a place offers neither the book nor a review.
-  await a.tap(`#kept [data-id="${people.id}"]`); await wait(400); await a.tap('#body [data-a=toitem]'); await a.p.waitForFunction(() => S.view === 'reader' && S.sel); await wait(400); assert.equal(await a.ev(() => text().slice(...S.sel).replace(/\n/g, ' ')), people.text); assert.ok(await a.ev(() => CSS.highlights.get('g-hl').size) >= 1);
+  await a.tap(`#kept [data-id="${people.id}"]`); await wait(400); await a.tap('#body [data-id="c.more"]'); await wait(350); await a.tap('#body [data-a=toitem]'); await a.p.waitForFunction(() => S.view === 'reader' && S.sel); await wait(400); assert.equal(await a.ev(() => text().slice(...S.sel).replace(/\n/g, ' ')), people.text); assert.ok(await a.ev(() => CSS.highlights.get('g-hl').size) >= 1);
   await a.ev(() => { closeSheet(); A.leave(); }); await a.toKept(); const loose = k.find(x => x.text.startsWith('The best')); assert.equal(loose.a, loose.z);
   await a.tap(`#kept [data-id="${loose.id}"]`); await wait(400); assert.equal(await a.p.locator('#body [data-a=toitem]').count(), 0); assert.equal(await a.p.locator('#body [data-a=makeCard]').count(), 0); assert.equal(await a.p.locator('#body [data-a=rmitem]').count(), 1); await a.ev(() => closeSheet());
-  await a.tap('#kept [data-a=graphShow]'); assert.match(await a.p.textContent('#kept'), /3 books › · 7 passages · 3 notes/); await a.fits(); ok('a placed highlight opens at its words, and the graph holds them all');
-  // A table brought in from the graph shows the list again.
+  await a.tap('#kept [data-a=graphShow]'); await a.tap('#kept [data-a=graphWords]'); assert.match(await a.p.textContent('#kept'), /3 books › · 7 passages · 3 notes/); await a.fits(); ok('a placed highlight opens at its words, and the graph holds them all');
+  // Bringing in is offered in the list, behind More.
+  await a.ev(() => A.graphList());
   t = await a.bring(file('readwise.csv', READWISE)); assert.match(await seen(a), /1 new highlight from 1 book\./); assert.match(await seen(a), /2 are in Kept already\./); await a.add(); assert.equal((await a.kept()).length, 8); assert.ok(await a.p.locator('#kept .item').count()); ok('the same highlight from another app is one row');
   t = await a.bring(file('a.csv', PLAIN), file('lamps.md', MARKDOWN), file('town.md', LIST)); assert.match(await seen(a), /6 new highlights from 3 books\./); await a.add(); assert.equal((await a.kept()).length, 14);
-  assert.ok(await a.ev(() => kept().find(k => k.text === 'The wick remembers.'))); assert.ok((await a.p.locator('.focusTools [name=topic] option').allTextContents()).includes('#time')); ok('several files of different kinds come in together');
+  assert.ok(await a.ev(() => kept().find(k => k.text === 'The wick remembers.'))); assert.ok(await a.p.locator('.tagBar [data-tag=time]').count()); ok('several files of different kinds come in together');
 
   // The export, with a highlight made here in it, brings nothing new back.
   await a.ev(() => A.open({dataset: {id: Object.values(BOOKS())[0].id}, matches: () => false, querySelector: () => null})); await a.p.waitForFunction(() => S.view === 'reader'); await wait(400);
@@ -148,7 +149,7 @@ try {
   const before = (await a.kept()).filter(x => /Meditations/.test(x.t)); await a.sample(1); await a.toKept();
   t = await a.bring(file('My Clippings.txt', KINDLE)); assert.match(await seen(a), /2 highlights can now open in the book\./); assert.equal(await a.add(), '2 highlights now open in the book');
   k = await a.kept(); assert.equal(k.length, 15); for (const was of before) { const now = k.find(x => x.id === was.id); assert.ok(now.z > now.a); assert.notEqual(now.b, was.b); assert.equal(now.note, was.note); assert.equal(now.when, was.when); }
-  await a.tap(`#kept [data-id="${loose.id}"]`); await wait(400); await a.tap('#body [data-a=toitem]'); await a.p.waitForFunction(() => S.view === 'reader' && S.sel); await wait(400); assert.match(await a.ev(() => text().slice(...S.sel)), /^The best kind of revenge/); ok('after the book is added the same file places its highlights');
+  await a.tap(`#kept [data-id="${loose.id}"]`); await wait(400); await a.tap('#body [data-id="c.more"]'); await wait(350); await a.tap('#body [data-a=toitem]'); await a.p.waitForFunction(() => S.view === 'reader' && S.sel); await wait(400); assert.match(await a.ev(() => text().slice(...S.sel)), /^The best kind of revenge/); ok('after the book is added the same file places its highlights');
 
   // 3000 at once: the page stays alive.
   await a.ev(() => { closeSheet(); A.leave(); }); await a.toKept();
@@ -161,7 +162,7 @@ try {
   console.log(`     3000 highlights: read and placed in ${reading} ms (longest pause ${Math.round(frozen)} ms), saved in ${adding} ms`); ok('3000 highlights take seconds and the page stays alive');
 
   // Another device, and the app as it was before.
-  await a.calm(); const b = await device({w: 1180, h: 820}); await b.calm(); assert.equal((await b.kept()).length, n); await b.toKept(); await b.fits(); await b.tap('#kept [data-a=importOpen]'); await wait(500); await b.fits(); await b.ev(() => closeSheet()); await b.p.setViewportSize({width: 820, height: 1180}); await wait(500); await b.tap('#kept [data-a=importOpen]'); await wait(500); assert.equal(await b.p.locator('#sheet .btn').count(), 1); await b.fits(); ok('a second device has them all, and the sheet fits an iPad both ways');
+  await a.calm(); const b = await device({w: 1180, h: 820}); await b.calm(); assert.equal((await b.kept()).length, n); await b.toKept(); await b.fits(); await b.p.isVisible('#kept [data-a=importOpen]') || await b.tap('.keptMore'); await b.tap('#kept [data-a=importOpen]'); await wait(500); await b.fits(); await b.ev(() => closeSheet()); await b.p.setViewportSize({width: 820, height: 1180}); await wait(500); await b.p.isVisible('#kept [data-a=importOpen]') || await b.tap('.keptMore'); await b.tap('#kept [data-a=importOpen]'); await wait(500); assert.equal(await b.p.locator('#sheet .btn').count(), 1); await b.fits(); ok('a second device has them all, and the sheet fits an iPad both ways');
   if (process.env.OLD) {
     const o = await device({old: path.resolve(process.env.OLD)}); assert.equal(await o.ev(() => 'importOpen' in A), false, 'this really is the earlier app'); await o.calm(); assert.equal((await o.kept()).length, n); await o.toKept(); assert.equal(await o.p.locator('#kept .item').count(), n);
     // One without a place, of a book on the shelf there.

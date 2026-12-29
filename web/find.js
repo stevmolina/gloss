@@ -95,7 +95,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
   }
   function chapterList(b) {
     const cur = chapIx(b, S.s, S.anchor);
-    return `<div class="chips fchips"><button class="chip" data-a="study">Quiz or cards</button><button class="chip" data-a="recapnow">Catch me up</button><button class="chip" data-a="map">Book map</button><button class="chip" data-a="overview">Listen to an overview</button></div>`
+    return `<div class="chips fchips"><button class="chip" data-a="study">Quiz</button><button class="chip" data-a="recapnow">Catch me up</button><button class="chip" data-a="map">Map</button><button class="chip" data-a="overview">Overview</button></div>`
       + (b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(+c.d || 0, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span><i>${pct(b, c)}%</i></button>${bulb(b, i)}</div>`).join('') || say('This book has no list of chapters.'));
   }
   const inOrder = (a, b) => a.s - b.s || a.o - b.o;

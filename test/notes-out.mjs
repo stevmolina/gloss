@@ -3,7 +3,7 @@
 // OLD=<dist folder of an earlier build> also runs that version on the same account.
 import assert from 'node:assert/strict'; import {spawn} from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import {unzipSync, strFromU8} from 'fflate';
-import {notesOut, threads, topics, fileName, namer} from '../web/notes-out.js';
+import {notesOut, threads, topics, fileName, namer} from '../web/notes-out.js'; import {tagsIn} from '../web/thread.js';
 const ok = n => console.log('ok   ' + n), wait = ms => new Promise(r => setTimeout(r, ms));
 
 // Every [[link]] names a file that is there, and a block that is in it.
@@ -96,7 +96,7 @@ assert.equal(fileName(' ..a/b\\c:d*e?f"g<h>i|j#k^l[m]n\u0007. '), 'a b c d e f g
 const next = namer(), long = 'y'.repeat(100), got = [next('Same', 'Ann'), next('same', 'Ben'), next('SAME', 'Ben'), next('Same', 'Ben'), next(long), next(long), next(long, 'Z')];
 assert.deepEqual(got.slice(0, 4), ['Same', 'same (Ben)', 'SAME (Ben) 2', 'Same (Ben) 3']); assert.equal(new Set(got.map(x => x.toLowerCase())).size, got.length); assert.ok(got.every(x => x.length <= 100)); ok('file names are safe, short, never empty and different in more than capitals');
 // The same tag rule as the app's own list: its two lines are read from focus.js and run.
-const src = fs.readFileSync(new URL('../web/focus.js', import.meta.url), 'utf8'), theirs = new Function(src.match(/^const fold = .*$/m)[0] + src.match(/^(?:export )?(const topics = .*)$/m)[1] + 'return topics;')();
+const theirs = k => tagsIn(k.note);
 for (const note of ['#One two #été #E\u0301te #a_b-c', 'no#tag x_#no (#yes) #1 ##double #-no', '', undefined]) assert.deepEqual(topics({note}), theirs({note}), String(note));
 ok('tags are read the same way as in the app');
 
@@ -124,7 +124,7 @@ async function device({w = 393, h = 852, old, share} = {}) {
   await p.goto(U); await p.waitForFunction(() => window.S?.view && window.Who?.user);
   const d = {c, p, errs, ev: (f, a) => p.evaluate(f, a), tap: s => p.tap(s), text: () => p.textContent('#body'),
     calm: async () => { await p.evaluate(async () => { await sync.run(); await sync.run(); }); await p.waitForFunction(() => !sync.st.busy && !sync.waiting() && !sync.st.up && !Object.keys(sync.st.down).length && Object.values(BOOKS()).every(b => !b.away && b.file), null, {timeout: 25000}); },
-    sheet: async () => { await p.evaluate(() => { closeSheet(); if (S.view === 'reader') A.leave(); view('kept'); }); await wait(300); await p.tap('[data-a=out]'); await p.waitForSelector('[data-a=outsave]:enabled'); await wait(200); },
+    sheet: async () => { await p.evaluate(() => { closeSheet(); if (S.view === 'reader') A.leave(); view('kept'); }); await wait(300); if (!await p.isVisible('[data-a=out]')) await p.tap('.keptMore'); await p.tap('[data-a=out]'); await p.waitForSelector('[data-a=outsave]:enabled'); await wait(200); },
     deep: async (...ids) => { for (const id of ids) await p.tap(`#body [data-id="${id}"]`); await wait(300); },
     download: async s => { const [dl] = await Promise.all([p.waitForEvent('download'), p.tap(s)]); return {name: dl.suggestedFilename(), data: fs.readFileSync(await dl.path())}; },
     seen: () => p.evaluate(() => [...document.querySelectorAll('#body button, #body p, #body select')].filter(e => e.checkVisibility() && !e.closest('[hidden]')).map(e => e.textContent.trim())),
@@ -139,7 +139,7 @@ try {
   const sample = async n => { const was = await a.ev(() => { closeSheet(); const was = S.book; if (S.view === 'reader') A.leave(); return was; }); await wait(300); await a.ev(n => A.sample({dataset: {n}}), String(n)); await a.p.waitForFunction(was => S.view === 'reader' && S.book !== was && S.pages > 0 && document.querySelector('#toast').hidden, was); await wait(300); await a.ev(() => closeSheet()); return a.ev(() => S.book); };
   const highlight = async (start, note) => {
     await a.ev(async start => { closeSheet(); const all = await dbx.secsOf(S.book, 999), n = all.findIndex(s => s.text.includes(start)); await goSec(n); const o = text().indexOf(start); go(pageOf(o), false); const s = sents()[sentAt(o)]; light(s.a, s.z); S.lens = null; open('pass', 'compact'); await A.lens({dataset: {k: 'highlight'}}); }, start);
-    if (note) { await a.ev(() => { const k = kept().at(-1); closeSheet(); open('item', 'full', k.id); }); await a.p.fill('#body textarea', note); await wait(200); await a.ev(() => closeSheet()); }
+    if (note) { await a.ev(async note => { const k = kept().at(-1); closeSheet(); k.note = note; await dbx.many([['kept', k.id, k], ...sync.row('kept', k.id)]); }, note); }
   };
   const meditations = await sample(1); await a.ev(() => goSec(4)); await wait(300);
   await highlight(await a.ev(() => sents().map(s => text().slice(s.a, s.z)).find(t => t.length > 80 && t.length < 200).slice(0, 30)), 'Start the day expecting this. #patience');
@@ -150,7 +150,7 @@ try {
   await a.p.fill('#body .askf input', 'Why trust Filby more?'); await a.p.press('#body .askf input', 'Enter'); await a.p.waitForFunction(() => S.t.qa[0]?.done); await wait(300);
   // And a link to the other book, found and kept the way a reader does it.
   await a.ev(() => A.lens({dataset: {k: 'connect'}})); await a.p.waitForSelector('#body [data-a=explainLink]'); await a.tap('#body [data-a=explainLink]'); await a.p.waitForSelector('#body [data-a=keeplink]'); await a.tap('#body [data-a=keeplink]'); await wait(300);
-  assert.equal(await a.ev(() => kept().find(k => k.link)?.link.b), meditations);
+  assert.equal(await a.ev(() => kept().flatMap(k => notes.links(k))[0]?.b), meditations);
 
   await a.sheet();
   let seen = await a.seen(); assert.deepEqual(seen, ['Take 2 highlights from 2 books with you, as linked notes.', 'Save notes', 'What to include', 'Another way to take them', 'What’s inside'], JSON.stringify(seen));

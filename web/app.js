@@ -840,10 +840,11 @@ const A = {
   graphNext() { showGraph(graphState.key,graphState.start+4); },
   graphPrev() { showGraph(graphState.key,graphState.start-4); },
   async graphSource() {
-    const x = graph.nodes.get(graphState.key)?.source;
+    // The graph may be drawn again while the book comes down, so the place is held, not the object.
+    const key = graphState.key, x = graph.nodes.get(key)?.source;
     if (!x || !BOOKS[x.b] || (BOOKS[x.b].away && !await bring(x.b))) return;
     const section = (await db.sec(x.b,x.s))?.text;
-    if (graph?.nodes.get(graphState.key)?.source !== x || S.kind || S.view !== 'kept' || !BOOKS[x.b]) return;
+    if (graphState?.key !== key || S.kind || S.view !== 'kept' || !BOOKS[x.b]) return;
     if (!section || x.a < 0 || x.a >= x.z || x.z > section.length ||
         section.slice(x.a,x.z).replace(/\n/g,' ') !== x.text) return toast('Couldn’t locate this passage in the book');
     S.ret = null;
