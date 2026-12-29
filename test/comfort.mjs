@@ -22,6 +22,8 @@ assert.equal(C.minutesLeft(12000, 1000), 12); assert.equal(C.minutesLeft(12400, 
 assert.deepEqual(C.spot([100, 50, 50], 0), {s: 0, o: 0}); assert.deepEqual(C.spot([100, 50, 50], .5), {s: 1, o: 0}); assert.deepEqual(C.spot([100, 50, 50], .9), {s: 2, o: 30}); assert.deepEqual(C.spot([100, 50, 50], 1), {s: 2, o: 49}); assert.deepEqual(C.spot([100, 0, 100], .5), {s: 2, o: 0}); assert.deepEqual(C.spot([100], 2), {s: 0, o: 99}); ok('a point on the slider is a place in the book');
 assert.deepEqual(C.ticks([0, .2, .2, .5]), [.2, .5]); assert.deepEqual(C.ticks(Array.from({length: 60}, (_, i) => i / 60)), []); ok('chapter ticks, unless there are too many to tell apart');
 
+assert.equal(C.margin(27, 1, 393), 27); assert.equal(C.margin(27, 0, 393), 15); assert.equal(C.margin(24, 0, 375), 14); assert.equal(C.margin(27, 2, 393), 43); assert.equal(C.margin(92, 2, 820), 147); assert.equal(C.margin(100, 2, 420), 100, 'wide is never narrower than normal'); assert.equal(C.margin(24, 2, 300), 30); ok('narrow, normal and wide margins');
+
 // ---------- in a real browser ----------
 const {chromium} = (m => m.default ?? m)(await import(process.env.PW || 'playwright-core')), port = +process.argv[2] || 8910, U = `http://localhost:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-comfort-')), wait = ms => new Promise(r => setTimeout(r, ms));
 const kid = spawn(process.execPath, ['server.mjs'], {env: {...process.env, PORT: port, DATA: dir, AI_KEY: 'none', PASSWORD: 'correct horse battery'}, stdio: ['ignore', 'ignore', 'inherit']});
@@ -113,6 +115,32 @@ try {
   });
   await wait(300); await o.p.touchscreen.tap(196, 340); await wait(1100); const q = await o.p.locator('#scrub').boundingBox();
   assert.equal(await o.p.locator('#scrub .ticks u').count(), 0); await o.p.mouse.click(q.x + q.width * .5, q.y + q.height / 2); await wait(300); assert.ok(await o.ev(() => S.page > 0)); assert.match(await o.p.getAttribute('#scrub', 'aria-valuetext'), /^The only one, (49|50)%$/); ok('a book of one chapter works the same');
+
+  // Looking ahead stays looking ahead.
+  const ahead = await s.ev(async () => { S.ret = {book: S.book, s: S.s, o: S.anchor}; const was = S.ret, pos = {...BOOKS()[S.book].pos}; return {was, pos}; });
+  await o.ev(() => { S.ret = {book: 'one', s: 0, o: 0}; }); const saved = await o.ev(() => ({...BOOKS().one.pos})); await o.p.touchscreen.tap(196, 340); await wait(400); if (!await o.ev(() => S.chrome)) { await o.p.touchscreen.tap(196, 340); await wait(1100); } await o.p.mouse.click(q.x + q.width * .9, q.y + q.height / 2); await wait(500); assert.ok(await o.ev(() => !!S.ret)); assert.deepEqual(await o.ev(() => ({...BOOKS().one.pos})), saved); ok('looking ahead, the slider does not move the saved place');
+
+  // ---------- margins ----------
+  const measure = d => d.ev(() => { const v = n => parseFloat(getComputedStyle(document.querySelector('#dev')).getPropertyValue(n)); return {m: v('--m'), line: v('--P') - 2 * v('--m'), fs: parseFloat(getComputedStyle(document.querySelector('#flow')).fontSize), foot: document.querySelector('#foot').getBoundingClientRect().left}; });
+  for (const [size, normal] of [[[393, 852], 27], [[375, 667], 24], [[820, 1180]], [[1180, 820]], [[1366, 1024]]]) {
+    const d = await device({signed: false, size}); await d.sample(); await d.ev(async () => { await goSec(BOOKS()[S.book].toc.find(c => c.s > 1).s); go(2, false); }); await wait(100);
+    const was = await measure(d); if (normal) assert.equal(was.m, normal);
+    const word = await d.ev(() => S.anchor), still = () => d.ev(w => { const p = pageOf(w); return p >= S.page && p <= lastOn(); }, word);
+    // The side sheet stays open while the margins change.
+    await d.ev(() => open('me', 'half', {p: 'reading'})); await wait(200);
+    const names = () => d.ev(() => [...document.querySelectorAll('[data-a=margins]')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
+    assert.deepEqual(await names(), ['Narrow', 'Normal*', 'Wide']);
+    const at = {};
+    for (const [k, n] of [['wide', 2], ['narrow', 0], ['normal', 1], ['wide', 2]]) { await d.tap(`[data-a=margins][data-n="${n}"]`); await wait(150); at[k] = await measure(d); assert.ok(await still(), size + ' ' + k + ' keeps the words'); }
+    assert.ok(at.narrow.m < was.m && at.narrow.m >= 14 && at.wide.m > was.m && at.normal.m === was.m, size + ' ' + JSON.stringify([was.m, at.narrow.m, at.wide.m]));
+    assert.ok(at.wide.line / at.wide.fs <= 36 && at.normal.line / at.normal.fs <= 36, size + ' readable');
+    assert.ok(Math.abs(at.wide.foot - at.wide.m) <= 1, 'the footer lines up with the text');
+    assert.deepEqual(await names(), ['Narrow', 'Normal', 'Wide*']); await d.ev(() => closeSheet()); await wait(100); assert.ok(await still());
+    await d.p.reload(); await d.load(); await d.ev(async () => { await A.open({dataset: {id: Object.keys(BOOKS())[0]}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet(); }); await wait(300); assert.equal((await measure(d)).m, at.wide.m);
+    assert.equal(await d.ev(async () => JSON.stringify(await dbx.get('kv', 'set') || {}).includes('margin')), false);
+    await d.c.close();
+  }
+  ok('margins change on every size, keep the words, stay readable and are remembered on this device only');
 
   assert.deepEqual(errs, []);
   console.log(`comfort: ${count} checks passed`);

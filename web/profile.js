@@ -83,9 +83,10 @@ export function profile({S, I, IC, chev, prefs, personal, signIn, reason, line, 
   }
 
   function readingPage() {
-    const {look} = prefs();
+    const {look, margins} = prefs();
     return `<h3>Reading</h3>
       ${row('Look', look, 'data-a="look"')}
+      ${margins}
       ${voiceRow()}
       <p class="lbl over">Pause at the end of a chapter</p>
       ${seg('pauseEnd', [[0, 'No'], [1, 'Yes']], S.pauseEnd)}`;

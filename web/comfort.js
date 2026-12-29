@@ -1,4 +1,4 @@
-// Reading comfort: the light that follows the system, the time left in a chapter and the slider for the whole book.
+// Reading comfort: the light that follows the system, the time left in a chapter, the slider for the whole book and page margins.
 // Everything chosen here is for this device only and never syncs: older apps refuse values they do not know, and light depends on the device.
 // No imports, so the arithmetic can be tested without a browser. Everything else is handed in by setup().
 
@@ -45,7 +45,15 @@ export function ticks(places) {
   return l.length > 30 ? [] : l;
 }
 
-export function setup({S, $, dev, esc, looks, blocked, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn}) {
+// ---------- margins ----------
+// `normal` is what the window asks for by itself, `page` the width of one page. Never under 14px, and wide leaves a line of 240px.
+export function margin(normal, k, page) {
+  if (k !== 0 && k !== 2) return normal;
+  const m = k ? Math.max(normal, Math.min(Math.round(normal * 1.6), Math.floor((page - 240) / 2))) : Math.round(normal * .55);
+  return Math.max(14, m);
+}
+
+export function setup({S, $, dev, esc, looks, blocked, relayout, repaint, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn}) {
   let state = {};
   try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -113,7 +121,14 @@ export function setup({S, $, dev, esc, looks, blocked, B, frac, chapIx, seen: on
     turn(d);
   });
 
+  const margins = () => state.margins === 0 || state.margins === 2 ? state.margins : 1;
+
   return {
+    A: {
+      margins(e) { state.margins = +e.dataset.n; save(); relayout(); repaint(); }
+    },
+    margin: (normal, page) => margin(normal, margins(), page),
+    marginRow: () => `<p class="lbl over">Margins</p><div class="seg">${['Narrow', 'Normal', 'Wide'].map((n, i) => `<button data-a="margins" data-n="${i}" aria-pressed="${margins() === i}">${n}</button>`).join('')}</div>`,
     slider, aim, release,
     spoil,
     // He turned on from the page `key`. `chars` counts what was on it.

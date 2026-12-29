@@ -9,3 +9,6 @@
 #scrub .sl span{color:var(--soft);font-variant-numeric:tabular-nums}
 [data-look=ink] #scrub .sl{border-radius:0}
 [data-look=ink] #scrub .sl b{width:auto;height:auto;margin:0}
+/* Margins are for the text and the footer under it. The controls stay where the window puts them. */
+.room #top{padding-left:calc(var(--mn) - 12px);padding-right:calc(var(--mn) - 12px)}
+.room #bar{padding-left:var(--mn);padding-right:var(--mn)}
