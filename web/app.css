@@ -661,7 +661,7 @@ svg.sm{width:20px;height:20px}
 .lv:has(>.lb>.deeper[aria-expanded=true])>.lb{position:sticky;top:-9px;z-index:2;background:var(--slip);margin:4px -4px 0;padding:8px 4px}.pd .lv>.lb,.qa .lv>.lb{position:static!important;padding:0!important}
 
 /* ---------- contents: search, highlights, bookmarks ---------- */
-.fhead{padding:2px 22px 0}.fhead h3{margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.fhead .askf{margin-top:10px}.fhead .seg{margin:10px 0 2px}
+.fhead{padding:2px 22px 6px}.fhead h3{margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.fhead .askf{margin-top:10px}.fhead .seg{margin:10px 0 2px}
 .fsearch input{font-size:16.5px}.fsearch .fx{visibility:hidden}.fsearch.has .fx{visibility:visible}
 /* The sheet keeps its height while the lists and the results change. */
 #fbody{min-height:calc(var(--H)*.6)}
@@ -670,8 +670,8 @@ svg.sm{width:20px;height:20px}
 .li.fr{min-height:52px;text-align:left}.fline,.fhid{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}.fhid{font-size:15px;font-weight:600;color:var(--acc)}.fline mark{background:var(--mark);color:var(--markink);border-radius:2px}
 .li.fh{align-items:flex-start;text-align:left;padding:12px 0}.fh>span{flex:1;min-width:0;overflow-wrap:anywhere}.fq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:16.5px;line-height:1.45}.fh .fnote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);font-weight:600}
 [data-look=ink] .fline mark{border-radius:0}
-.duo #sheet:not([data-snap=compact]) .fhead{padding:2px max(36px,calc((var(--P) - 580px)/2)) 0}
-.room #sheet[data-snap=screen] .fhead{padding:2px max(40px,calc((var(--W) - 680px)/2)) 0}.room #sheet[data-snap=screen] .fhead>*{max-width:600px}
+.duo #sheet:not([data-snap=compact]) .fhead{padding:2px max(36px,calc((var(--P) - 580px)/2)) 6px}
+.room #sheet[data-snap=screen] .fhead{padding:2px max(40px,calc((var(--W) - 680px)/2)) 6px}.room #sheet[data-snap=screen] .fhead>*{max-width:600px}
 /* The way back after a jump from the contents: in the margin above the text, so it covers no words, footer or controls. */
 #was{position:absolute;z-index:5;left:50%;transform:translateX(-50%);top:calc(var(--st) - 5px);min-height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;font-size:14.5px;white-space:nowrap;animation:in-was .25s both}
 @keyframes in-was{from{opacity:0}}
