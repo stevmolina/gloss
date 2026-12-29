@@ -1,6 +1,6 @@
 // Stands in for the model on the simulator check: a first sentence, a pause, then the rest. Usage: node test/fake-ai.mjs [pause in ms] [demo] (port 9090)
 // With `demo` the answers are written by hand for one sentence of The Time Machine ("Had Filby shown the model..."), for screenshots and the recording.
-import http from 'node:http'; import {learned} from './learn-ai.mjs'; const say = t => `data: ${JSON.stringify({choices: [{delta: {content: t}}]})}\n\n`, [pause = 6000, demo] = process.argv.slice(2);
+import http from 'node:http'; import {learned} from './learn-ai.mjs'; import {ART} from './scene-art.mjs'; const say = t => `data: ${JSON.stringify({choices: [{delta: {content: t}}]})}\n\n`, [pause = 6000, demo] = process.argv.slice(2);
 const J = JSON.stringify, DEMO = [[/Explain what this means/, 'The guests doubt the messenger, not the machine. Filby is plain and easy to read, so the same proof from him would have been believed. The Time Traveller is known for clever tricks, so even real evidence looks like another one.\n---\nWho is Filby?\nWhy don’t they trust the Time Traveller?'],
   [/bright twelve-year-old/, 'Filby is simple and honest, so his friends would believe him. The Time Traveller is always playing clever games. So when he says something true, his friends still think it is a trick.'], [/everyday example/, 'Your friend who loves pranks calls to say there is a deer in the kitchen. You laugh and stay on the sofa. If your most serious friend had called, you would already be running.'],
   [/Translate each numbered/, '1| Si Filby hubiera mostrado el modelo y explicado el asunto con las palabras del Viajero del Tiempo, le habríamos mostrado mucho menos escepticismo.\n2| Porque habríamos percibido sus motivos: hasta un carnicero podía entender a Filby.\n3| Pero el Viajero del Tiempo tenía más de un toque de capricho entre sus rasgos, y desconfiábamos de él.'],
@@ -10,6 +10,8 @@ const J = JSON.stringify, DEMO = [[/Explain what this means/, 'The guests doubt 
 http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; const data = JSON.parse(b);
   const long = demo && typeof data.messages[1].content === 'string' && learned(data.messages[0].content, data.messages[1].content);
   if (long) { r.writeHead(200, {'content-type': 'text/event-stream'}); await new Promise(f => setTimeout(f, +pause * 2)); if (typeof long === 'string') for (const w of long.match(/\S+\s*/g)) { r.write(say(w)); await new Promise(f => setTimeout(f, 12)); } else { const all = J(long); for (let i = 0; i < all.length; i += 60) { r.write(say(all.slice(i, i + 60))); await new Promise(f => setTimeout(f, 10)); } } return r.end('data: [DONE]\n\n'); }
+  // A drawn scene: the same drawing every time, made by hand for the first pages of The Time Machine.
+  if (data.response_format?.json_schema?.schema?.properties?.svg) { r.writeHead(200, {'content-type': 'text/event-stream'}); return r.end(say(J({svg: ART, caption: 'By the fire, the host explains his idea while three guests sit back with their drinks.', none: false})) + 'data: [DONE]\n\n'); }
   if (data.response_format?.json_schema?.schema?.properties?.claims) {
     const {passages} = JSON.parse(data.messages[1].content);
     const claims = passages.map(({number,text}) => ({
