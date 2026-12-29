@@ -72,6 +72,11 @@ async function check(w,h) {
     const [x,y]=MAP.map.where(n.key);
     return MAP.map.at(x+35,y)===n;
   })), 'each sample passage still has a card, not just a dot');
+  assert.ok(await ev(()=>MAP.plan.books.every((b,i,books)=>{
+    const cy=b.y+b.offset;
+    return books.slice(i+1).every(other=>
+      Math.hypot(b.x-other.x,cy-other.y-other.offset)>=b.r+other.r+60);
+  })), 'the sample book circles have clear space between them');
   const state = () => ev(()=>MAP.plan.ordered.map(n=>[n.key,n.x,n.y]));
   const spot = key => ev(k=>{
     const r=document.querySelector('#kept canvas').getBoundingClientRect();
