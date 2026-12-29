@@ -20,7 +20,7 @@ export function setup({S, $, $$, I, IC, chev, dev, books, frac, open, put, grow,
     const f = percent(b), now = meta.status(b, f), shelves = meta.onShelves(b.id), id = b.id;
     const away = b.away ? '. Not on this device yet. It downloads when you open it.' : '';
     const remove = (all, words) => `<button class="quiet wide rm" data-a="rm" data-id="${id}"${all ? ' data-all="1"' : ''}>${words}</button>`;
-    return `<div class="bk">${cover(b, 'width:112px;flex:none')}<div><h3>${esc(b.t)}</h3><p class="muted">${esc(b.a)}<br>${f >= 99 ? 'Finished' : f > 0 ? f + '% read' : 'Not started'}${away}</p></div></div>
+    return `<div class="bk">${cover(b, 'width:112px;flex:none')}<div><h3>${esc(b.t)}</h3><p class="muted">${esc(b.a)}<br>${meta.said(b, f)}${away}</p></div></div>
       ${b.d ? `<button class="say bkd" data-a="bkmore" aria-expanded="false">${esc(b.d)}</button>` : ''}
       <button class="btn bkgo" data-a="open" data-id="${id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button>
       <div class="seg states" role="group" aria-label="Where you are with it">${Object.entries(meta.LABELS).map(([v, n]) => `<button data-a="bkstate" data-v="${v}" aria-pressed="${now === v}">${n}</button>`).join('')}</div>
