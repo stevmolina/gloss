@@ -208,7 +208,7 @@ final class GlossUITests: XCTestCase {
         }
         shot("13-dark-library")
         read.tap()
-        see("in this chapter", within: 20); sleep(2)
+        see("pages left", within: 20); sleep(2) // A first page has "About this chapter" next to it.
         if button("Just read").exists { button("Just read").tap(); sleep(1) }
         at(0.5, 0.4).tap(); sleep(1); shot("14-dark-controls")
         button("Listen").tap(); sleep(3); shot("15-listening")
@@ -337,7 +337,7 @@ final class GlossUITests: XCTestCase {
 
     private func openAnyBook() {
         for t in ["Continue reading", "Start reading", "The Time Machine"] where button(t).exists { button(t).tap(); break }
-        see("in this chapter", within: 20); sleep(2)
+        see("pages left", within: 20); sleep(2) // A first page has "About this chapter" next to it.
         if button("Just read").exists { button("Just read").tap(); sleep(1) }
     }
 }
