@@ -19,6 +19,8 @@ export const put = async (n, k, v) => { const x = await pack(v); return run(n, '
 export const del = (n, k) => run(n, 'readwrite', s => { s.delete(k); });
 // Several changes that must all be saved, or none of them. No value means delete.
 export async function many(l) { if (!l.length) return; const w = await Promise.all(l.map(async ([n, k, v]) => [n, k, await pack(v)])); await opened; return new Promise((ok, no) => { const t = db.transaction([...new Set(w.map(x => x[0]))], 'readwrite'); for (const [n, k, v] of w) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(fail(t)); }); }
+// Everything in this library, when its account is deleted and the person asked for that.
+export async function wipe() { await opened; return new Promise((ok, no) => { const t = db.transaction(NAMES, 'readwrite'); for (const n of NAMES) t.objectStore(n).clear(); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(fail(t)); }); }
 // Everything whose key starts with p, as [the rest of the key, value]. Pictures come as bytes.
 export async function under(n, p) { await opened; return new Promise((ok, no) => { const t = db.transaction(n), s = t.objectStore(n), k = s.getAllKeys(prefix(p)), v = s.getAll(prefix(p)); t.oncomplete = () => ok(k.result.map((x, i) => [x.slice(p.length), v.result[i]])); t.onerror = t.onabort = () => no(fail(t)); }); }
 export const names = n => run(n, 'readonly', s => s.getAllKeys());

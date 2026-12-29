@@ -144,7 +144,7 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500, cors(req)); res.end(); });
   if (await acct.handle(req, res, u, from(req))) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-  let k = u.pathname === '/' ? '/index.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
+  let k = u.pathname === '/' ? '/index.html' : /^\/(privacy|support)$/.test(u.pathname) ? u.pathname + '.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
   let {b, br, tag} = f;
 
 

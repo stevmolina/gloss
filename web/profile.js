@@ -1,9 +1,10 @@
 // Profile and the screens behind its rows: Sync, Answers, Reading, Data and About. Signing in and the state of sync are in me.js.
 import {esc} from './covers.js';
-import {Who} from './where.js';
+import {Who, server} from './where.js';
 import * as sync from './sync.js';
 import {st} from './sync.js';
 import {signedIn} from './plan-sheet.js';
+import {SHARED} from './leave.js';
 
 export const size = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -14,7 +15,7 @@ function ago(t) {
   return !t ? 'Not yet' : m < 1 ? 'Just now' : m < 60 ? plural(m, 'minute') + ' ago' : m < 1440 ? plural(Math.floor(m / 60), 'hour') + ' ago' : plural(Math.floor(m / 1440), 'day') + ' ago';
 }
 
-export function profile({S, I, IC, chev, prefs, personal, signIn, reason, line}) {
+export function profile({S, I, IC, chev, prefs, personal, signIn, reason, line, more}) {
   let used; // What Gloss takes up on this device, when the browser says.
   const measure = async () => { const e = await navigator.storage?.estimate?.(); if (e?.usage === undefined || e.usage === used) return false; used = e.usage; return true; };
 
@@ -45,7 +46,8 @@ export function profile({S, I, IC, chev, prefs, personal, signIn, reason, line})
         ${row('Data', u ? size(u.stored) : used === undefined ? '' : size(used), page('data'))}
         ${row('About', '', page('about'))}
       </div>
-      ${u ? '<button class="quiet wide" data-a="out2">Sign out</button><p class="muted note">If you sign out, your books and notes stay on this device.</p>' : ''}`;
+      ${u ? '<button class="quiet wide" data-a="out2">Sign out</button><p class="muted note">If you sign out, your books and notes stay on this device.</p>' : ''}
+      ${!u ? '' : u.owner ? `<p class="muted note">${SHARED}</p>` : '<button class="next other" data-a="delaccount">Delete account</button>'}`;
   }
 
   function syncPage() {
@@ -94,17 +96,23 @@ export function profile({S, I, IC, chev, prefs, personal, signIn, reason, line})
     return `<h3>Data</h3>
       ${u ? row('Books and notes', u.owner ? `${size(u.stored)}, no limit` : `${size(u.stored)} of ${size(u.room)}`, '', 'In your account') : '<p class="muted what">Your books and notes are kept on this device.</p>'}
       ${used === undefined ? '' : row('This device', size(used), '', 'Used by Gloss')}
-      <!-- Download my data goes here. -->`;
+      ${row('Download my data', '', 'data-a="takeout"')}`;
   }
+
+  // Pages of the Gloss this library is kept on. They open outside the app.
+  const link = (name, path) => `<a class="li go" href="${esc(server())}${path}" target="_blank" rel="noopener"><span><b>${name}</b></span><i>${chev}</i></a>`;
 
   const aboutPage = () => `<h3>About</h3>
     <ul class="tk"><li>Hold a sentence to ask about it.</li><li>Tap the middle of a page for the controls.</li><li>Tap the left or right edge to turn the page.</li></ul>
+    ${link('Help', '/support')}
+    ${link('Privacy', '/privacy')}
     ${row('Version', esc(__VERSION__))}`;
 
-  const PAGES = {sync: syncPage, answers: answersPage, reading: readingPage, data: dataPage, about: aboutPage};
+  const PAGES = {sync: syncPage, answers: answersPage, reading: readingPage, data: dataPage, about: aboutPage, ...more};
+  // These are about an account, so without one there is only Profile.
+  const NEEDS = ['sync', 'delete', 'delete2'];
   return {back, measure, html() {
-    // Sync is about an account, so without one there is only Profile.
     const k = S.arg?.p, f = PAGES[k];
-    return f && (Who.user || k !== 'sync') ? back() + f() : root();
+    return f && (Who.user && !(Who.user.owner && k.startsWith('delete')) || !NEEDS.includes(k)) ? back() + f() : root();
   }};
 }

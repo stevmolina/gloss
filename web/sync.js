@@ -91,7 +91,7 @@ let later = false; async function batch(skip) { const l = [], ops = []; let size
     if (e.by !== TAB && (await db.get('kv', QK(key)))?.n !== e.n) { later = true; continue; /* The other window is still saving it. */ }
     if (!e.del) { v = await OUT[k]?.(id, e.by === TAB ? HERE : SAVED); if (!v || Q.get(key) !== e) { if (!v && Q.get(key) === e) ops.push(drop(key)); continue; } } const s = v ? JSON.stringify(v).length : 0; if (s > (MOST[k] || 2.9e5)) { ops.push(drop(key)); console.warn('too large to sync', k); continue; } size += s; l.push({key, n: e.n, c: {k, id, base: e.base, t: e.t, add: e.add, v}}); } if (ops.length) await db.many(ops); return l; }
 async function round(last) {
-  let a = st.acct; if (!a?.on) return; const saved = await db.get('kv', 'acct'); if (saved?.id === a.id) { if (saved.cursor > a.cursor) a.cursor = saved.cursor; a.dev = saved.dev; a.tick = saved.tick; a.all = saved.all; }
+  let a = st.acct; if (!a?.on) return; const saved = await db.get('kv', 'acct'); if (!saved) return; /* Deleted in another window. */ if (saved.id === a.id) { if (saved.cursor > a.cursor) a.cursor = saved.cursor; a.dev = saved.dev; a.tick = saved.tick; a.all = saved.all; }
   // `all` is how far a version that knows every kind has read. An older one moves `cursor` on past what it can't use and leaves `all` behind, so that is asked for again.
   a.cursor = Math.min(a.cursor, a.all ?? 0); if (replay !== null) a.cursor = Math.min(a.cursor, replay); a.dev ||= crypto.randomUUID(); for (const [k, e] of [...await db.under('kv', 'q:'), ...await db.under('kv', 'qm:')]) if (!Q.has(k)) Q.set(k, e); await resend(a); if (!a.merged) await everything();
   const skip = new Set(); let late = [], since = a.cursor; st.err = ''; for (;;) {
@@ -100,7 +100,7 @@ async function round(last) {
     const ops = [], lost = [], ok = [], off = [], was = []; r.done.forEach((d, i) => { const {key, n, c} = sent[i], e = Q.get(key), same = e?.n === n; if (d.full) { skip.add(key); st.err = 'storage'; return; } if (d.bad && c.k === 'meta') { skip.add(key); return; /* An older server answered. It waits. */ } if (d.rev !== undefined) { was.push([key, R.get(key)]); R.set(key, d.rev); ops.push(['kv', 'r:' + key, d.rev]); ok.push({k: c.k, id: c.id, rev: d.rev, v: c.v}); if (e && !same) { e.base = d.rev; ops.push(...rows([key])); } } else if (d.lost) lost.push(d.lost); if (same) { ops.push(drop(key)); off.push([key, null, n]); } });
     const all = [...late.splice(0), ...lost, ...r.items], x = take(all, late), end = r.items.at(-1)?.rev || since, more = r.more || waiting() > skip.size && sent.length > 0; since = Math.max(since, end); const cursor = late.length && more ? Math.min(...late.map(i => i.rev)) - 1 : since, next = {cursor, all: cursor, tick: r.tick, ...(more ? {} : {at: Date.now()})};
     // Only what is really saved counts as seen. If this device is full, the same things come again next time.
-    try { await db.many([...ops, ...x.ops, ['kv', 'acct', {...a, ...next}]]); } catch (e) { for (const [k, v] of [...was, ...x.seen].reverse()) v === undefined ? R.delete(k) : R.set(k, v); throw e; } Object.assign(a, next); for (const id of x.gone) await db.dropBook(id); tell({q: off, items: [...ok, ...all.filter(i => 'v' in i)], at: a.at}); if (!more) { replay = null; break; } L.changed({});
+    try { await db.many([...ops, ...x.ops, ['kv', 'acct', {...a, ...next}]]); } catch (e) { for (const [k, v] of [...was, ...x.seen].reverse()) v === undefined ? R.delete(k) : R.set(k, v); throw e; } Object.assign(a, next); for (const id of x.gone) await db.dropBook(id); tell({q: off, items: [...ok, ...all.filter(i => 'v' in i)], at: a.at}); if (!more) { replay = null; flag('deleting', null); break; } L.changed({});
   }
 }
 let going = null, again = false, retry; export function run(last) {
@@ -136,14 +136,46 @@ export async function remove(id, all) { const b = books()[id]; if (!all && st.ac
 
 // ---------- signing in and out ----------
 const flag = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { return null; } };
-async function ended() { if (!st.acct?.on) return; if (N()) token('').catch(() => {}); st.acct.on = 0; st.ended = true; Who.user = null; await save(); tell({who: 1}); L.who(); }
+async function ended() { if (erasing || !st.acct?.on || !await db.get('kv', 'acct') || !st.acct) return; if (flag('deleting') === st.acct.id) return detach(false, 'lost'); if (N()) token('').catch(() => {}); st.acct.on = 0; st.ended = true; Who.user = null; await save(); tell({who: 1}); L.who(); }
 // Each library on this device belongs to one account. The first account takes the books that are here. Another account gets a library of its own, so nothing is mixed.
 async function enter(u, kinds) {
   const a = st.acct, mine = x => x && (x.id === u.acct || x.where === server() && x.id.endsWith('.owner') && u.acct.endsWith('.owner'));
-  if (a && !mine(a)) { let name = 'gloss-' + u.acct; if (db.NAME !== 'gloss' && mine(await db.other('gloss', 'acct'))) name = 'gloss'; flag('db', name === 'gloss' ? null : name); if ((flag('db') || 'gloss') !== name) throw Object.assign(new Error('storage'), {code: 'failed'}); flag('moved', '1'); location.reload(); return new Promise(() => {}); }
+  // A library that was emptied with its account gives way to the first one, when that is this person's.
+  if (a ? !mine(a) : db.NAME !== 'gloss' && !Object.keys(books()).length && !L.kept().length && mine(await db.other('gloss', 'acct'))) { let name = 'gloss-' + u.acct; if (db.NAME !== 'gloss' && mine(await db.other('gloss', 'acct'))) name = 'gloss'; flag('db', name === 'gloss' ? null : name); if ((flag('db') || 'gloss') !== name) throw Object.assign(new Error('storage'), {code: 'failed'}); flag('moved', '1'); location.reload(); return new Promise(() => {}); }
   // The same owner on a server that started again from nothing: everything here goes up again.
   if (a && a.id !== u.acct) { const old = [...R.keys()].map(k => ['kv', 'r:' + k, undefined]); R.clear(); for (const e of Q.values()) e.base = 0; Object.assign(a, {cursor: 0, all: 0, merged: 0, tick: ''}); await db.many(old); }
   const fresh = !a?.on || a.id !== u.acct, learnt = kinds.includes('meta') && !a?.kinds?.includes('meta'); st.acct = Object.assign(a || {cursor: 0, merged: 0}, {id: u.acct, where: server(), user: u, kinds, on: 1}); st.ended = false; Who.user = u; await save(); L.who(); if (fresh) { tell({who: 1}); run(); } else if (learnt) soon();
+}
+// Deleting the account. The server goes first: nothing here changes unless it says the account is gone. `deleting` stays noted while no
+// answer has come, so that being signed out later lets go of the account and removes nothing.
+let erasing = false;
+export const deleted = () => { const how = flag('deleted'); if (how) flag('deleted', null); return how; };
+export async function erase(remove, before) {
+  const id = st.acct.id, again = flag('deleting') === id; erasing = true; flag('deleting', id);
+  try {
+    return await alone('gloss-sync-', async () => { // No round of sync runs meanwhile, here or in another window.
+      try { await post('/api/account/delete', {confirm: id}); } catch (e) {
+        if (e.code !== 'out') { if (['shared', 'confirm', 'origin'].includes(e.code)) flag('deleting', null); throw e; }
+        if (again) return detach(false, 'lost');
+        flag('deleting', null); erasing = false; await ended(); return 'out';
+      }
+      await before?.(); return detach(remove, remove ? 'remove' : 'keep');
+    }, true);
+  } finally { erasing = false; }
+}
+// This library stops being an account's. It stays as a plain one that the next sign-in takes in, or it is emptied. Then the app starts again.
+async function detach(remove, how) {
+  turn++; st.acct = null; Q.clear(); R.clear(); Who.user = null; useToken(''); if (N()) await N().token(server(), '').catch(() => {});
+  if (remove) {
+    for (const id in books()) delete books()[id]; L.kept().length = 0; await db.wipe();
+    for (const k of ['readLocal', 'moved', 'leaving', 'libview']) flag(k, null); await globalThis.caches?.delete('shared').catch(() => {});
+  } else {
+    const ops = [['kv', 'acct']]; for (const p of ['q:', 'qm:', 'r:']) for (const [k] of await db.under('kv', p)) ops.push(['kv', p + k]);
+    // A book that was only on the shelf keeps its place and answers. Opening its file again fills it.
+    for (const b of Object.values(books())) { if (b.away) b.off = 1; b.file = 0; ops.push(['books', b.id, b]); }
+    await db.many(ops);
+  }
+  flag('deleting', null); flag('deleted', how); tell({wiped: 1}); location.reload(); return new Promise(() => {});
 }
 let leaving = null; const N = () => L.native;
 const here = () => server() || '/', left = () => flag('leaving') === here() ? finish() : void finish().catch(() => {}); // Only this server can hold up signing in to it. Another one hears of it when it can.
@@ -171,7 +203,7 @@ async function unknown(a) {
 }
 export async function start(lib) {
   L = lib; const [a, q, r, qm] = await Promise.all([db.get('kv', 'acct'), db.under('kv', 'q:'), db.under('kv', 'r:'), db.under('kv', 'qm:')]); st.acct = a || null; for (const [k, v] of [...q, ...qm]) if (!Q.has(k)) Q.set(k, v); for (const [k, v] of r) R.set(k, v); await unknown(a); if (N() && flag('leaving') !== here()) useToken(await N().token(server()).catch(() => '')); if (a?.on) Who.user = a.user;
-  cross?.addEventListener('message', async ({data: m}) => { for (const [k, e, was] of [...m.q || [], ...m.mq || []]) if (e) Q.set(k, e); else if (Q.get(k)?.n === was) Q.delete(k); for (const id of [m.book, ...(m.items || []).map(i => i.k === 'book' && i.v && !books()[i.id] && i.id)]) if (id) { const b = await db.get('books', id); if (b) { freeCover(id); books()[id] = meta.show(b); L.filled(id); } } for (const [id, v] of m.meta || []) { meta.set(id, v && meta.read(id, v)); meta.show(books()[id.slice(0, 16)]); L.changed({lib: 1, meta: 1}); } if (m.gone && books()[m.gone]) { L.gone(m.gone); delete books()[m.gone]; meta.forget(m.gone); L.changed({lib: 1}); } if (m.now) { const x = {ops: [], gone: [], dirty: new Set()}; for (const i of m.now) DO[i.k](i.id, i.v, x); if (x.set) L.set.put(x.set); L.changed(x); } if (m.items) take(m.items); if (m.at && st.acct) st.acct.at = m.at; if (m.who) { st.acct = await db.get('kv', 'acct') || null; Who.user = st.acct?.on ? st.acct.user : null; L.who(); } L.changed({}); });
+  cross?.addEventListener('message', async ({data: m}) => { if (m.wiped) return location.reload(); for (const [k, e, was] of [...m.q || [], ...m.mq || []]) if (e) Q.set(k, e); else if (Q.get(k)?.n === was) Q.delete(k); for (const id of [m.book, ...(m.items || []).map(i => i.k === 'book' && i.v && !books()[i.id] && i.id)]) if (id) { const b = await db.get('books', id); if (b) { freeCover(id); books()[id] = meta.show(b); L.filled(id); } } for (const [id, v] of m.meta || []) { meta.set(id, v && meta.read(id, v)); meta.show(books()[id.slice(0, 16)]); L.changed({lib: 1, meta: 1}); } if (m.gone && books()[m.gone]) { L.gone(m.gone); delete books()[m.gone]; meta.forget(m.gone); L.changed({lib: 1}); } if (m.now) { const x = {ops: [], gone: [], dirty: new Set()}; for (const i of m.now) DO[i.k](i.id, i.v, x); if (x.set) L.set.put(x.set); L.changed(x); } if (m.items) take(m.items); if (m.at && st.acct) st.acct.at = m.at; if (m.who) { st.acct = await db.get('kv', 'acct') || null; Who.user = st.acct?.on ? st.acct.user : null; L.who(); } L.changed({}); });
   const wake = async () => { failed.clear(); if (!st.info || flag('leaving') || [...Q.keys()].some(held)) await refresh(); if (st.acct?.on) run(); }; addEventListener('offline', () => L.changed({})); addEventListener('online', wake); document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); else if (Q.size && st.acct?.on) { L.flush(); run(true); } }); addEventListener('pageshow', e => e.persisted && wake()); setInterval(() => { if (!document.hidden && st.acct?.on) run(); }, 180000);
   if (a || navigator.onLine === false) { st.ready = true; L.who(); }
   if (!await refresh()) { st.ready = true; L.who(); }

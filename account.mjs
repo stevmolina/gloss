@@ -57,7 +57,8 @@ export function accounts({env, app: APP, head, cors}) {
   }
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
   const stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
-  const me = u => ({gloss: 1, kinds: NEWER, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
+  const account = id => INSTANCE.slice(0, 16) + '.' + id;
+  const me = u => ({gloss: 1, kinds: NEWER, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: account(u.id), name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
 
   // ---------- signing in ----------
   function person({email, name, sub}) {
@@ -82,9 +83,25 @@ export function accounts({env, app: APP, head, cors}) {
     back(res, app, 'signedin=1', [off, cookie(req, NAME(req), session(w), 34560000)]);
   }
   // The app trades its code here. Without the verifier that only the app holds, the code is worth nothing, and one try uses it up.
-  function forApp(p) { const c = q('DELETE FROM codes WHERE hash = ? RETURNING *').get(sha(String(p.code || ''))); if (!c || Date.now() - c.made > 2 * MIN || !same(s256(String(p.verifier || '')), c.app)) throw bad('expired', 401); return session(JSON.parse(c.who)); }
+  function forApp(p) { const c = q('DELETE FROM codes WHERE hash = ? RETURNING *').get(sha(String(p.code || ''))); if (!c || Date.now() - c.made > 2 * MIN || !same(s256(String(p.verifier || '')), c.app)) throw bad('expired', 401); const w = JSON.parse(c.who); return tx(() => { if (!exists(w.user)) throw bad('expired', 401); return session(w); }); }
   const tries = new Map(); let all = 0; setInterval(() => { tries.clear(); all = 0; }, 10 * MIN).unref();
   function password(p, ip) { if (!PW) throw bad('password', 404); if ((tries.get(ip) || 0) >= (all < 200 ? 10 : 1)) throw bad('slow', 429); if (!same(String(p.password || ''), PW)) { tries.set(ip, (tries.get(ip) || 0) + 1); all++; throw bad('password', 401); } q('INSERT OR IGNORE INTO users(id, made) VALUES(\'owner\', ?)').run(Date.now()); return session({user: 'owner', proof: pwProof}); }
+
+  // ---------- deleting an account ----------
+  // One library is shared by every owner sign-in and the server password, so no sign-in can erase it. Whoever runs the server can: see the README.
+  const exists = u => !!q('SELECT 1 FROM users WHERE id = ?').get(u);
+  // Everything that carries the account's id goes, whatever its kind, in one step. The files on disk go after it.
+  function erase(u) {
+    const files = tx(() => {
+      const list = q("SELECT id FROM files WHERE user = ?1 UNION SELECT id FROM parts WHERE user = ?1 UNION SELECT id FROM items WHERE user = ?1 AND kind = 'book'").all(u).map(r => disk(u, r.id));
+      list.push(...q('SELECT id, sha FROM parts WHERE user = ?').all(u).map(p => disk(u, p.id, p.sha)));
+      for (const t of ['items', 'files', 'parts', 'devices', 'sessions']) q(`DELETE FROM ${t} WHERE user = ?`).run(u);
+      q("DELETE FROM codes WHERE json_extract(who, '$.user') = ?").run(u); q('DELETE FROM uses WHERE who = ?').run(u); q('DELETE FROM users WHERE id = ?').run(u);
+      return list;
+    });
+    // The account is gone by now. A file that will not go has no owner, and tidy removes it later.
+    for (const f of files) try { fs.rmSync(f, {force: true}); } catch (e) { console.log('delete', e.code); }
+  }
 
   // ---------- keeping devices the same ----------
   const item = (u, k, id) => q('SELECT rev, t, v FROM items WHERE user = ? AND kind = ? AND id = ?').get(u, k, id), show = (k, id, x) => ({k, id, rev: x.rev, t: x.t, v: x.v === null ? null : JSON.parse(x.v)});
@@ -127,7 +144,9 @@ export function accounts({env, app: APP, head, cors}) {
   }
   async function piece(u, id, s, at, b) {
     const p = q('SELECT size FROM parts WHERE user = ? AND id = ? AND sha = ?').get(u.id, id, s); if (!p) throw bad('start', 409); const f = disk(u.id, id, s), have = sizeOf(f); if (at !== have) throw bad('at', 409, {at: have}); if (!b.length && have < p.size || at + b.length > p.size) throw bad('size');
-    const h = await fs.promises.open(f, fs.constants.O_RDWR | fs.constants.O_CREAT, 0o600); try { await h.write(b, 0, b.length, at); await h.datasync(); } finally { await h.close(); } if (at + b.length < p.size) return {at: at + b.length};
+    const h = await fs.promises.open(f, fs.constants.O_RDWR | fs.constants.O_CREAT, 0o600); try { await h.write(b, 0, b.length, at); await h.datasync(); } finally { await h.close(); }
+    if (!exists(u.id)) { fs.rmSync(f, {force: true}); throw bad('out', 401); } // Deleted while this piece was written.
+    if (at + b.length < p.size) return {at: at + b.length};
     const x = crypto.createHash('sha256'); await pipeline(fs.createReadStream(f), x); if (x.digest('hex') !== s) { gone([f]); throw bad('damaged', 422); }
     const rev = tx(() => { if (!item(u.id, 'book', id)?.v) return 0; fs.renameSync(f, disk(u.id, id)); q('INSERT INTO files VALUES(?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET sha = excluded.sha, size = excluded.size').run(u.id, id, s, p.size, Date.now()); trashParts(u.id, id); return setFile(u.id, id, {sha: s, size: p.size}); }); if (!rev) { gone([f]); throw bad('gone', 404); } return {have: true, rev};
   }
@@ -147,19 +166,27 @@ export function accounts({env, app: APP, head, cors}) {
   const json = async (req, max = 1e5) => { let j; try { j = JSON.parse(await read(req, max)); } catch (e) { throw e.status ? e : bad('json'); } if (!j || typeof j !== 'object') throw bad('json'); return j; };
   // True when the address was one of ours.
   async function handle(req, res, u, ip) {
-    const p = u.pathname, m = req.method, book = p.match(/^\/api\/book\/([0-9a-f]{16})$/); if (!p.startsWith('/auth/') && p !== '/api/me' && p !== '/api/sync' && !book) return false;
+    const p = u.pathname, m = req.method, book = p.match(/^\/api\/book\/([0-9a-f]{16})$/); if (!p.startsWith('/auth/') && p !== '/api/me' && p !== '/api/sync' && p !== '/api/account/delete' && !book) return false;
     const say = (o, set) => { res.writeHead(200, {...head, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store', ...(set ? {'set-cookie': set} : {})}); res.end(JSON.stringify(o)); };
+    let w;
     try {
       if (m === 'OPTIONS') { const c = cors(req); res.writeHead(204, {...head, ...c, ...(c.vary ? {'access-control-allow-methods': 'GET, POST, PUT', 'access-control-allow-headers': 'content-type, authorization, x-gloss', 'access-control-max-age': '86400'} : {})}); res.end(); return true; }
       if (p === '/auth/google' && m === 'GET') return toGoogle(req, res, u), true; if (p === '/auth/google/callback' && m === 'GET') return await fromGoogle(req, res, u), true;
       if (p === '/api/me' && m === 'GET') { const w = who(req); say(me(w), w?.token ? cookie(req, NAME(req), w.token, 34560000) : null); return true; }
       if (p === '/auth/password' || p === '/auth/app') { if (m !== 'POST') throw bad('method', 405); const native = req.headers.origin === APP; if (!native && !ours(req)) throw bad('origin', 403); if (p === '/auth/app' && !native) throw bad('origin', 403); const j = await json(req), t = p === '/auth/app' ? forApp(j) : password(j, ip); native ? say({token: t}) : say({ok: true}, cookie(req, NAME(req), t, 34560000)); return true; }
-      const w = who(req);
+      w = who(req);
       if (p === '/auth/out' && m === 'POST') { if (w) q('DELETE FROM sessions WHERE hash = ?').run(w.hash); say({ok: true}, req.headers.origin === APP || !ours(req) ? null : cookie(req, NAME(req), '', 0)); return true; }
       if (p.startsWith('/auth/')) throw bad('none', 404); if (!w) throw bad('out', 401);
+      if (p === '/api/account/delete') {
+        const native = req.headers.origin === APP; if (m !== 'POST') throw bad('method', 405); if (!native && !ours(req)) throw bad('origin', 403); if (w.owner) throw bad('shared', 403);
+        if ((await json(req)).confirm !== account(w.id)) throw bad('confirm'); erase(w.id); say({ok: true}, native ? null : cookie(req, NAME(req), '', 0)); return true;
+      }
       if (p === '/api/sync') { if (m !== 'POST') throw bad('method', 405); say(sync(w, await json(req, 8 * MB))); return true; }
       if (m === 'GET') await give(req, res, w, book[1]); else if (m === 'POST') say(begin(w, book[1], await json(req))); else if (m === 'PUT') say(await piece(w, book[1], u.searchParams.get('sha') || '', +u.searchParams.get('at'), await read(req, STEP))); else throw bad('method', 405);
-    } catch (e) { const full = e.code === 'ENOSPC' || /database or disk is full/.test(e.message); if (!e.status && !full) console.log('error', p, e.message); if (res.headersSent) { res.destroy(); return true; } req.resume(); if (p.startsWith('/auth/google')) go(res, '/?signin=failed'); else { res.writeHead(full ? 507 : e.status || 500, {...head, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify({error: full ? 'space' : e.status ? e.code : 'failed', ...e.more})); } }
+    } catch (e) {
+      // Whatever a request was doing when its account was deleted, the answer is that it is signed out.
+      if (w && !exists(w.id)) e = bad('out', 401);
+      const full = e.code === 'ENOSPC' || /database or disk is full/.test(e.message); if (!e.status && !full) console.log('error', p, e.message); if (res.headersSent) { res.destroy(); return true; } req.resume(); if (p.startsWith('/auth/google')) go(res, '/?signin=failed'); else { res.writeHead(full ? 507 : e.status || 500, {...head, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify({error: full ? 'space' : e.status ? e.code : 'failed', ...e.more})); } }
     return true;
   }
   return {handle, who, close: () => db.close(), on: !!(G || PW)};

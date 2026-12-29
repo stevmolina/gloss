@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
+  if (/^\/(privacy|support)(\.html)?$/.test(u.pathname)) return; // Plain pages, not the app.
   if (e.request.mode === 'navigate') { const c = () => caches.match('/', {cacheName: V}); e.respondWith((async () => { return (await c()) || fetch(e.request); })()); return; }
   e.respondWith(caches.match(e.request, {cacheName: V}).then(r => r || fetch(e.request).then(x => { if (x.ok && /^\/(a|f|icons|samples)\//.test(u.pathname)) { const y = x.clone(); caches.open(V).then(c => c.put(e.request, y)); } return x; })));
 });

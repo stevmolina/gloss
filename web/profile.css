@@ -30,3 +30,6 @@
 .what{margin-bottom:14px;overflow-wrap:anywhere}
 .lbl.over{margin:12px 0 0}
 #me .tk{list-style:none;padding:0;margin:0 0 14px;color:var(--soft);font-size:15px;line-height:1.45}#me .tk li+li{margin-top:6px}
+
+/* A row that leaves the app looks like any other row. */
+#sheet a.li{color:inherit;font-weight:inherit;text-decoration:none}

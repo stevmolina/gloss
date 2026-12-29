@@ -27,6 +27,8 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | Sync on the device, how a book is packed for it | `web/sync.js`, `web/pack.js` |
 | Signing in, sync state, server sheet | `web/me.js` |
 | Profile and its screens | `web/profile.js` |
+| Delete account, Download my data, the EPUB it writes | `web/leave.js`, `web/takeout.js`, `web/epub-out.js` |
+| Privacy and help pages | `web/pages` |
 | iPhone app: the page's side, the native side | `web/native.js`, `ios/App/App/Gloss.swift`, `ios/App/App/Account.swift` |
 
 ## On an iPad
@@ -39,6 +41,12 @@ The layout follows the size of the window, not the device. Under 700 points it i
 - **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
+
+## Deleting and downloading
+
+- **Delete an account.** **Profile > Delete account** removes that account from the server: its books, places, notes, answers, sessions and daily counts, and its files on disk. Every device of that account is signed out and keeps the copy it has. Backups made earlier still hold the account until whoever runs the server deletes them.
+- **The owner library can’t be deleted from the app.** One library is shared by every `OWNERS` sign-in and the server password, so no sign-in can erase it, and the server refuses. Whoever runs the server can: stop it, then delete the `DATA` folder (with Docker, `docker compose down -v`). This deletes every account on that server.
+- **Download your data.** **Profile > Data > Download my data** makes one file on the device with the notes as Markdown, everything else as JSON, and each book as an EPUB.
 
 ## What the learning features send
 
@@ -129,6 +137,10 @@ The same reader in a Capacitor shell, with its files inside the app. Answers, si
 Deploys from `main` with Dokploy on Contabo. Secrets are in Doppler, project `gloss`, config `prd`.
 
 The three sample books come from Project Gutenberg and are in the public domain in the US.
+
+## Help and privacy
+
+`/privacy` and `/support` are plain pages in `web/pages`, served by your own Gloss. If you run Gloss for other people, read the privacy page: you are the person it says can read what is stored, and backups are yours to manage. Questions and problems: <https://github.com/stevmolina/gloss/issues>.
 
 ## License
 

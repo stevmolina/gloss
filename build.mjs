@@ -47,4 +47,6 @@ fs.copyFileSync(nm('misaki-js-es-data/es-protophone.bin'), offline + '/es-protop
 const notices = ['misaki-js/LICENSE','misaki-js/NOTICE','misaki-js/THIRD_PARTY_NOTICES.md','misaki-js/licenses/phonemis-MIT.txt','misaki-js/licenses/spacy.txt','misaki-js-es-data/LICENSE'];
 fs.writeFileSync(offline + '/licenses.txt', 'Kokoro-82M v1.0 (hexgrad, ONNX Community), Apache 2.0\n' +
   notices.map(f => f + '\n' + fs.readFileSync(nm(f),'utf8')).join('\n'));
+// The privacy and help pages are plain pages of the website. The app opens them there.
+if (!APP) for (const f of fs.readdirSync('web/pages')) fs.copyFileSync('web/pages/' + f, `${D}/${f}`);
 if (!APP) { fs.copyFileSync('web/manifest.webmanifest', D + '/manifest.webmanifest'); for (const f of fs.readdirSync('web/icons')) fs.copyFileSync('web/icons/' + f, `${D}/icons/${f}`); const pre = ['/', jn, cn, '/manifest.webmanifest', '/icons/icon-192.png', ...fs.readdirSync(D + '/f').map(f => '/f/' + f)]; fs.writeFileSync(D + '/sw.js', r('sw.js').replace('__VOICE_FILES__', JSON.stringify(fs.readdirSync(offline).filter(f => !f.endsWith('.txt')))).replace('__V__', h(js + css + r('index.html') + r('sw.js'))).replace('__PRE__', JSON.stringify(pre))); }
