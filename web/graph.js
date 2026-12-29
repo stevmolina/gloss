@@ -98,7 +98,7 @@ export function graphHtml(graph, state, books) {
     `<div class="gEdge">${jump(to,`<small>${relation} · ${esc(to.book.label)}</small>${short(to.label)} →`)}
     <button class="quiet" data-a="contrast" data-id="${esc(owner.id)}">Practice connection</button></div>`).join('');
   const b = books[n.source?.b];
-  const detail = n.source ? `<small>${esc(n.book.label)} ${esc(n.source.ch)}</small>
+  const detail = n.source ? `<small>${esc(n.book.label)}${n.source.ch ? ' · ' + esc(n.source.ch) : ''}</small>
     <p class="serif">${esc(n.label)}</p>
     ${b ? '<button class="btn" data-a="graphSource">'+(b.away?'Download and open source':'Open in book')+'</button>' : '<p>Book unavailable on this device.</p>'}
     ${n.source.id ? `<button class="quiet" data-a="makeCard" data-id="${esc(n.source.id)}">Review passage</button>` : ''}` :
