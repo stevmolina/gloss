@@ -2,7 +2,7 @@
 // Everything made here is saved like the other answers, so it opens again without a connection. Nothing is made without a tap.
 import * as db from './store.js'; import * as sync from './sync.js'; import {esc} from './covers.js'; import {draw, sketch, bind, tidy, PICTURES} from './viz.js'; import {levels, fold, fromText, okLevels, state, hold, isOpen, openTo, shut} from './levels.js';
 import {call, inLevels, K, AiError, paras, rank, toks} from './ai.js'; import {hashOf} from './epub.js';
-import {before, bare, chapters, chapterAt, chapterText, readGuide, readChapter, fromGuide, joinGuide, readClaims, readProven, fromClaims, readMap, readOver, partsOf, uses, promptsOf, newPrompt, okPrompt, saved} from './guide.js';
+import {before, bare, chapters, chapterAt, chapterText, readGuide, readChapter, fromGuide, joinGuide, readClaims, readProven, fromClaims, readMap, readOver, partsOf, guideView, uses, promptsOf, newPrompt, okPrompt, saved} from './guide.js';
 import {words as wordsOf} from './thread.js';
 
 export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books, kept, place, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, saveSettings, locked, calm}) {
@@ -140,6 +140,41 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
     paintMap(); try { await work; } catch (e) { if (M?.k === m.k) toast(e.message); } if (M?.k === m.k && on(M.el)) { const y = $('#body').scrollTop; paintMap(); $('#body').scrollTop = y; }
   }
 
+  // ---------- the contents guide ----------
+  // What the contents list already knows about this book: the safe thesis, the parts over its real chapters, and which chapters are read. Nothing is written here.
+  const pick = g => ({explain: [g.glance, g.rest].filter(Boolean).join(' '), example: g.points[0]?.d || g.points[0]?.q || ''});
+  const contents = {
+    async read(b) {
+      const l = chapters(b), at = place(b), here = at && chapterAt(b, at);
+      const read = new Set(l.filter(c => passed(b, c, at)).map(c => c.k)), cur = here?.k || null;
+      const m = saved('map', await db.get('ans', mapKey(b.id)))?.map || {open: 0, nodes: {}};
+      const o = saved('over', await db.get('ans', overKey(b.id)))?.over, open = !!m.open;
+      // A sentence made with the chapters ahead in view is only shown with them.
+      return {view: guideView(l.filter(c => c.i >= 0), o && (open || !o.open) ? o : null, m.nodes || {}, {read, cur, open}), read: [...read], cur, open, write: K.on};
+    },
+    // One chapter's explanation and example: from its saved guide, or written once on tap. The chapter prompts never spoil what comes later.
+    async about(b, k) {
+      const c = chapters(b).find(x => x.k === k); if (!c) throw new AiError('odd');
+      const g = (await stored(b.id, c))?.ch;
+      if (g) return pick(g);
+      if (!K.on) return {locked: 1};
+      return {...pick((await makeGuide(b, c, key(b.id, c))).ch), fresh: 1};
+    },
+    // The book's main idea: from its saved overview, or written once on tap from the titles alone. Nothing ahead is read for it.
+    async thesis(b) {
+      const k = overKey(b.id), l = chapters(b);
+      const o = saved('over', await db.get('ans', k))?.over, open = saved('map', await db.get('ans', mapKey(b.id)))?.map?.open ? 1 : 0;
+      if (o && (open || !o.open)) return {over: o};
+      if (!K.on) return {locked: 1};
+      const got = await inLevels('bookmap', {title: b.t, author: b.a, desc: b.d, titles: l.map(c => c.t), chapters: [], known: [], answerLang: answerLang()}, {read: r => ({over: readOver(r, l)}), older: 'map', old: () => ({over: null})});
+      if (!got.over) throw new AiError('odd');
+      const over = {...got.over, open: 0};
+      if (books()[b.id]) await putAns(k, {qa: [], over});
+      return {over};
+    },
+    shut: () => locked()
+  };
+
   // ---------- one word through the book ----------
   const tooFew = n => n <= 3 ? `Only ${n} uses so far, so take this as a first impression.` : `From ${n} uses, up to where you are. Nothing ahead of you.`;
   async function term(a) {
@@ -210,7 +245,7 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
   const setPrompt = async (k, v) => { S[k] = v; await saveSettings(k); }, listAgain = () => { const {from} = S.arg || {}; S.arg = {from}; prompts(S.arg); };
 
   return {
-    promptChips, byKey, passed,
+    promptChips, byKey, passed, contents,
     // On the page where a chapter begins there is a small button under the text. That is all: it never opens by itself.
     offer: b => { const c = K.on && !S.ret && !S.play && chapters(b).find(c => c.s === S.s && seen(pageOf(c.o))); return c ? `<button data-a="guide" data-k="${c.k}">About this chapter</button>` : ''; },
     bulb: (b, i) => { const c = chapters(b).find(x => x.i === i); return c ? `<button class="ic" data-a="guide" data-k="${c.k}" aria-label="About ${esc(c.t)}">${I(IC.explain)}</button>` : '<span class="ic"></span>'; },

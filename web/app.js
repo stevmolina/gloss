@@ -1002,7 +1002,7 @@ const SLEEP = sleeper({S, $, put, open, closeSheet, toc: () => B().toc, sentence
 Object.assign(KINDS, SLEEP.KINDS); Object.assign(A, SLEEP.A);
 A.units = () => { COMFORT.units(); foot(); }; Object.assign(A, COMFORT.A);
 // Contents, search in the book, and the way back after a jump.
-const FIND = finder({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, frac, chapIx, bulb: LEARN.bulb, seen, pageOf});
+const FIND = finder({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, frac, chapIx, bulb: LEARN.bulb, seen, pageOf, guide: LEARN.contents});
 Object.assign(KINDS, FIND.KINDS); Object.assign(A, FIND.A);
 // A capital in the middle of a sentence makes it a name, so "Will" is not looked for as "will".
 const name = (a, w) => /^\p{Lu}/u.test(w) && /[\p{L}\p{N},;]\s+$/u.test(text.slice(Math.max(0, a - 4), a));
