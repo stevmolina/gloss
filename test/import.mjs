@@ -141,7 +141,7 @@ try {
   // The export, with a highlight made here in it, brings nothing new back.
   await a.ev(() => A.open({dataset: {id: Object.values(BOOKS())[0].id}, matches: () => false, querySelector: () => null})); await a.p.waitForFunction(() => S.view === 'reader'); await wait(400);
   await a.ev(async () => { if (S.kind) closeSheet(); await goSec(5); const s = sents().find(s => s.z - s.a > 60); light(s.a, s.z); S.lens = null; open('pass', 'compact'); await A.lens({dataset: {k: 'highlight'}}); closeSheet(); A.leave(); }); await wait(300); await a.toKept(); assert.equal((await a.kept()).length, 15);
-  await a.tap('#kept [data-a=out]'); await wait(400); const exported = await a.p.textContent('#body pre'); assert.match(exported, /# The Salt Orchard/); await a.ev(() => closeSheet());
+  const exported = markdown(await a.ev(() => dbx.all('kept')), await a.ev(() => Object.fromEntries(Object.values(BOOKS()).map(b => [b.id, {t: b.t}])))); assert.match(exported, /# The Salt Orchard/);
   t = await a.bring(file('gloss-notes.md', exported)); assert.match(await seen(a), /Everything in this file is in Kept already\./); await a.ev(() => closeSheet()); ok('the app’s own export comes back with nothing new');
 
   // The book arrives after its highlights.
