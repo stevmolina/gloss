@@ -1,15 +1,13 @@
-// A spoken overview of the chapter, or of the book so far: written once, kept like the other answers, and listened to with the words to follow.
-// Nothing is written without a tap, and a saved one plays again without asking for anything.
+// Opening writes or restores the overview. Only Listen starts narration.
 import * as db from './store.js';
 import {esc} from './covers.js';
 import {call, K, AiError} from './ai.js';
 import {Who} from './where.js';
 import {unlockNarration, narrationBuffer} from './narration.js';
 import {before, chapters, chapterAt, chapterText} from './guide.js';
-import {fold, openTo, shut} from './levels.js';
 import {okTalk, readTalk, script} from './talk.js';
 
-export function setup({S, $, $$, B, books, chev, body, open: show, put, grow, toast, wait, fail, locked, place, passed, pageOf, answerLang, putAns, quiet, room, calm}) {
+export function setup({S, $, $$, B, books, chev, body, open: show, put, grow, toast, wait, fail, locked, place, passed, pageOf, answerLang, putAns, quiet, calm}) {
   const lang = () => S.mine ? S.lang : 'en';
   const synth = window.speechSynthesis;
   let V = null; // the sheet on screen
@@ -70,50 +68,42 @@ export function setup({S, $, $$, B, books, chev, body, open: show, put, grow, to
 
   // ---------- the sheet ----------
   const other = v => v.chapter ? `<button class="next" data-a="ovswitch">${v.c ? 'The book so far instead' : 'This chapter instead'}${chev}</button>` : '';
-  const listenButton = '<div class="ovbar"><button class="btn" data-a="ovplay">Listen</button></div>';
-
-  function promise(v) {
-    const {b, c} = v, at = place(b);
-    if (!c) return fresh(b, at) ? 'Hear what kind of book this is in about three minutes.' : 'Hear the book so far in about three minutes.';
-    const midway = !passed(b, c, at) && !!at && before(c, at) < 0 && !(S.s === c.s && S.page <= pageOf(c.o));
-    return `Hear what ${midway ? 'you have read of this chapter' : 'this chapter is about'} in about three minutes.`;
+  function diagram({link}) {
+    if (!link) return '';
+    return `<figure class="ovlink" dir="auto"><div><strong>${esc(link.from)}</strong><span aria-hidden="true">→</span><strong>${esc(link.to)}</strong></div><figcaption>${esc(link.why)}</figcaption></figure>`;
   }
 
   // Made a while ago: the reader finished the chapter since, or more than one chapter of the book.
   const stale = v => v.c ? passed(v.b, v.c, place(v.b)) > v.row.done : finished(v.b, place(v.b)).length - v.row.done > 1;
 
-  const wantsWords = () => { try { const x = localStorage.getItem('ovwords'); if (x) return x === '1'; } catch {} return room(); };
-
   function words(text) {
     const paragraphs = [];
-    script(text, lang()).sents.forEach((s, i) => (paragraphs[s.p] ||= []).push(`<span class="ovs" role="button" tabindex="0" data-a="ovjump" data-n="${i}">${esc(text.slice(s.a, s.z))}</span>`));
+    script(text, lang()).sents.forEach((s, i) => (paragraphs[s.p] ||= []).push(`<span class="ovs" data-n="${i}">${esc(text.slice(s.a, s.z))}</span>`));
     const gap = /^(zh|ja)/.test(lang()) ? '' : ' ';
     return `<div class="ovw serif" lang="${lang()}" dir="auto">${paragraphs.filter(Boolean).map(p => `<p>${p.join(gap)}</p>`).join('')}</div>`;
   }
 
   function paint(v) {
     if (v.row) {
-      (wantsWords() ? openTo : shut)('ov.words');
       const again = K.on && stale(v) ? `<button class="next" data-a="ovnew"><span>Make a new one<small>You have read further since this one.</small></span>${chev}</button>` : '';
-      v.el.innerHTML = `<div class="gl"><p class="say">${esc(v.row.glance)}</p></div>${listenButton}<ul class="pts">${fold('ov.words', 'Follow the words', words(v.row.text))}</ul>${again}${other(v)}`;
+      v.el.innerHTML = `<div class="gl"><p class="say">${esc(v.row.glance)}</p></div>
+        <div class="ovbar"><button class="chip" data-a="ovplay">Listen</button>${other(v)}</div>
+        ${diagram(v.row)}${words(v.row.text)}${again}`;
       button(); mark();
-    } else v.el.innerHTML = (K.on ? `<p class="say">${promise(v)}</p>${listenButton}` : locked()) + other(v);
+    } else v.el.innerHTML = locked() + other(v);
     grow();
   }
 
   const problem = e => e.code === 'task' ? {code: 'task', message: 'This isn’t ready yet. Try again later.'} : e;
-
-  // `play` is set when the reader tapped Listen here: it starts by itself once written, unless they have left.
-  async function write(v, play) {
-    v.el.innerHTML = wait('Writing your overview'); grow();
+  async function write(v) {
+    v.el.innerHTML = wait('Writing your overview') + other(v); grow();
     try {
       const row = await make(v);
       if (!shown(v)) return;
       v.row = row; paint(v);
-      if (play) start();
     } catch (e) {
       if (!shown(v)) return;
-      if (v.row) { paint(v); toast(problem(e).message); } else { v.el.innerHTML = fail(problem(e), 'ovplay') + other(v); grow(); }
+      if (v.row) { paint(v); toast(problem(e).message); } else { v.el.innerHTML = fail(problem(e), 'ovretry') + other(v); grow(); }
     }
   }
 
@@ -123,23 +113,21 @@ export function setup({S, $, $$, B, books, chev, body, open: show, put, grow, to
     end();
     put('', `<h3>${esc(c?.t || b.t)}</h3><div id="ov">${wait()}</div>`);
     const v = V = {b, c, chapter, key: `${b.id}/talk/${c ? c.k : 'book'}-${lang()}`, el: $('#ov'), row: null};
-    v.el.addEventListener('click', tapped);
     v.el.addEventListener('keydown', e => { if (/^(Enter| )$/.test(e.key) && e.target.matches('.ovs')) { e.preventDefault(); e.target.click(); } });
     v.row = okTalk(await db.get('ans', v.key), lang());
     if (!shown(v)) return;
-    making.has(v.key) ? write(v) : paint(v);
-  }
-
-  // The reader's choice about the words is remembered. The click itself is handled like every other line that opens.
-  function tapped(e) {
-    const b = e.target.closest('[data-id="ov.words"]');
-    if (b) setTimeout(() => { const on = b.getAttribute('aria-expanded') === 'true'; try { localStorage.setItem('ovwords', on ? '1' : '0'); } catch {} hands = 0; if (on) follow(); }, 260);
+    if (making.has(v.key) || (!v.row && K.on)) await write(v); else paint(v);
   }
 
   // ---------- the words follow ----------
   function button() {
-    const b = V && $('.ovbar .btn', V.el);
-    if (b) b.textContent = P?.on ? 'Pause' : P?.begun ? 'Go on' : 'Listen';
+    const b = V && $('.ovbar .chip', V.el);
+    if (!b) return;
+    b.textContent = P?.on ? 'Pause' : P?.begun ? 'Go on' : 'Listen';
+    for (const e of $$('.ovs', V.el)) {
+      if (P?.begun) { e.dataset.a = 'ovjump'; e.tabIndex = 0; e.setAttribute('role', 'button'); }
+      else { delete e.dataset.a; e.removeAttribute('tabindex'); e.removeAttribute('role'); }
+    }
   }
   function mark() {
     if (!V) return;
@@ -243,7 +231,6 @@ export function setup({S, $, $$, B, books, chev, body, open: show, put, grow, to
 
   // These two have to be called inside the tap, or an iPhone stays silent once the words are ready.
   const unlock = () => !S.voice || S.voice === 'kokoro' ? unlockNarration() : null;
-  const wakeDevice = () => { if (!synth || synth.speaking) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); };
 
   function start() {
     quiet(); // The book's own listening and a spoken answer stop first.
@@ -298,14 +285,11 @@ export function setup({S, $, $$, B, books, chev, body, open: show, put, grow, to
     A: {
       overview: () => show('overview', 'half'),
       ovswitch: () => { S.arg = {mode: V.c ? 'book' : 'chapter'}; overview(S.arg); },
-      ovplay() {
-        if (P?.on) return pause();
-        if (V.row) return start();
-        quiet(); unlock(); wakeDevice(); write(V, true);
-      },
-      ovnew() { end(); quiet(); unlock(); wakeDevice(); write(V, true); },
+      ovplay() { P?.on ? pause() : start(); },
+      ovretry() { write(V); },
+      ovnew() { end(); write(V); },
       ovjump(e) {
-        P ||= load(V);
+        if (!P?.begun) return;
         pause();
         P.i = +e.dataset.n; P.offset = null;
         start();
