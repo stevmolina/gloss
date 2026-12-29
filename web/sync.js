@@ -173,7 +173,7 @@ async function detach(remove, how) {
     const ops = [['kv', 'acct']]; for (const p of ['q:', 'qm:', 'r:']) for (const [k] of await db.under('kv', p)) ops.push(['kv', p + k]);
     // A book that was only on the shelf keeps its place and answers. Opening its file again fills it.
     for (const b of Object.values(books())) { if (b.away) b.off = 1; b.file = 0; ops.push(['books', b.id, b]); }
-    await db.many(ops);
+    await db.many(ops); flag('readLocal', '1'); // The app opens on the books that stayed, not on the welcome screen.
   }
   flag('deleting', null); flag('deleted', how); tell({wiped: 1}); location.reload(); return new Promise(() => {});
 }

@@ -67,7 +67,8 @@ export default async function app({PORT, TMP, ok, run, up, wait, ENV, shots}) {
     const ownerBook = await o.sample(0); await o.calm();
 
     // ---- keep the books ----
-    const a = await device(); await a.google('alex@example.com'); const book = await a.sample(0); await a.highlight(book); await a.calm();
+    const a = await device(); await a.google('alex@example.com'); const book = await a.sample(0); await a.highlight(book);
+    await a.ev(async id => { await sync.setMeta(id + '/title', {v: 'My own title'}); await sync.setMeta(await meta.shelfId(id, 'Summer'), {v: 'Summer'}); }, book); await a.calm();
     const a2 = await device({w: 820, h: 1180}); await a2.google('alex@example.com'); await a2.calm();
     const uid = await uidOf(a);
     await a.profile(); ok('Delete account is the last thing in Profile', await a.ev(() => document.querySelector('#me').lastElementChild.dataset.a === 'delaccount' && document.querySelector('#me [data-a=delaccount]').offsetHeight >= 44)); await a.shot('profile-phone-light');
@@ -82,12 +83,15 @@ export default async function app({PORT, TMP, ok, run, up, wait, ENV, shots}) {
     await toScreen2(a); await a.c.setOffline(true); await a.tap('#body [data-a=delgo]'); ok('without a connection it says so', /You need a connection/.test(await a.body())); await a.shot('delete-offline-phone-light'); await a.c.setOffline(false);
     await a.p.route('**/api/account/delete', r => r.abort()); await a.tap('#body [data-a=delgo]'); await a.p.waitForFunction(() => /Couldn’t reach/.test(document.querySelector('#body').textContent)); await a.p.unroute('**/api/account/delete');
     assert.deepEqual(await a.stored(), before); ok('when the account can’t be reached, nothing on the device changes', await a.ev(id => Who.user && sync.st.acct.id === id, acct) && !gone(uid));
+    await a.ev(id => dbx.put('kv', 'qm:meta/' + id + '/author', {t: 1, base: 0, add: 1, by: 'x', n: 'x.1'}), book); // A change that was never sent.
     await a.restarted(() => a.p.click('#body [data-a=delgo]'));
     ok('then it is deleted', gone(uid)); ok('and it says so', /Your account is deleted\. Your books and notes are still on this device/.test(await a.toast())); await a.shot('deleted-keep-phone-light');
     let s = await a.stored(); ok('the books and notes stayed', s.books.includes(book) && s.secs.length && s.kept.length === 1 && await a.ev(() => Object.keys(BOOKS()).length === 1 && !Who.user));
-    ok('as a plain library on this device', !s.kv.some(k => k === 'acct' || /^[qr]:/.test(k)), s.kv);
+    ok('and are the first thing on screen', await a.p.isVisible('#lib .hero')); ok('as a plain library on this device', !s.kv.some(k => k === 'acct' || /^(q|qm|r):/.test(k)), s.kv);
+    const own = () => a.ev(id => BOOKS()[id].t === 'My own title' && meta.onShelves(id).join() === 'Summer', book); ok('with the shelves and titles the person gave them', await own());
     await a2.ev(() => sync.run()); await a2.p.waitForFunction(() => !Who.user); ok('the other device is signed out and keeps its copy', await a2.ev(b => !!BOOKS()[b] && !BOOKS()[b].away && kept().length === 1, book));
     await a.google('alex@example.com'); await a.calm(); const uid2 = await uidOf(a); ok('signing in again takes the books into the new account', uid2 !== uid && sql('SELECT id FROM files WHERE user = ?', uid2).some(f => f.id === book) && sql("SELECT 1 FROM items WHERE user = ? AND kind = 'kept'", uid2).length === 1);
+    ok('with their shelves and titles', await own() && sql("SELECT 1 FROM items WHERE user = ? AND kind = 'meta' AND v IS NOT NULL", uid2).length === 2, sql("SELECT id FROM items WHERE user = ? AND kind = 'meta'", uid2));
 
     // ---- remove the books: on a second library of this device ----
     await a.profile(); await a.tap('#me [data-a=out2]'); await a.restarted(async () => { await fetch(`http://localhost:${PORT + 1}/as`, {method: 'POST', body: JSON.stringify({sub: 'sam@example.com', name: 'Sam', email: 'sam@example.com', email_verified: true})}); await a.profile(); await a.p.click('#me .goog'); }); await a.p.waitForFunction(() => window.Who?.user); await a.close();
@@ -97,7 +101,7 @@ export default async function app({PORT, TMP, ok, run, up, wait, ENV, shots}) {
     await a.profile(); await a.tap('#me [data-a=delaccount]'); await a.tap('#body [data-a=keepbooks][data-n="0"]'); ok('Remove them can be chosen', /removed from this device too/.test(await a.body())); await a.shot('delete-1-remove-phone-light'); await a.tap('#body [data-a=delnext]'); ok('and the second screen says so', /are removed too/.test(await a.body()));
     await a.restarted(() => a.p.click('#body [data-a=delgo]'));
     ok('it says the books are gone', /your books are removed from this device/.test(await a.toast())); s = await a.stored(samDb);
-    ok('every store of that library is empty', ['books', 'secs', 'imgs', 'kept', 'ans'].every(n => !s[n].length) && !s.kv.some(k => k === 'acct' || /^([qr]:|voice\/|meta:)/.test(k)), s);
+    ok('every store of that library is empty', ['books', 'secs', 'imgs', 'kept', 'ans'].every(n => !s[n].length) && !s.kv.some(k => k === 'acct' || /^((q|qm|r):|voice\/|meta:)/.test(k)), s);
     ok('and the account is gone', gone(samUid)); assert.deepEqual(sql('SELECT * FROM items WHERE user != ? ORDER BY user, kind, id', samUid), others); ok('no other account changed');
     assert.deepEqual(await a.stored('gloss'), firstLibrary); ok('the other library on this device was not touched');
     ok('the app starts as new, on the welcome screen', !!await a.p.$('#lib [data-a=nome]')); await a.tap('[data-a=nome]');
@@ -120,7 +124,7 @@ export default async function app({PORT, TMP, ok, run, up, wait, ENV, shots}) {
 
     // ---- download my data ----
     const e = await device(); await e.google('down@example.com'); const made = await e.add(sampleBook()), far = await e.sample(0); await e.highlight(made); await e.calm();
-    await e.ev(id => dbx.put('kv', 'meta:' + id, {shelf: 'Walking'}), made);
+    await e.ev(async id => { await sync.setMeta(id + '/title', {v: 'Roads, my copy'}); await sync.setMeta(await meta.shelfId(id, 'Walking'), {v: 'Walking'}); }, made);
     const textOf = (d, id) => d.ev(async id => ({secs: await dbx.secsOf(id, 999), book: await dbx.get('books', id).then(b => ({t: b.t, a: b.a, toc: b.toc}))}), id);
     const original = {[made]: await textOf(e, made), [far]: await textOf(e, far)};
     await e.ev(id => sync.remove(id, false), far); await e.lib(); ok('one book is only in the account', await e.ev(id => BOOKS()[id].away, far));
@@ -135,18 +139,18 @@ export default async function app({PORT, TMP, ok, run, up, wait, ENV, shots}) {
     await e.p.click('#body [data-a=retake]'); await e.p.waitForFunction(() => /Adding book 2 of 2/.test(document.querySelector('#body').textContent)); ok('it shows how far it is'); await e.shot('download-progress-phone-light'); release();
     await e.p.waitForSelector('#body [data-a=savefile]'); await e.p.unroute('**/api/book/*'); await e.shot('download-ready-phone-light');
     got = await grab(); const names = Object.keys(got.z).sort();
-    ok('one zip with the notes, the data and every book', /^gloss-data-\d{4}-\d\d-\d\d\.zip$/.test(got.name) && names.join() === 'books/Roads & Rivers a “Guide”.epub,books/The Time Machine.epub,gloss-data.json,notes.md', names);
+    ok('one zip with the notes, the data and every book', /^gloss-data-\d{4}-\d\d-\d\d\.zip$/.test(got.name) && names.join('|') === 'books/Roads, my copy.epub|books/The Time Machine.epub|gloss-data.json|notes.md', names);
     ok('a book fetched for the file is not kept on the device', await e.ev(id => BOOKS()[id].away, far));
     const raw = strFromU8(got.z['gloss-data.json']), data = JSON.parse(raw), secret = await e.ev(() => sync.st.acct.id);
-    ok('the data has books, places, notes, settings and what was written about a book', data.books.length === 2 && data.kept.length === 1 && data.settings && data.details[made].shelf === 'Walking' && data.books.every(b => b.file && b.id));
+    ok('the data has books, places, notes, settings and what was written about a book', data.books.length === 2 && data.kept.length === 1 && data.settings && Object.entries(data.details).some(([k, v]) => k.startsWith(made + '/in.') && v.v === 'Walking') && data.books.every(b => b.file && b.id));
     ok('and nothing that signs anybody in', !raw.includes(secret) && !raw.includes(secret.slice(17)) && !(await e.c.cookies()).some(c => raw.includes(c.value)) && !/"(token|acct|cursor|session|dev|tick)"/i.test(raw));
     ok('the notes are Markdown', strFromU8(got.z['notes.md']).startsWith('# '));
     const fresh = await device();
-    for (const [id, name] of [[made, 'books/Roads & Rivers a “Guide”.epub'], [far, 'books/The Time Machine.epub']]) {
+    for (const [id, name] of [[made, 'books/Roads, my copy.epub'], [far, 'books/The Time Machine.epub']]) {
       const nid = await fresh.add(got.z[name]); assert.ok(nid, 'Gloss opens ' + name);
       const back = await textOf(fresh, nid), was = original[id];
       assert.deepEqual(back.secs.map(s => s.text), was.secs.map(s => s.text)); ok(`${name}: opened again, the text is the same`);
-      assert.deepEqual(back.book, was.book); ok(`${name}: and the title, the author and the contents`);
+      assert.deepEqual(back.book, id === made ? {...was.book, t: 'Roads, my copy'} : was.book); ok(`${name}: and the title, the author and the contents`);
       const strip = h => h.replace(/data-src="[^"]*"/g, 'data-src').replace(/data-h="[^"]*"/g, 'data-h');
       assert.deepEqual(back.secs.map(s => strip(s.html)), was.secs.map(s => strip(s.html))); ok(`${name}: and every paragraph is the same kind`);
       for (const [i, s] of was.secs.entries()) for (const [k, at] of Object.entries(s.ids)) assert.equal(back.secs[i].ids[k], at, `${name} ${k}`); ok(`${name}: and what links point at is where it was`);
