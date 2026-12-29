@@ -665,7 +665,7 @@ svg.sm{width:20px;height:20px}
 .fsearch input{font-size:16.5px}.fsearch .fx{visibility:hidden}.fsearch.has .fx{visibility:visible}
 /* The sheet keeps its height while the lists and the results change. */
 #fbody{min-height:calc(var(--H)*.6)}
-.fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px 0 6px;gap:8px}.fchips::-webkit-scrollbar{display:none}.fchips .chip{flex:1 0 auto;font-size:14px;padding:0 10px}
+.fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px 0 6px;gap:8px}.fchips::-webkit-scrollbar{display:none}.fchips .chip{flex:1 0 auto;text-align:center;font-size:14px;padding:0 10px}
 .fnone,.fcount{padding:12px 0}.ffar{font:650 14.5px/1.3 var(--ui);color:var(--soft);border-top:2px solid var(--line);padding-top:18px;margin-top:14px}.fch{font-size:14px;font-weight:650;color:var(--soft);margin:14px 0 4px}
 .li.fr{min-height:52px;text-align:left}.fline,.fhid{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}.fhid{font-size:15px;font-weight:600;color:var(--acc)}.fline mark{background:var(--mark);color:var(--markink);border-radius:2px}
 .li.fh{align-items:flex-start;text-align:left;padding:12px 0}.fh>span{flex:1;min-width:0;overflow-wrap:anywhere}.fq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:16.5px;line-height:1.45}.fh .fnote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);font-weight:600}

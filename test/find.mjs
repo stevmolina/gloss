@@ -39,6 +39,11 @@ try {
   assert.deepEqual(await p.locator('.fhead .seg button').allTextContents(), ['Chapters', 'Highlights', 'Bookmarks']); assert.equal(await p.getAttribute('.fsearch input', 'placeholder'), 'Search this book'); assert.equal(await p.getAttribute('.fsearch input', 'enterkeyhint'), 'search');
   assert.deepEqual(await ev(() => [...document.querySelectorAll('.fchips button')].map(b => b.dataset.a)), ['study', 'recapnow', 'map']); assert.ok(await p.locator('[data-a=chap]').count() > 5); assert.match(await p.textContent('.li.sel'), /You are here.*%/); assert.ok(await p.locator('.lig [data-a=guide]').count() > 5);
   ok('contents has the search, three lists and today’s three actions on one line');
+  // After a low sheet (the one a marked passage opens), Contents still starts where it should.
+  const opened = async s => { await ev(async s => { closeSheet(); await goSec(s); go(0, false); const l = sents()[1]; light(l.a, l.z); S.lens = null; open('pass', 'compact'); }, s); await wait(600); await ev(() => closeSheet()); await wait(600); await ev(() => open('toc', 'half')); await wait(700); return ev(() => { const b = document.querySelector('#body').getBoundingClientRect(), e = document.querySelector('#body .li.sel').getBoundingClientRect(); return {top: document.querySelector('#body').scrollTop, seen: e.top >= b.top && e.bottom <= b.bottom}; }); };
+  assert.deepEqual(await opened(ch[2].s), {top: 0, seen: true}); const far = await opened(ch[9].s); assert.ok(far.top > 0 && far.seen, JSON.stringify(far));
+  await ev(async s => { closeSheet(); await goSec(s); go(1, false); }, ch[2].s); await wait(200); await contents();
+  ok('contents keeps its top in view when the chapter being read fits, and scrolls to it when it does not');
 
   // ---------- no spoilers ----------
   const before = await place();
