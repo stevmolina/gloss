@@ -672,3 +672,8 @@ svg.sm{width:20px;height:20px}
 .room :is(.deeper,.bx,.pt>button):hover{opacity:.8}
 /* The way back up stays in sight while what it opened scrolls by. */
 .lv:has(>.lb>.deeper[aria-expanded=true])>.lb{position:sticky;top:-9px;z-index:2;background:var(--slip);margin:4px -4px 0;padding:8px 4px}.pd .lv>.lb,.qa .lv>.lb{position:static!important;padding:0!important}
+/* the spoken overview: the button stays in reach while the words go by */
+.ovbar{position:sticky;top:-9px;z-index:2;background:var(--slip);padding:14px 0 12px}
+.ovw p{font-size:18px;line-height:1.65;padding:0 0 12px}
+.ovs{cursor:pointer;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ovs.now{background:var(--now)}

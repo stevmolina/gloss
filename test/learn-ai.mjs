@@ -19,7 +19,22 @@ const sentences = t => t.replace(/\s+/g, ' ').match(/[A-Z“][^.!?]{40,150}[.!?]
 const between = (s, a, b) => s.split(a)[1]?.split(b)[0] || '';
 
 const upTo = (t, n) => t.length <= n ? t : t.slice(0, t.lastIndexOf(' ', n)); // Whole words, as a real answer would have.
+// A spoken overview of the first chapter of The Time Machine, and of the book when only that has been read.
+export const HEARD = {glance: 'A host tells his dinner guests that time is a direction you could travel in.', text: `Here is the big idea. After dinner, a man we know only as the Time Traveller tells his guests that time is a direction. It is like length, or breadth, or height. And if it is a direction, you should be able to move along it.
+
+He starts small. Think of a cube, he says. It has length, breadth and thickness. But could a cube exist if it lasted for no time at all? It could not. So every real thing also stretches through time. That makes four directions, not three.
+
+Then a guest pushes back. We can walk left and right, he says, but we cannot walk about in time. The Time Traveller answers that we could not always go up and down freely either. A balloon changed that. So perhaps a machine could change this too.
+
+The guests are not convinced. They joke about going back to watch old battles. They picture putting money in the bank and travelling ahead to collect it. One of them, Filby, keeps saying it is against reason. None of them can quite say where the argument fails. The talk goes round the table. One wants to see it proved. Another thinks it would be very convenient for a historian. A third is simply amused, and waits to see what comes next.
+
+The question is this. Is it a clever trick of words, or does he mean it? The host says he has something to show them, and leaves them waiting. So far nothing strange has happened. There is only an idea, a warm room, and some friends who are not sure what to make of it.
+
+Keep two things in mind. First, the story rests on one simple claim, that time is a direction. Second, notice who doubts it, and why. The guests are clever and sensible people, and they judge the man as much as the idea.`};
+export const SOFAR = {glance: 'So far, a confident host has put a strange idea to a doubtful room.', text: HEARD.text.replace('Here is the big idea.', 'Here is the book so far.')};
+
 export function learned(system, user) {
+  if (/Write an overview that will be read aloud/.test(user)) return /This is the book so far/.test(user) ? SOFAR : HEARD;
   const chapter = between(user, /\nThe chapter[^\n]*:\n"""/, '"""'), title = user.match(/\nChapter: (.*)/)?.[1] || '', s = sentences(chapter);
   const levels = /\n- glance:/.test(user), point = ([point, detail, quote]) => ({point, detail, ...(quote ? {quote} : {})});
   if (levels && /Write a guide to this chapter/.test(user)) {
