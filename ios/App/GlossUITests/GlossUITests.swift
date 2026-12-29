@@ -434,9 +434,11 @@ extension GlossUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "Export must clear the top bars")
         shot(prefix + "export-ready")
         exportButton.tap()
-        see("Take these with you")
-        see("Backlink [[#^p-")
-        see("Links to [[#^p-")
+        // The export sheet now shows a summary. test/graph.mjs checks
+        // both directions in the copied Markdown without reading a device clipboard.
+        see("as linked notes")
+        tap("Another way to take them")
+        tap("One long note")
         tap("Copy")
         see("Copied")
         shot(prefix + "export")
