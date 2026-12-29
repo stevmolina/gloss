@@ -41,3 +41,16 @@ Every answer, guide, map and note goes from the general to the specific.
 ## In the code
 
 `web/levels.js` reads the levels from an answer, shows them, and opens and closes them. `web/viz.js` has `sketch` for the picture at a glance and `draw` for all of it. `prompts.mjs` asks the model for the levels itself, with the glance first, so the first sentence shows while the rest is still being written.
+
+## One highlight, one card
+
+Highlighting is one tap and stays on the page. Everything else can wait: the same card opens from the page and from Kept.
+
+- The passage is at the top. What was added to it follows in the order it was added: a thought, a question with its answer, a picture, a connection. Each is one line, and a tap opens it in place.
+- One row at the bottom adds something: Thought, Tag, Ask, Picture, Connect. While one of them is in use, its form takes the place of the row.
+- A highlight with something under it has a second, quiet line in the page.
+- A thought is saved with every letter. There is no save button to forget.
+- Removing a highlight that has something under it takes a second tap, which says what goes with it.
+- Kept has one search field and the tags. The rest waits behind More.
+
+Each thing under a highlight is a small row of its own in the sync (`t-` ids of the kind `kept`). Two devices that add something at the same time both keep it, and an earlier version of the app passes over these rows and cannot write over them. The note and the link that earlier versions keep inside the highlight show as its first thought and its first connection, and stay where they are.

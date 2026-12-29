@@ -36,7 +36,7 @@ for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
     await p.evaluate(([key,v])=>dbx.put('ans',key,v),[key,schedule({s:k.s,kept:k.id,quote:k.text,q:'Who could have convinced the guests?',options:['Filby'],answer:0,why:''},false)]);
     const state=()=>p.evaluate(async key=>[await dbx.get('ans',key),BOOKS()[S.book].pos,S.s,S.anchor],key);
     const before=await state();
-    const search=p.locator('.focusTools input'), practice='.focusTools .btn';
+    const search=p.locator('.focusTools input'), practice='.practiceAll';
     await capture('list');
     await search.fill('BELIEVED scepticism');
     assert.equal(await p.locator('.item').count(),1);
@@ -44,14 +44,15 @@ for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
     await search.fill('unmatched');
     assert.ok(await p.isDisabled(practice));
     await search.fill('');
+    await tap('.keptMore');
     await p.selectOption('[name=book]',k.b);
-    await p.selectOption('[name=topic]','ideas');
+    await tap('[data-tag=ideas]');
     assert.ok(await p.isDisabled(practice));
-    await p.selectOption('[name=topic]','trust');
+    await tap('[data-tag=trust]');
     assert.equal(await p.locator('.item').count(),2);
     await capture('topic');
     await tap(practice);
-    await p.waitForSelector('.practice');
+    await p.waitForSelector('.practice h3');
     assert.match(await p.innerText('.practice'),/Who could/);
     assert.doesNotMatch(await p.innerText('.practice'),/Filby/);
     await capture('question');
@@ -62,21 +63,23 @@ for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
     await p.locator('.practice mark').scrollIntoViewIfNeeded();
     await capture('source');
     await tap('[data-a=nextPractice]');
-    await p.waitForSelector('.practice');
+    await p.waitForSelector('.practice h3');
     assert.match(await p.innerText('.practice'),/Complete the passage/);
     await capture('second');
     await tap('[data-a=reveal]');
     await tap('.practice [data-a=close]');
     assert.equal(await p.locator('.item').count(),2);
     await capture('return');
-    await tap('.focusTools .quiet');
-    await p.selectOption('[name=topic]','ideas');
+    await tap('.focusTools .clear');
+    await tap('[data-tag=ideas]');
     await tap(practice);
     await p.waitForFunction(()=>!S.kind);
     if (size === 'padL') {
-      await tap('.focusTools .quiet');
+      await tap('.focusTools .clear');
+      await tap('.note .cbar [data-k=say]');
       await p.fill('.note textarea','New #Café');
-      await p.selectOption('[name=topic]','café');
+      await tap('.note .cform .btn');
+      await tap('[data-tag="café"]');
       assert.equal(await p.locator('.item').count(),1);
     }
     assert.deepEqual(await state(),before);

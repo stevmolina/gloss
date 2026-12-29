@@ -109,8 +109,6 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
       await tap('[data-a=item]');
       await tap('#ex');
       await wait(300);
-      const itemTa = await p.locator('#body textarea').boundingBox();
-      assert.ok(itemTa.height > 200, size + ': item textarea did not expand (' + itemTa.height + ')');
       assert.ok(await dead(p) <= 70, size + ': item screen deadBottom=' + await dead(p));
     }
 
@@ -123,7 +121,8 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
 
     await p.evaluate(() => closeSheet());
     await wait(200);
-    await tap('.focusTools .btn');
+    await tap('.keptMore');
+    await tap('.practiceAll');
     await p.waitForSelector('[data-a=reveal]');
     await tap('#ex');
     await wait(300);

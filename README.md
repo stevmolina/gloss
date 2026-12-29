@@ -10,6 +10,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **A chapter guide** says what a chapter is about before you read it, and below that what to look for, why it is there, the words to know and one question. It is made only when you tap. For a story it keeps the plot to itself.
 - **The book map** goes from the whole book in one sentence to its few big parts, their chapters, and what each builds on. Chapters ahead of you are only titles until you reveal them.
 - **A word so far** gathers its uses up to your place and says what the author means by it, or who the person is.
+- **A highlight is one tap**, and it stays the start of something. Open it to add thoughts, tags, questions with their answers, pictures and connections to other passages. The app suggests passages that are close to it, on the device and without AI.
 - **Ask your library** answers from what you have read and kept, in all your books. **Saved prompts** are your own instructions, for a passage or a chapter.
 
 | Part | File |
@@ -18,6 +19,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | EPUB import | `web/epub.js` |
 | Answers client, on-device search, voice notes | `web/ai.js` |
 | Three levels: a glance, a few points, the detail | `web/levels.js` |
+| One highlight and what is under it: how it looks, how it is read, how it is saved | `web/card.js`, `web/thread.js`, `web/notes.js` |
 | Pictures, small and whole | `web/viz.js` |
 | Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
 | Their rules: chapters, quotes, uses of a word, what is accepted from an answer | `web/guide.js` |
@@ -35,7 +37,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 ## Accounts and sync
 
 - **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the owner can use the server’s AI key. Other readers can connect their own plan in the iOS app. Old access codes no longer work.
-- **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
+- **What syncs.** Books and covers, place, finished, bookmarks, highlights, thoughts, tags, questions, pictures and connections under them, voice notes, saved answers, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
 

@@ -1,38 +1,14 @@
 // The chapter guide, the book map, a word so far, the library question and saved prompts, in real browsers with a server and a fake AI of its own.
 // Usage: PW=.../playwright-core/index.mjs EXE=.../chrome node test/learn.mjs [port]
 // OLD=<dist folder of an earlier build> also runs that version next to this one, on the same account.
-import assert from 'node:assert/strict'; import {spawn} from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const {chromium} = (m => m.default ?? m)(await import(process.env.PW || 'playwright-core')), port = +process.argv[2] || 8390, U = `http://localhost:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-learn-')), wait = ms => new Promise(r => setTimeout(r, ms)), ok = n => console.log('ok   ' + n);
-const run = (f, a, env) => spawn(process.execPath, [f, ...a], {env: {...process.env, ...env}, stdio: ['ignore', 'ignore', 'inherit']});
-const kids = [run('test/fake-ai.mjs', ['30', 'demo'], {PORT: port + 1}), run('server.mjs', [], {PORT: port, DATA: dir, AI_BASE: `http://localhost:${port + 1}`, AI_KEY: 'none', PASSWORD: 'correct horse battery', PULSE: '20'})];
-for (let i = 0; i < 80; i++) { if (await fetch(U + '/health').then(r => r.ok, () => false)) break; await wait(100); }
-const browser = await chromium.launch({executablePath: process.env.EXE, args: ['--no-sandbox', '--disable-dev-shm-usage']}), TYPES = {html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', woff2: 'font/woff2', epub: 'application/epub+zip', png: 'image/png'};
-
-async function device({w = 393, h = 852, old} = {}) {
-  const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block'}), p = await c.newPage(), asked = [], errs = []; p.setDefaultTimeout(7000);
-  p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (r.url().endsWith('/api/ai')) { const q = JSON.parse(r.postData()); if (q.task !== 'summary') asked.push(q); } });
-  // `summary` is left out: short notes on finished chapters were there before, and come by themselves.
-  // The earlier app, from its own files, with today's server behind it.
-  const pastOf = old => r => { const f = path.join(old, new URL(r.request().url()).pathname.replace(/\/$/, '/index.html')); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: TYPES[f.split('.').pop()] || 'application/octet-stream'}) : r.continue(); }, past = old && pastOf(old); if (old) await c.route('**/*', past);
-  assert.ok((await c.request.post(U + '/auth/password', {headers: {origin: U, 'x-gloss': '1'}, data: {password: 'correct horse battery'}})).ok());
-  const d = {c, p, pastOf, asked, errs, tap: s => p.tap(s), ev: (f, a) => p.evaluate(f, a), text: () => p.textContent('#body') /* innerText leaves out what is still fading in */,
-    load: async () => { await p.goto(U); await p.waitForFunction(() => window.S?.view && window.Who?.user); },
-    calm: async () => { await p.evaluate(async () => { await sync.run(); await sync.run(); }); await p.waitForFunction(() => !sync.st.busy && !sync.waiting() && !sync.st.up && !Object.keys(sync.st.down).length && Object.values(BOOKS()).every(b => !b.away && b.file), null, {timeout: 25000}); },
-    ready: async () => { await p.waitForFunction(() => !document.querySelector('#body .wait')); await wait(250); },
-    sample: async n => { await p.evaluate(n => A.sample({dataset: {n}}), String(n)); await p.waitForFunction(() => S.view === 'reader' && S.pages > 0); await wait(200); await p.evaluate(() => S.kind && closeSheet()); return p.evaluate(() => S.book); },
-    open: async id => { await p.evaluate(async id => { await A.open({dataset: {id}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet(); }, id); await wait(300); },
-    // Opens lines by name, one level after the other.
-    deep: async (...ids) => { for (const id of ids) { await p.waitForSelector(`[data-id="${id}"]`, {state: 'attached'}); await p.evaluate(id => { const e = document.querySelector(`[data-id="${id}"]`); if (e.getAttribute('aria-expanded') !== 'true') e.click(); }, id); } await wait(250); },
-    contents: () => p.evaluate(() => open('toc', 'full')), update: async () => { await c.unroute('**/*', past); await d.load(); }};
-  await d.load(); return d;
-}
+import assert from 'node:assert/strict'; import path from 'node:path'; import {device, wait, ok, U, seenNow, finish} from './stand.mjs';
 const none = (d, from, f, why) => assert.ok(!JSON.stringify(d.asked.slice(from)).includes(f), why);
 
 try {
   // ---------- 1. a guide ----------
   const a = await device(), id = await a.sample(0); await a.ev(() => goSec(2)); await wait(300);
   assert.equal(await a.ev(() => !!document.querySelector('#sheet.open')), false, 'nothing opens by itself'); assert.equal(a.asked.length, 0, 'nothing is made without a tap');
-  await a.tap('#foot button'); await a.p.waitForSelector('#gd .gl'); await a.ready(); const seenNow = d => d.ev(() => { const w = document.createTreeWalker(document.querySelector('#body'), 4), o = []; while (w.nextNode()) if (w.currentNode.parentElement.checkVisibility()) o.push(w.currentNode.data.trim()); return o.filter(Boolean).join(' '); });
+  await a.tap('#foot button'); await a.p.waitForSelector('#gd .gl'); await a.ready();
   let t = await seenNow(a); assert.match(t, /time is a direction, and that a machine/); assert.match(t, /Start reading/); assert.doesNotMatch(t, /Why it is here/); assert.ok(t.split(/\s+/).length < 100, t); assert.ok(await a.ev(() => document.querySelector('[data-id="g.0"]').getBoundingClientRect().bottom < innerHeight), 'the first point is in view without scrolling');
   assert.doesNotMatch(t, /Go deeper/); assert.match(t, /not something that passes/); assert.match(t, /More about this chapter/); assert.doesNotMatch(t, /picture a cube|There is no difference between Time/, 'the points are short lines'); await a.tap('[data-id="g.0"]'); t = await seenNow(a); assert.match(t, /picture a cube/); await a.tap('[data-id="g.1"]'); t = await seenNow(a); assert.doesNotMatch(t, /picture a cube/); assert.match(t, /Filby argues/, 'one point is open at a time'); ok('a guide opens as one sentence, a small picture and its points, and a tap opens one point');
   t = await a.text(); for (const x of ['Why it is here', 'Words to know', 'The picture in full', 'The whole chapter in short', 'Contains spoilers']) assert.ok(t.includes(x), x);
@@ -122,5 +98,5 @@ try {
     stop = 1; await add(c, 'Mine offline'); await old(() => A.setlook({dataset: {k: S.look === 'clear' ? 'ink' : 'clear'}})); await wait(300); await away(); stop = 0; await c.load(); await has(c, 'Mine offline'); await c.calm(); await a.calm(); await has(a, 'Mine offline'); assert.deepEqual(c.errs, []); ok('an older window next to this one loses no prompt, not even one that was not sent yet');
   }
   for (const d of [a, b]) assert.deepEqual(d.errs, []); ok('no script errors');
-} catch (e) { for (const c of browser.contexts()) for (const p of c.pages()) console.log('at the failure:', (await p.evaluate(() => [S.view, S.kind, document.querySelector('#toast').textContent, document.querySelector('#body').innerText.slice(0, 300)].join(' | ')).catch(() => '')).replace(/\n/g, ' ')); throw e;
-} finally { await browser.close(); kids.forEach(k => k.kill()); await wait(200); fs.rmSync(dir, {recursive: true, force: true}); }
+  await finish();
+} catch (e) { await finish(e); }
