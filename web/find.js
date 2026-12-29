@@ -78,7 +78,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
       const e = $('.li.sel', body);
       if (!e) return;
       const y = e.offsetTop - body.offsetTop;
-      body.scrollTop = y + e.offsetHeight < body.clientHeight - 24 ? 0 : Math.max(0, y - Math.round(body.clientHeight * .35));
+      body.scrollTop = y + e.offsetHeight <= body.clientHeight ? 0 : Math.max(0, y - Math.round(body.clientHeight * .35));
     }, 60);
   }
   function paint() {
