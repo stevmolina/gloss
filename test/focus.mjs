@@ -76,6 +76,7 @@ for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
     await p.waitForFunction(()=>!S.kind);
     if (size === 'padL') {
       await tap('.focusTools .clear');
+      await tap('.focusResults>.item');
       await tap('.note .cbar [data-k=say]');
       await p.fill('.note textarea','New #Café');
       await tap('.note .cform .btn');

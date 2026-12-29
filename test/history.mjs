@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'; import path from 'node:path'; import {device, wait, ok, seenNow, finish} from './stand.mjs';
 
 const pick = (d, sec, t) => d.ev(async ([sec, t]) => { if (S.kind) closeSheet(); if (S.s !== sec) await goSec(sec); const o = text().indexOf(t); if (o < 0) throw Error('not here: ' + t); go(pageOf(o), false); S.tapw = [o, o + 4]; const s = sents()[sentAt(o)]; light(s.a, s.z); S.lens = null; open('pass', 'compact'); }, [sec, t]).then(() => wait(250));
-const list = d => d.ev(() => past.listed().map(x => ({id: x.id, y: x.y, q: x.q}))), history = async d => { await d.ev(() => { if (S.kind) closeSheet(); view('kept'); }); if (!await d.p.locator('.pdone').count()) await d.tap('[data-a=past]'); await wait(150); }, version = async (d, n) => { await d.p.waitForFunction(n => document.querySelector('.ver')?.textContent.includes(n), n); };
+const list = d => d.ev(() => past.listed().map(x => ({id: x.id, y: x.y, q: x.q}))), history = async d => { await d.ev(() => { if (S.kind) closeSheet(); view('kept'); }); if (!await d.p.locator('.pdone').count()) { if (!await d.p.isVisible('[data-a=past]')) await d.tap('.keptMore'); await d.tap('[data-a=past]'); } await wait(150); }, version = async (d, n) => { await d.p.waitForFunction(n => document.querySelector('.ver')?.textContent.includes(n), n); };
 const lines = d => d.p.locator('.past li').count();
 
 try {

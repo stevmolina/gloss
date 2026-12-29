@@ -5,7 +5,7 @@ import {get,sec} from './store.js';
 import {allTags,fold,tags,thoughts,words} from './thread.js';
 
 const filters = {query:'',book:'',topic:'',more:false};
-export function clearFilters() { filters.query = filters.book = filters.topic = ''; }
+export function clearFilters() { filters.query = filters.book = filters.topic = ''; filters.more = false; }
 export function onlyTag(tag) { clearFilters(); filters.topic = tag; }
 
 // One search field and the tags. The rest waits behind More.
@@ -16,29 +16,30 @@ export function organize(root, items, books, render, start) {
   if (!titles.has(filters.book)) filters.book = '';
   if (!count.some(([t]) => t === filters.topic)) filters.topic = '';
   const bar = root.querySelector('.focusTools');
-  bar.innerHTML = '<input name="query" type="search" aria-label="Search highlights and notes" placeholder="Search highlights and notes">' +
+  bar.innerHTML = '<input name="query" type="search" aria-label="Search highlights and notes" placeholder="Search passages, books and notes">' +
     (count.length ? '<div class="tagBar" role="group" aria-label="Tags">' + count.map(([t,n]) => '<button type="button" data-tag="'+esc(t)+'">#'+esc(t)+' <small>'+n+'</small></button>').join('') + '</div>' : '') +
-    '<div class="focusMore"><select aria-label="Book" name="book"><option value="">All books</option>' +
+    '<button class="clear" type="button">Clear</button>' +
+    '<div class="focusMore" id="keptActions" hidden><select aria-label="Book" name="book"><option value="">All books</option>' +
     [...titles].map(([id,text]) => '<option value="'+esc(id)+'">'+esc(text)+'</option>').join('') + '</select>' +
-    '<button class="quiet clear" type="button">Clear</button><button class="quiet practiceAll" type="button"></button>' +
+    '<button class="quiet" data-a="askKept">Ask Kept</button><button class="quiet" data-a="past">History</button><button class="quiet practiceAll" type="button"></button>' +
     '<button class="quiet exportAll" type="button" data-a="out">Export</button><button class="quiet importAll" type="button" data-a="importOpen">Import</button></div>';
   const more = root.querySelector('.keptMore'), extra = bar.querySelector('.focusMore');
-  const clear = bar.querySelector('.clear'), practice = bar.querySelector('.practiceAll'), out = bar.querySelector('.exportAll');
+  const clear = bar.querySelector('.clear'), practice = bar.querySelector('.practiceAll');
   const book = bar.querySelector('select'), query = bar.querySelector('input');
   const results = root.querySelector('.focusResults');
   function update() {
     const wanted = fold(filters.query).trim().split(/\s+/);
     const matches = items.filter(k => {
       if (filters.book && k.b !== filters.book || filters.topic && !tags(k).includes(filters.topic)) return false;
-      const text = fold(words(k));
+      const text = fold([words(k), titles.get(k.b), k.ch].join(' '));
       return wanted.every(w => text.includes(w));
     });
     const on = !!(filters.query || filters.book || filters.topic);
-    extra.hidden = !on && !filters.more;
+    extra.hidden = !filters.more;
     more?.setAttribute('aria-expanded',filters.more);
     clear.hidden = !on;
-    out.hidden = bar.querySelector('.importAll').hidden = book.hidden = !filters.more && !filters.book;
-    book.hidden ||= titles.size < 2;
+    clear.textContent = filters.book ? 'Clear · ' + titles.get(filters.book) : 'Clear';
+    book.hidden = titles.size < 2;
     practice.disabled = !matches.length;
     practice.textContent = 'Practice ('+matches.length+')';
     practice.onclick = () => start(matches);
@@ -52,7 +53,7 @@ export function organize(root, items, books, render, start) {
     if (tag) { filters.topic = filters.topic === tag ? '' : tag; update(); }
   };
   if (more) more.onclick = () => { filters.more = !filters.more; update(); };
-  clear.onclick = () => { clearFilters(); restore(); };
+  clear.onclick = () => { const more = filters.more; clearFilters(); filters.more = more; restore(); };
   restore();
 }
 

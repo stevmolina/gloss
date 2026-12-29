@@ -1,7 +1,7 @@
 import {prepareOfflineVoice} from './local-speech.js';
 import {unlockNarration, narrationBuffer} from './narration.js';
 import {organize,practiceCards,clearFilters,onlyTag} from './focus.js';
-import {network,graphHtml,searchGraph} from './graph.js'; import {setup as graphs, keyOf} from './graphview.js'; import * as past from './past.js';
+import {network,graphHtml,searchGraph} from './graph.js'; import {setup as graphs, keyOf, switcher, bookColor} from './graphview.js'; import * as past from './past.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {isPdf, parsePdf} from './pdf.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import * as SCENE from './scene.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
@@ -209,7 +209,7 @@ function look(k, th, stored) { const nt = isDark(th || S.theme); if (k !== S.loo
 // The theme on screen. With Auto it can differ from S.theme, which is the one that is saved and synced.
 function paintTheme() { const theme = dev.dataset.theme = COMFORT.theme(S.look, S.theme), bg = L_().t.find(x => x[0] === theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, isDark(theme), COMFORT.auto); COMFORT.painted(S.look, theme); }
 COMFORT.watch(() => { if (COMFORT.theme(S.look, S.theme) === dev.dataset.theme) return; paintTheme(); inks(); if (['type', 'look'].includes(S.kind)) repaint(); });
-let graphState, graph; const keptHead = () => `<div class="keptHead"><h1>Kept</h1><button class="quiet" data-a="past">${I(IC.past)}History</button></div>`;
+let graphState, graph; const emptyHead = () => `<div class="keptHead"><h1>Kept</h1><button class="quiet" data-a="past">${I(IC.past)}History</button></div>`;
 // The map first. The same as a list, one passage at a time, is one tap away.
 function showMap(s = {}) { graphState = {key:'',start:0,map:true,...s}; S.item = ''; kept(); $('#kept canvas')?.focus({preventScroll:true}); }
 function showGraph(key, start = 0) {
@@ -236,26 +236,28 @@ function kept() {
   }
   const el = $('#kept');
   if (!KEPT.length) {
-    el.innerHTML = `${keptHead()}${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p><button class="btn" data-a="importOpen" style="margin-top:22px">Bring in highlights</button>`;
+    el.innerHTML = `${emptyHead()}${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p><button class="btn" data-a="importOpen" style="margin-top:22px">Bring in highlights</button>`;
     return;
   }
-  el.innerHTML = `${keptHead()}${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
-  $('.gTools',el).insertAdjacentHTML('afterbegin','<button class="quiet" data-a="askKept">'+I(IC.ask)+'Ask Kept</button>');
-  $('.gTools',el).insertAdjacentHTML('beforeend','<button class="quiet keptMore" aria-expanded="false">More</button>');
+  el.innerHTML = `<div class="keptFeed">${switcher(false)}<div class="focusTools"></div><div class="focusResults"></div></div>`;
   organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
-  DAILY.line($('.gTools',el));
+  DAILY.line($('.focusMore select',el));
 }
 // What is under a highlight, at a glance: the first thought, the tags, and how much more there is.
 function holds(k) {
   const l = notes.thread(k), t = l.find(x => x.y === 'say')?.txt, n = (y, a, b) => { const c = l.filter(x => x.y === y).length - (y === 'say' && t ? 1 : 0); return c > 0 && `${c} ${y === 'say' && t ? 'more ' : ''}${c === 1 ? a : b}`; };
   const more = [n('say', 'thought', 'thoughts'), n('ask', 'question', 'questions'), n('pic', 'picture', 'pictures'), n('link', 'connection', 'connections')].filter(Boolean).join(' · ');
-  return (t ? `<b>${esc(t)}</b>` : '') + (notes.tags(k).length ? `<span class="tagl">${notes.tags(k).map(x => '#' + esc(x)).join(' ')}</span>` : '') + (more ? `<small class="holds">${more}</small>` : '');
+  const tags = notes.tags(k).filter(tag => !notes.tagsIn(t).includes(tag));
+  return (t ? `<b>${esc(t)}</b>` : '') + (tags.length ? `<span class="tagl">${tags.map(x => '#' + esc(x)).join(' ')}</span>` : '') + (more ? `<small class="holds">${more}</small>` : '');
 }
 function keptList(l) {
   if (WIDE) queueMicrotask(CARD.after);
-  const src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
-  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${holds(k)}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
-  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${CARD.html(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
+  const cur = WIDE && l.find(k => k.id === S.item);
+  if (S.item && !l.some(k => k.id === S.item)) S.item = '';
+  const rows = l.map(k => `<button class="item${k === cur ? ' sel' : ''}" data-a="item" data-id="${esc(k.id)}"${k === cur ? ' aria-current="true"' : ''}>
+    <small class="keptSource" style="--book:${bookColor(k.b)}">${esc(BOOKS[k.b]?.t || k.t)}<span>${k.ch ? ' · ' + esc(k.ch) : ''} · ${when(k.when)}</span></small>
+    <q><i>${esc(k.text)}</i></q>${holds(k)}</button>`).join('');
+  return cur ? `<div class="two"><div class="list">${rows}</div><div class="note"><div>${CARD.html(cur)}</div></div></div>` : rows;
 }
 let practice;
 function startPractice(items) {
@@ -978,12 +980,12 @@ const A = {
   type: () => open('type', 'half'), toc: () => open('toc', 'half'), ask: () => open('ask', 'half'), listen, voice() { pause(); const s = sents()[S.play.i]; if (s) light(s.a, s.z); open('ask', 'half', {voice: 1}); }, mic: b => { const f = b.closest('[data-f=own]') || S.rec?.target; startRec(f || undefined); }, onward() { closeSheet(); setTimeout(() => { if (S.play) resume(); }, 320); },
   pp: () => S.play.on ? pause() : resume(), rew() { if (LISTEN) return LISTEN.back(); const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
   mark() { const b = B(), l = b.marks ??= [], i = l.findIndex(k => k.s === S.s && seen(pageOf(k.o))), k = i >= 0 ? l.splice(i, 1)[0] : {s: S.s, o: S.anchor, t: text.slice(S.anchor, S.anchor + 60).replace(/\s+\S*$/, '').replace(/\n/g, ' ')}; if (i < 0) l.push(k); saveBook(b, 'mark', `${b.id}/${k.s}.${k.o}`, i < 0 ? {} : {del: 1}); foot(); },
-  item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { const k = KEPT.find(x => x.id === b.dataset.id), n = CARD.sure(k); if (n !== true) { b.textContent = `Tap again. ${n === 1 ? 'What you added to it goes' : `The ${n} things you added go`} too.`; return; } await unkeep(k); closeSheet(); if (S.view === 'kept') kept(); },
+  item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = S.item === b.dataset.id ? '' : b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { const k = KEPT.find(x => x.id === b.dataset.id), n = CARD.sure(k); if (n !== true) { b.textContent = `Tap again. ${n === 1 ? 'What you added to it goes' : `The ${n} things you added go`} too.`; return; } await unkeep(k); closeSheet(); if (S.view === 'kept') kept(); },
 };
 const ME = setup({S, $, N, I, IC, chev, prefs: () => ({LANGS, look: L_().n, voices: voices(), lang: B()?.lang || 'en', wide: WIDE, books: Object.values(BOOKS), margins: COMFORT.marginRow()}), open, toast, body, put, grow, closeSheet, view, flush, books: () => Object.values(BOOKS)}); Object.assign(KINDS, ME.KINDS); Object.assign(A, ME.A, {far() { const f = S.far; S.far = null; $('#toast').hidden = true; if (f && S.view === 'reader') jump({b: S.book, s: f.s, o: f.o}, false); }});
 const CARD = cards({made: (k, y, o) => { const at = {b: k.b, t: k.t, s: k.s, a: k.a, z: k.z, about: k.text}; if (y === 'ask') past.log({y: 'q', from: 'pass', ...at, ...o}); if (y === 'pic') past.log({y: 'pic', ...at, v: o.v}); }, S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked: () => locked(), books: () => BOOKS, kept: () => KEPT, keptAgain: () => again(kept, $('#kept')), unkeep, putKept, place: placeIn, soFar, chap, cover, answerLang, lang: () => mine(), calm});
 Object.assign(KINDS, CARD.KINDS); Object.assign(A, CARD.A);
-const MAP = graphs({$, IC, I, calm, kept: () => KEPT, books: () => BOOKS, state: () => graphState, openItem: id => open('item', 'half', id), openSource: x => { graph = network(KEPT,BOOKS); A.graphSource(); }, onlyTag: t => { onlyTag(t); A.graphList(); }}); Object.assign(A, MAP.A);
+const MAP = graphs({$, IC, I, calm, account: () => Who.user?.acct || '', toast, kept: () => KEPT, books: () => BOOKS, state: () => graphState, openItem: id => open('item', 'half', id), openSource: x => { graph = network(KEPT,BOOKS); A.graphSource(); }, onlyTag: t => { onlyTag(t); A.graphList(); }}); Object.assign(A, MAP.A);
 // From the history the way back leads to it, and to the entry that was open.
 const pastBack = () => { const id = S.kind === 'past' ? S.arg : '', y = $('#kept').scrollTop; S.ret = {restore() { pastOn = true; view('kept'); $('#kept').scrollTop = y; if (id) open('past', 'half', id); }}; };
 const PAST = past.setup({S, $, IC, I, body, put, grow, open, toast, books: () => BOOKS, rich, lang: () => mine(), again: () => again(kept, $('#kept')), showAll(on) { pastOn = on; graphState = graph = null; closeSheet(); kept(); $('#kept').scrollTop = 0; $(on ? '#kept .pdone' : '#kept [data-a=past]')?.focus({preventScroll: true}); },
@@ -1043,7 +1045,7 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
     if (libraryAccount !== Who.user?.acct) {
       libraryAccount = Who.user?.acct;
       if (S.play && LISTEN) stop();
-      graphState = graph = null; pastOn = false;
+      MAP.stop(); graphState = graph = null; pastOn = false;
       clearFilters();
       for (const dialog of $$('dialog.drill[open]')) dialog.close();
       if (practice) closeSheet();

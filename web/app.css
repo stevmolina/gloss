@@ -695,16 +695,47 @@ svg.sm{width:20px;height:20px}
 #kept .focusMore{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#kept .focusMore[hidden]{display:none}.focusMore>*{min-height:44px}.focusMore select{flex:1 1 100%;min-width:0}.room .focusMore select{flex:0 1 260px}.focusMore .quiet{font-size:15px;padding:0 16px}
 [data-look=ink] .tagBar button{border-radius:0}[data-look=slate] .tagBar button{border-radius:12px}
 .item>q{-webkit-line-clamp:4}
-.gTools:has(.keptMore){flex-wrap:nowrap}.gTools:has(.keptMore) .quiet{white-space:nowrap}@media(max-width:389px){.gTools:has(.keptMore) svg{display:none}}
-
+/* Keep the reading measure independent of the width of the shelf. */
+.keptFeed,.mapTop,.mapBar,.mapHint{width:100%;max-width:720px;margin-inline:auto}
+.keptFeed:has(.two){max-width:1200px}
+.keptSwitch{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.keptSwitch button,.mapHint button,.focusTools .clear{min-height:44px;min-width:44px;font-size:15px;color:var(--soft);font-weight:550;text-align:center}
+.keptSwitch [aria-current]{color:var(--acc);box-shadow:inset 0 -2px;font-weight:650}
+.keptSwitch button:nth-child(3){margin-left:auto}
+.keptSwitch [aria-expanded=true],.focusTools .clear{color:var(--acc)}
+.focusTools .clear{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kept .keptFeed .tagBar{padding:0;margin:6px 0 0}
+.keptFeed .tagBar button{background:none;padding:0 6px}
+.keptFeed .tagBar button[aria-pressed=true]{background:var(--now);color:var(--acc)}
+.keptFeed .focusTools{margin-bottom:4px}
+.keptFeed .focusMore{padding-bottom:14px;border-bottom:1px solid var(--line)}
+#todaySlot{flex-basis:100%}#todaySlot:empty{display:none}
+#dev .keptFeed .focusTools input,#dev .mapFind input{background:var(--now);border:0;border-radius:12px}
+#dev #kept .keptFeed .focusResults>.item{padding:23px 0;border-radius:0;max-width:none;border-bottom:1px solid var(--line)}
+#dev #kept .keptSource{display:block;color:var(--book);font:600 13.5px/1.45 var(--ui);margin:0 0 8px;overflow-wrap:anywhere}
+.keptSource:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--book);vertical-align:2px;margin-right:8px}
+.keptSource span{color:var(--soft);font-weight:450;white-space:normal;overflow-wrap:anywhere}
+#dev:is([data-theme=night],[data-theme=dusk]) #kept .keptSource{color:color-mix(in srgb,var(--book),white 50%)}
+#dev .keptFeed .item>q{font-size:clamp(18px,2.6vw,21px);line-height:1.52;overflow-wrap:anywhere;-webkit-line-clamp:5}
+.keptFeed .item>b{color:var(--soft);font-weight:450}
+.keptFeed .item .holds,.keptFeed .item .tagl{font-size:13px;font-weight:500;color:var(--soft)}
+.keptFeed .item .tagl+.holds{margin-left:10px}
+.keptFeed .item :is(.tagl,.holds){display:inline-block}
+@media(max-width:480px){.keptSwitch{gap:10px}.keptSwitch [data-a=mapBack]{max-width:80px;line-height:1.15}.keptSwitch button,.mapHint button{font-size:14px}}
 /* ---------- the knowledge graph as a map ---------- */
 #dev #kept.mapped{display:flex;flex-direction:column;overflow:hidden;padding:calc(var(--st) + 8px) 0 calc(var(--sb) + 54px)}#dev.room #kept.mapped{padding:calc(var(--st) + 64px) 0 0}#kept.mapped[hidden]{display:none!important}
-.mapTop{display:flex;align-items:center;gap:10px;padding:0 var(--pad,24px) 8px}#dev #kept .mapTop h1{margin:0 auto 0 0;font-size:21px!important;letter-spacing:-.02em;white-space:nowrap}.mapTop .gTools{margin:0;flex-wrap:nowrap}.mapTop .gTools .quiet{white-space:nowrap;min-height:44px}@media(max-width:480px){.mapTop svg{display:none}}
-.mapBox{position:relative;flex:1;min-height:0;overflow:hidden;border-top:1px solid var(--line)}.mapBox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px;-webkit-user-select:none;user-select:none}.mapBox canvas:active{cursor:grabbing}
-.mapFind{position:absolute;left:var(--pad,24px);right:var(--pad,24px);top:12px;max-width:420px}.mapFind input{width:100%;min-height:46px;padding:0 16px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:var(--rs)}.mapFind div{background:var(--bg);border-radius:var(--r);margin-top:6px;box-shadow:0 6px 24px rgba(var(--shade),.16)}.mapFind div:empty{display:none}.mapFind :is(button,p){display:block;width:100%;text-align:left;min-height:46px;padding:10px 16px;font-size:16px;line-height:1.35}.mapFind button+button{border-top:1px solid var(--line)}
-.mapKeys{position:absolute;right:12px;top:74px;display:grid;border-radius:var(--r);background:var(--bg);border:1px solid var(--line);overflow:hidden}.mapKeys button{width:44px;height:44px;display:grid;place-items:center}.mapKeys button+button{border-top:1px solid var(--line)}.mapKeys svg,.gShut svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mapTop,.mapBar,.mapHint{width:calc(100% - 2*var(--pad,24px));flex:none}
+.mapBar,.mapHint{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mapBar{margin-bottom:8px}
+.mapHint{font-size:13px;color:var(--soft);border-top:1px solid var(--line)}
+.mapHint button{font-size:13px;color:var(--acc);white-space:nowrap}
+.mapFind{position:relative;min-width:0;flex:1}
+.mapFind div{position:absolute;z-index:2;left:0;right:0;max-height:48vh;overflow:auto;overflow-wrap:anywhere}
+.mapBox{position:relative;flex:1;min-height:0;overflow:hidden}.mapBox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px;-webkit-user-select:none;user-select:none}.mapBox canvas:active{cursor:grabbing}
+.mapFind input{width:100%;min-height:46px;padding:0 16px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:var(--rs)}.mapFind div{background:var(--bg);border-radius:var(--r);margin-top:6px;box-shadow:0 6px 24px rgba(var(--shade),.16)}.mapFind div:empty{display:none}.mapFind :is(button,p){display:block;width:100%;text-align:left;min-height:46px;padding:10px 16px;font-size:16px;line-height:1.35}.mapFind button+button{border-top:1px solid var(--line)}
+.mapKeys{display:flex;flex:none}.mapKeys button{width:44px;height:44px;display:grid;place-items:center}.mapKeys svg,.gShut svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .gCard{position:absolute;left:12px;right:12px;bottom:14px;max-width:440px;margin:auto;padding:16px 18px;border-radius:var(--rs);background:var(--slip);border:1px solid var(--line);box-shadow:0 8px 30px rgba(var(--shade),.16)}.gCard[hidden]{display:none}.gLead{padding-right:36px}.gLead q{quotes:none;font-size:18px;line-height:1.42;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.gLead b{display:block;font-size:19px;font-weight:650;overflow-wrap:anywhere}.gLead small{display:block;color:var(--soft);font-size:14.5px;margin-top:5px}.gCard .btn{margin-top:12px;min-height:46px}.gShut{position:absolute;right:6px;top:6px;width:44px;height:44px;display:grid;place-items:center;color:var(--soft)}
-.room .mapFind{right:auto;width:360px}.room .mapKeys{top:12px;right:var(--pad)}.room .gCard{left:var(--pad);right:auto;bottom:24px;width:400px}
+.room .gCard{left:var(--pad);right:auto;bottom:24px;width:400px}
 [data-look=ink] :is(.mapFind input,.mapFind div,.mapKeys,.gCard){border-radius:0}
 
 /* ---------- history, and earlier versions ---------- */
