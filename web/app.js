@@ -4,9 +4,9 @@ import {organize,practiceCards,clearFilters} from './focus.js';
 import {network,graphHtml,searchGraph,markdown} from './graph.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
-import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, bind, tidy, PICTURES} from './viz.js'; import {call, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
-import {plan} from './plan.js';
-import {proofOf, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
+import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
+import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
+import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 if (N) await plan.run('status').catch(() => {});
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -50,9 +50,6 @@ addEventListener('click', e => { if (Date.now() - dragged < 60 && e.detail) { e.
 
 /* ---------- a section on the page: every place is a character offset ---------- */
 let nodes = [], starts = [], text = '', blocks = [], sentC = null, urls = [];
-const seg = {}; const segm = l => { const k = (l || 'en').slice(0, 2); return seg[k] ??= (() => { try { return new Intl.Segmenter(k, {granularity: 'sentence'}); } catch { return new Intl.Segmenter('en', {granularity: 'sentence'}); } })(); };
-const ABB = /(?:^|[\s(“"‘])(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Hon|Capt|Col|Gen|Lt|Sgt|Jr|Sr|vs|etc|e\.g|i\.e|cf|No|Vol|pp?|Fig|ca|Sra?|Dra?|[A-Z])\.\s*$/;
-function split(t, base, lang) { const o = []; for (const {segment, index} of segm(lang).segment(t)) { const a = base + index, z = a + segment.length, p = o.at(-1); if (p && (ABB.test(t.slice(p[0] - base, p[1] - base)) || !/[\p{L}\p{N}]/u.test(segment) || /^\p{Ll}/u.test(segment))) p[1] = z; else o.push([a, z]); } return o.map(([a, z]) => { while (z > a && /\s/.test(t[z - 1 - base])) z--; while (a < z && /\s/.test(t[a - base])) a++; return [a, z]; }).filter(([a, z]) => z > a); }
 const sents = () => sentC ??= blocks.flatMap((b, i) => split(b.t, b.a, B().lang).map(([a, z]) => ({a, z, p: i}))), sentAt = o => { const s = sents(); let r = 0; for (let i = 0; i < s.length; i++) if (s[i].a <= o) r = i; else break; return r; };
 async function renderSec(n) {
   const b = B(), sc = await db.sec(b.id, n); if (!sc || S.book !== b.id) return false; if (S.play && !S.play.turning && n !== S.s) stop(); S.s = n; const old = urls; urls = []; flow.innerHTML = sc.html; flow.lang = b.lang; text = sc.text; S.ids = sc.ids;
@@ -280,7 +277,7 @@ function tap(p) { const x = p.clientX - dev.getBoundingClientRect().left; if (S.
   const o = at(p.clientX, p.clientY), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); light(...known); S.lens = null; open('pass', 'compact'); return; }
   const e = W * (ROOM ? .15 : .22); if (x < e) return next(-1); if (x > W - e) return next(1); if (S.play) { S.play.on ? pause() : resume(); return; } chrome(true); }
 async function follow(a) { const [p, f] = a.dataset.h.split(/#(?=[^#]*$)/), b = B(), s = b.idx[p]; if (s == null) return; const sc = await db.sec(b.id, s), o = f ? sc.ids[f] ?? 0 : 0, z = sc.text.indexOf('\n', o), t = sc.text.slice(o, z < 0 ? undefined : z).trim(); if (a.textContent.trim().length < 7 && f && t.length < 1600) open('note', 'half', {t: t.length > 6 ? t : sc.text.slice(o, o + 600).trim(), s, o}); else jump({b: b.id, s, o}); }
-async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg}; if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; }
+async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg, open: state()}; if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; }
 
 /* ---------- sheet ---------- */
 const px = n => parseFloat(getComputedStyle(dev).getPropertyValue(n)) || 0, st = () => px('--st'), sb = () => px('--sb');
@@ -292,7 +289,7 @@ const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
 const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book'};
-function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -339,9 +336,15 @@ const placeIn = b => b.id === S.book && S.view === 'reader' ? limit() : !b.pos ?
 const soFar = (b, s) => Object.entries(b.sums || {}).filter(([i]) => +i < s).sort((a, c) => a[0] - c[0]).slice(-10).map(([i, t]) => `${chap(b, +i, b.lens[i]) || 'Part ' + (+i + 1)}: ${t}`).join('\n');
 const summing = {}; async function sumFor(b, n) { if (!Who.user?.owner || b.sums?.[n] || b.lens[n] < 1500) return; const k = b.id + n; return summing[k] ??= (async () => { try { const s = await db.sec(b.id, n), t = await call('summary', {title: b.t, author: b.a, chapter: chap(b, n, b.lens[n]), text: s.text}); (b.sums ??= {})[n] = t.trim(); saveBook(b, 'sum', b.id + '/' + n); } finally { delete summing[k]; } })(); }
 // A thread is everything asked about one passage. It survives closing the sheet and the app.
-const TH = new Map(); async function thread() { const k = `${S.book}/${S.s}/${S.sel ? S.sel.join('-') : 'p' + S.anchor}/${S.mine ? S.lang : ''}`; if (!TH.has(k)) { const v = await db.get('ans', k); if (!TH.has(k)) TH.set(k, {k, ex: null, qa: [], ...v}); } return TH.get(k); }
+const TH = new Map(); async function thread() { const k = `${S.book}/${S.s}/${S.sel ? S.sel.join('-') : 'p' + S.anchor}/${S.mine ? S.lang : ''}`; if (!TH.has(k)) { const v = await db.get('ans', k); if (v?.ex?.lv) v.ex.lv = okLevels(v.ex.lv); if (!TH.has(k)) TH.set(k, {k, ex: null, qa: [], ...v}); } return TH.get(k); }
 const keepT = t => putAns(t.k, JSON.parse(JSON.stringify(t, (k, v) => ['ctl', 'err'].includes(k) ? undefined : v)));
 async function run(t, item, task, p) { item.err = null; item.txt = ''; item.done = false; draws(t); try { item.txt = (await call(task, p, s => { item.txt = s; draws(t); })).trim(); item.done = true; keepT(t); } catch (e) { item.err = {message: e.message, code: e.code}; } draws(t); return item; }
+// The explanation comes in levels. `txt` holds the same words in one piece, for older versions of the app and for questions that follow.
+async function runEx(t) {
+  const e = t.ex; e.err = null; e.txt = ''; delete e.lv; e.done = false; draws(t); const take = v => { if (v.txt == null) { e.lv = v; e.txt = allText(v) + (v.next ? '\n---\n' + v.next.join('\n') : ''); } else e.txt = v.txt; };
+  try { const v = await inLevels('glance', ctx(), {read: r => readLevels(r, null, mine()), on: v => { take(v); draws(t); }, older: 'explain', old: s => s.trim() ? {txt: s.trim()} : null}); if (!v) throw new AiError('odd'); take(v); e.done = true; keepT(t); } catch (x) { e.err = {message: x.message, code: x.code}; } draws(t);
+}
+const mine = () => S.mine ? S.lang : 'en', levelsOf = e => { if (e.lv) return e.lv; const p = parts(e.txt || ''); return p.a ? {...fromText(p.a, mine()), next: p.q} : null; };
 function draws(t) { if (S.t !== t) return; if (S.kind === 'pass' && S.lens === 'explain') explainView(t); if (S.kind === 'ask') askView(t); }
 
 function passage() { const L = [['explain', 'Explain'], ['highlight', 'Highlight'], ['translate', 'Translate'], ['visualize', 'Visualize'], ['connect', 'Connect']], w = S.tapw && text.slice(...S.tapw), one = w && S.sel && w.length > 4 && w.length < 24 && toks(w).length && S.sel[1] - S.sel[0] > w.length + 1 && S.tapw[0] >= S.sel[0] && S.tapw[1] <= S.sel[1];
@@ -356,11 +359,11 @@ async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); x ? 
     if (!stay) snapTo('half');
     return;
   }
-  if (!stay) S.conView = null;
+  if (!stay) { S.conView = null; reset(); }
   S.lens = sheet.dataset.lens = k; const b = B(), l = (b.asked ??= {})[S.s] ??= []; if (!l.some(r => r[0] === S.sel[0] && r[1] === S.sel[1])) { l.push([...S.sel]); saveBook(b); } $$('.lens:not(.h)').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); body.classList.toggle('scr', big()); body.innerHTML = big() && k !== 'translate' ? bigq() + '<div id="out"></div>' : '<div id="out"></div>'; body.scrollTop = 0; (k === 'connect' && stay && S.conView === 'ai' ? LENS.explainLink : LENS[k])(); if (!stay && !big()) snapTo(S.snap === 'compact' || !S.snap ? ['half', 'full', 'screen'][S.openIn] : S.snap); }
 const out = () => $('#out', body), here = (t, k) => S.t === t && S.kind === 'pass' && S.lens === k && out();
 const LENS = {
-  async explain() { out().innerHTML = wait(); const t = S.t = await thread(); if (!t.ex) { t.ex = {}; await run(t, t.ex, 'explain', ctx()); } else if (t.ex.err) run(t, t.ex, 'explain', ctx()); else draws(t); },
+  async explain() { out().innerHTML = wait(); const t = S.t = await thread(); if (!t.ex) { t.ex = {}; await runEx(t); } else if (t.ex.err) runEx(t); else draws(t); },
   async translate() { out().innerHTML = wait(); const t = S.t = await thread(), whole = big(), sel = S.sel, ss = sents().filter(s => whole ? s.p === sents()[sentAt(sel[0])].p : s.z > sel[0] && s.a < sel[1]), exact = !whole && ss.length === 1 && (sel[0] > ss[0].a || sel[1] < ss[0].z), src = exact ? [{a: sel[0], z: sel[1]}] : ss, key = (whole ? 'W' : 'S') + S.lang, sel2 = `<label class="lsel">${whole ? 'The whole paragraph, in ' : 'In '}<select data-c="lang" aria-label="Translate into">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`; t.tr ??= {};
     const show = (raw, end) => { if (!here(t, 'translate') || big() !== whole) return; const m = {}; for (const l of raw.split('\n')) { const x = l.match(/^\s*(\d+)\s*[|.)]\s*(.+)/); if (x) m[x[1]] = x[2]; else if (src.length === 1 && l.trim() && !/^\s*\d+\s*\|?\s*$/.test(l)) m[1] = l; } out().innerHTML = whole ? `${sel2}${src.map((s, i) => { const on = s.z > sel[0] && s.a < sel[1]; return `<button class="par${on ? ' on' : ''}" data-a="psel" data-n="${s.a}" aria-pressed="${on}"><span class="serif" lang="${S.lang}"><i>${esc(m[i + 1] || '…')}</i></span><small>${esc(text.slice(s.a, s.z))}</small></button>`; }).join('')}` : `<p class="say serif" lang="${S.lang}" style="font-size:19.5px">${src.map((_, i) => esc(m[i + 1] || '')).join(' ')}</p>${sel2}`; if (end) grow(); };
     if (t.tr[key]) return show(t.tr[key], 1); try { const r = await call('translate', {...ctx(), to: LANGS[S.lang], sents: src.map(s => text.slice(s.a, s.z))}, s => { show(s); grow(); }); t.tr[key] = r; keepT(t); show(r, 1); } catch (e) { if (here(t, 'translate')) { out().innerHTML = fail(e); grow(); } } },
@@ -369,7 +372,7 @@ const LENS = {
       v = await call('draw', p).catch(e => { if (e.code !== 'task') throw e; return call('visualize', p); });
       if (want && v?.kind === 'none' && (t.pic || t.viz)) { toast(v.caption || 'This passage can’t honestly be drawn that way.'); v = t.pic || t.viz; }
       // Older versions of the app draw what is in `viz` and don't know the new kinds, so those have a place of their own.
-      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); } } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const none = v.kind === 'none'; out().innerHTML = draw(v) + `<div class="chips pick"><button class="chip" data-a="redraw">${none ? 'Draw it anyway' : 'Try another picture'}</button>${LEARN.picker(none ? '' : v.kind, '')}</div>`; bind(out(), v);
+      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); } } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + `<div class="chips pick"><button class="chip" data-a="redraw">${none ? 'Draw it anyway' : 'Try another picture'}</button>${LEARN.picker(none ? '' : v.kind, '')}</div>`; bind(out(), v);
     const task = S.sel && S.sel[0] >= 0 && S.sel[0] < S.sel[1] && S.sel[1] <= endOfPage() && labelTask(v,quote());
     if (task) {
       const button = document.createElement('button');
@@ -377,7 +380,7 @@ const LENS = {
       button.textContent = 'Practice a label';
       const source = quote();
       button.onclick = () => drill(dev,task.html,'<h3>' + esc(task.answer) + '</h3><blockquote class="serif">' + esc(source) + '</blockquote>');
-      out().prepend(button);
+      ($('.lo', out()) || out()).prepend(button);
     }
     grow(); },
   async connect() {
@@ -420,10 +423,11 @@ const LENS = {
 const parts = s => { const [a, q = ''] = s.split(/\n\s*-{3,}\s*(?:\n|$)/); return {a: a.replace(/\n-{1,3}$/, '').trim(), q: q.split('\n').map(x => x.replace(/^[\s\-•*\d.)]+/, '').trim()).filter(x => x.length > 5).slice(0, 2)}; };
 const askForm = ph => `<form class="askf" data-f="ask"><input type="text" name="q" enterkeyhint="send" autocomplete="off" aria-label="${ph}" placeholder="${ph}"><button type="button" class="mic" data-a="mic" aria-label="Ask by voice">${I(IC.mic)}</button><button class="send" aria-label="Send">${I(IC.up)}</button></form>`;
 function shell(id, html) { const o = out(); let e = $('#' + id, o); if (!e) { o.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`); e = $('#' + id, o); } if (e.h !== html) { e.h = html; e.innerHTML = html; } }
-const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? rich(x.txt, x.found) : wait()}</div>`;
-function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, p = parts(e.txt || ''), used = t.qa.map(x => x.q); shell('x1', e.err ? fail(e.err) : p.a ? rich(p.a) : wait());
-  shell('x2', t.qa.map((x, i) => qaHtml(t, x, i)).join('')); const busy = t.qa.some(x => !x.done && !x.err), k = isKept();
-  shell('x3', e.done && !busy ? `<div class="chips">${t.qa.some(x => x.k === 'simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${t.qa.some(x => x.k === 'example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="keepans" aria-pressed="${!!k?.note}">${k?.note ? 'Kept' : 'Keep this answer'}</button><button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${p.q.filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
+const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done}) : wait()}</div>`;
+function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, v = levelsOf(e), used = t.qa.map(x => x.q), k = isKept(), has = n => t.qa.some(x => x.k === n);
+  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${!!k?.note}">${k?.note ? 'Kept' : 'Keep this answer'}</button>` : ''}) : wait());
+  shell('x2', t.qa.map((x, i) => qaHtml(t, x, i)).join('')); const busy = t.qa.some(x => !x.done && !x.err);
+  shell('x3', e.done && !busy ? `<ul class="pts">${fold('x.more', 'Other ways to look at this', `<div class="chips">${has('simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${has('example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${(v?.next || []).filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}`)}</ul>` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
 const said = t => [t.ex?.txt && 'You: ' + parts(t.ex.txt).a, ...t.qa.filter(x => x.done).map(x => (x.k ? '' : 'Reader: ' + x.q + '\n') + 'You: ' + x.txt)].filter(Boolean).join('\n');
 async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q, said: before, found: found.map(p => p.text)}); return x; }
 const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if (q) body.scrollTo({top: q.offsetTop - 12, behavior: calm ? 'auto' : 'smooth'}); }, 180);
@@ -431,15 +435,17 @@ const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if 
 /* ---------- other sheets ---------- */
 const themes = () => S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}" style="background:${t[2]};color:${t[3]}">${t[1]}</button>`).join('')}</div>` : `<div class="seg">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}">${t[1]}</button>`).join('')}</div>`;
 const voices = () => window.speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
-async function streamInto(el, key, task, p, fmt = rich) { function complete(value) {
-    el.innerHTML = fmt(value);
-    if (task === 'recap' && (synth || window.AudioContext || window.webkitAudioContext) && value.trim()) {
-      el.insertAdjacentHTML('afterend','<button class="next" data-a="hear">Listen to recap</button>');
-    }
-    grow();
-  }
+// A recap, or the words before a book: made in levels, saved, and opened again as it was. `old` is the row an earlier version of the app kept it in, as plain text.
+async function levelsInto(el, kind, key, old, task, older, p, prove) {
+  const id = S.book, ok = () => el.isConnected, show = (v, busy) => { if (!ok()) return; LEARN.fresh(); el.v = v; el.innerHTML = levels('r', v, {busy, link: x => LEARN.link(x, id), beside: (synth || window.AudioContext || window.webkitAudioContext) && !busy ? '<button class="quiet sm" data-a="hear">Listen</button>' : ''}); grow(); };
+  const had = saved(kind, await db.get('ans', key))?.lv, was = had ? '' : await db.get('ans', old); if (had) had.points = await LEARN.real(id, had.points);
+  if (had || typeof was === 'string' && was.trim()) return show(had || fromText(was, mine()));
+  try { const text = s => s.trim() ? fromText(s, mine()) : null, v = await inLevels(task, await p(), {read: r => readLevels(r, prove, mine()), on: v => show(v, 1), older, old: text}); if (!v) throw new AiError('odd'); if (BOOKS[id]) putAns(key, {qa: [], lv: v}); show(v); }
+  catch (e) { if (ok()) { el.innerHTML = fail(e, 'redo'); S.redo = () => { el.innerHTML = wait(); levelsInto(el, kind, key, old, task, older, p, prove); }; grow(); } }
+}
+async function streamInto(el, key, task, p, fmt = rich) { const complete = value => { el.innerHTML = fmt(value); grow(); };
   const c = await db.get('ans', key); const ok = () => el.isConnected; if (c) { if (ok()) { complete(c); } return c; } try { const r = await call(task, typeof p === 'function' ? await p() : p, s => { if (ok()) { el.innerHTML = fmt(s); grow(); } }); putAns(key, r); if (ok()) { complete(r); } return r; } catch (e) { if (ok()) { el.innerHTML = fail(e, 'redo'); S.redo = () => { el.innerHTML = wait(); streamInto(el, key, task, p, fmt); }; grow(); } } }
-const lines = s => `<ul class="tk">${s.trim().split('\n').filter(l => l.trim()).map(l => `<li>${esc(l.replace(/^[\s\-•*\d.)]+/, ''))}</li>`).join('')}</ul>`;
+const lines = s => levels('k', fromLines(s));
 const readText = async () => { const o = endOfPage(), t = text.slice(0, o); if (t.length > 2500 || !S.s) return t; const p = await db.sec(S.book, S.s - 1); return (p?.text.slice(-12000) || '') + t; };
 async function compareSources(k) {
   if (!k?.link || !k.link.why || k.text === k.link.text) return;
@@ -469,8 +475,8 @@ const KINDS = {
   },
   pass: passage,
   resume(a) { const n = a === 'intro'; put(`<div style="padding:2px 22px 4px"><p class="say" style="font-size:17px">${n ? 'New book. Want a one-minute way in?' : a.days > 1 ? `It’s been ${a.days} days. Want a quick recap?` : 'Want a quick recap before you go on?'}</p><div class="row-a" style="margin-top:12px"><button class="quiet" data-a="close">Just read</button><button class="btn" style="min-height:48px;font-size:16px" data-a="recap">${n ? 'Show me' : 'Catch me up'}</button></div></div>`, ''); },
-  recap(a) { const b = B(), n = a === 'intro'; put('', `<h3>${n ? 'Before you start' : 'So far'}</h3><div id="rc">${wait()}</div><div class="actions"><p class="muted">${n ? 'No spoilers.' : `From what you’ve read, up to ${Math.round(frac(b) * 100)}%. Nothing ahead of you.`}</p><button class="btn" data-a="close">${n ? 'Start reading' : 'Keep reading'}</button></div>`); const el = $('#rc'), id = b.id, s = S.s, before = text.slice(0, endOfPage());
-    n ? streamInto(el, `${id}/intro/${S.mine ? S.lang : ''}`, 'intro', async () => { let o = ''; for (const x of await db.secsOf(id, Math.min(5, b.lens.length))) if ((o += x.text).length > 9000) break; return {title: b.t, author: b.a, desc: b.d, opening: o, answerLang: answerLang()}; }) : streamInto(el, `${id}/recap/${s}/${S.anchor}/${S.mine ? S.lang : ''}`, 'recap', async () => { const miss = []; for (let i = s - 1; i >= 0 && miss.length < 8; i--) if (b.lens[i] > 1500 && !b.sums?.[i]) miss.push(i); await Promise.allSettled(miss.map(i => sumFor(b, i))); return {title: b.t, author: b.a, chapter: chap(b, s, 0), soFar: soFar(b, s), before, answerLang: answerLang()}; }); },
+  recap(a) { const b = B(), n = a === 'intro'; put('', `<h3>${n ? 'Before you start' : 'So far'}</h3><div id="rc">${wait()}</div><div class="actions"><p class="muted">${n ? 'No spoilers.' : `From what you’ve read, up to ${Math.round(frac(b) * 100)}%. Nothing ahead of you.`}</p><button class="btn" data-a="close">${n ? 'Start reading' : 'Keep reading'}</button></div>`); const el = $('#rc'), id = b.id, s = S.s, before = text.slice(0, endOfPage()), l = S.mine ? S.lang : '', at = n ? 0 : a.at ??= S.anchor;
+    n ? levelsInto(el, 'before', `${id}/before/${mine()}`, `${id}/intro/${l}`, 'before', 'intro', async () => { let o = ''; for (const x of await db.secsOf(id, Math.min(5, b.lens.length))) if ((o += x.text).length > 9000) break; return {title: b.t, author: b.a, desc: b.d, opening: o, answerLang: answerLang()}; }) : levelsInto(el, 'sofar', `${id}/sofar/${s}/${at}/${mine()}`, `${id}/recap/${s}/${at}/${l}`, 'sofar', 'recap', async () => { const miss = []; for (let i = s - 1; i >= 0 && miss.length < 8; i--) if (b.lens[i] > 1500 && !b.sums?.[i]) miss.push(i); await Promise.allSettled(miss.map(i => sumFor(b, i))); return {title: b.t, author: b.a, chapter: chap(b, s, 0), soFar: soFar(b, s), before, answerLang: answerLang()}; }, x => proven(x.quote, [{s, a: 0, text: before}])); },
   end() { const b = B(), last = S.s === b.lens.length - 1, c = chap(b, S.s, S.anchor), n = !last && chap(b, S.s + 1, 0), ok = b.lens[S.s] > 1500; put('', `<h3>${last ? `You finished ${esc(b.t)}` : `End of ${c ? '“' + esc(c) + '”' : 'this chapter'}`}</h3>${ok && Who.user?.owner ? `<p class="lbl2">Worth carrying with you</p><div id="tk">${wait()}</div>` : ''}<div class="actions"><button class="btn" data-a="${last ? 'leave' : 'nextsec'}">${last ? 'Back to the library' : n && n !== c && n.length < 26 ? 'Next: ' + esc(n) : 'Next chapter'}</button>${last ? '' : LEARN.nextGuide(b, S.s)}${ok && K.on ? `<button class="next" style="border:0" data-a="study">Quiz or flashcards${chev}</button><button class="next" data-a="own">Say it in my own words${chev}</button>` : ''}</div>`); const el = $('#tk'); if (el) streamInto(el, `${b.id}/tk/${S.s}/${S.mine ? S.lang : ''}`, 'takeaways', {title: b.t, author: b.a, chapter: c, text, answerLang: answerLang()}, lines); },
   async quiz({cards=false, whole=false}={}) {
     const b = B(), section = S.s, end = endOfPage();
@@ -785,13 +791,13 @@ const A = {
     openBook(x.b,null,{at:{s:x.s,o:x.a},f() { light(x.a,x.z); S.lens = null; open('pass','compact'); }});
   },
   hear(b) {
-    const reset = () => { b.textContent = 'Listen to recap'; };
+    const reset = () => { b.textContent = 'Listen'; };
     if (saying) { hush(); reset(); return; }
     if (S.play?.on) pause();
-    b.textContent = 'Stop listening';
-    say($('#rc').innerText, reset);
+    b.textContent = 'Stop';
+    say(allText($('#rc').v), reset);
   },
-  explainLink() { LENS.explainLink(); },
+  explainLink() { LENS.explainLink(); }, deeper(b) { toggle(b, body); grow(); setTimeout(() => reveal(b, body), 190); }, point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
   async contrast(button) {
     const k = KEPT.find(x => x.id === button.dataset.id);
@@ -869,7 +875,7 @@ const A = {
       $('#reader').classList.remove('away');
       return restore();
     }
-    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } if (!r.sel && r.kind !== 'ask') dark(); },
+    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); hold(r.open); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term|recap)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } hold(null); if (!r.sel && r.kind !== 'ask') dark(); },
   tonote() { const a = S.arg; jump({b: S.book, s: a.s, o: a.o}); }, nextsec() { closeSheet(); goSec(S.s + 1); }, quiz: () => open('quiz', 'full'), study: () => open('study','half'),
   practice(b) { open('quiz','full',{cards:!!b.dataset.cards,whole:!!b.dataset.whole}); },
   flip() {

@@ -6,8 +6,9 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **An account is optional.** Sign in, and your books, place, bookmarks, highlights, notes, answers and look are the same on every device. They are then also stored on the server you signed in to.
 - **The companion** gets only the passage you ask about, the text just before it, and short summaries of chapters you've read. It is told not to reveal what comes later.
 - **Connect and Ask** first search what you've read on the device, then send the best few passages, so every source can be opened.
-- **A chapter guide** says what a chapter is about before you read it: why it is there, what to look for, the words to know, one question and a picture. It is made only when you tap. For a story it keeps the plot to itself.
-- **The book map** shows the main idea of each chapter and what it builds on. Chapters ahead of you are only titles until you reveal them.
+- **General first.** Every answer opens as one sentence, with a small picture when it helps. One tap shows a few short points, and a tap on a point explains it. `docs/DESIGN.md` has the rule.
+- **A chapter guide** says what a chapter is about before you read it, and below that what to look for, why it is there, the words to know and one question. It is made only when you tap. For a story it keeps the plot to itself.
+- **The book map** goes from the whole book in one sentence to its few big parts, their chapters, and what each builds on. Chapters ahead of you are only titles until you reveal them.
 - **A word so far** gathers its uses up to your place and says what the author means by it, or who the person is.
 - **Ask your library** answers from what you have read and kept, in all your books. **Saved prompts** are your own instructions, for a passage or a chapter.
 
@@ -16,7 +17,8 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | Reader, sheets, listening | `web/app.js` |
 | EPUB import | `web/epub.js` |
 | Answers client, on-device search, voice notes | `web/ai.js` |
-| Pictures | `web/viz.js` |
+| Three levels: a glance, a few points, the detail | `web/levels.js` |
+| Pictures, small and whole | `web/viz.js` |
 | Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
 | Their rules: chapters, quotes, uses of a word, what is accepted from an answer | `web/guide.js` |
 | What the companion is asked to do | `prompts.mjs` |
@@ -42,7 +44,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 | You tap | Sent |
 |---|---|
 | About this chapter, another picture, the whole chapter in short, a saved prompt on a chapter | That chapter, up to 60,000 characters, and short notes on the chapters you have read. Of a longer chapter the beginning and the end are used, and the guide says how much. |
-| Fill in the map | The beginning and the end of each chapter to add (all of it when it is short), or its guide or summary when there is one. At most 24 chapters and 60,000 characters at a time. Chapters ahead only after you reveal them. |
+| Fill in the map | The titles of all chapters, the ideas already on the map, and the beginning and the end of each chapter to add (all of it when it is short), or its guide or summary when there is one. At most 24 chapters and 60,000 characters at a time. Chapters ahead only after you reveal them. |
 | A word so far | Up to 14 passages with the word, none past your place. |
 | Ask your library | Up to 14 passages your device finds, at most 5 from one book, none past your place in a book you have not finished. |
 
@@ -111,7 +113,7 @@ Devices that are ahead of a restored copy send it what it is missing.
 
 Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/`.
 
-Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
+Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
 
 ## iPhone and iPad app
 

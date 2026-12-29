@@ -109,10 +109,13 @@ async function ai(req, res) {
   const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = t.wait ? [[DEEP, 20000], [FAST, 15000], ...spare.map(m => [m, 15000]), [DEEP, 25000]] : t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]], gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
   // A long answer can take longer than a phone or a proxy waits for a silent server. After a while it gets spaces, which mean nothing in front of an answer.
   const start = type => { if (!res.headersSent) res.writeHead(200, {...HEAD, ...cors(req), 'content-type': type, 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); }, TEXT = 'text/plain; charset=utf-8';
-  let spaces = false; const pulse = t.wait ? setInterval(() => { if (res.destroyed) return; start(t.schema ? 'application/json' : TEXT); spaces = true; res.write(' '); }, +process.env.PULSE || 10000) : 0, quiet = () => clearInterval(pulse); res.on('close', quiet);
+  let spaces = false, mid = false; const SEQ = 'application/json-seq', pulse = t.wait ? setInterval(() => { if (res.destroyed || mid) return; start(t.stream ? SEQ : t.schema ? 'application/json' : TEXT); spaces = true; res.write(' '); }, +process.env.PULSE || 10000) : 0, quiet = () => clearInterval(pulse); res.on('close', quiet);
   const done = o => { quiet(); return spaces ? res.end(JSON.stringify(o)) : say(200, o); };
-  const answer = await planAnswer(user, t, p, gone.signal);
+  // An answer in levels goes out while it is written. Each try starts with a record mark, so an app forgets a try that was cut short and takes the next one.
+  let tried = false; const piece = x => { start(SEQ); if (!mid) { mid = tried = true; res.write('\x1e'); } res.write(x); };
+  const answer = await planAnswer(user, t, p, gone.signal, t.stream && piece);
   if (gone.signal.aborted) return;
+  if (tried && answer !== undefined) { quiet(); return res.end(); } mid = false;
   if (answer !== undefined) {
     if (t.schema) return done(answer);
     quiet(); start(TEXT); return res.end(answer);
@@ -122,13 +125,15 @@ async function ai(req, res) {
     let begun = false;
     try {
       const [first, it] = await attempt(m, t, p, w, gone.signal), ttf = Date.now() - t0;
-      if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else done(JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
+      if (t.stream) { let s = first; piece(first); for await (const x of it) { s += x; piece(x); } JSON.parse(s.replace(/^```(json)?|```$/g, '')); quiet(); res.end(); }
+      else if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else done(JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
       else { quiet(); start(TEXT); begun = true; res.write(first); for await (const x of it) res.write(x); res.end(); }
       console.log(p.task, m, 'first', ttf + 'ms', 'all', Date.now() - t0 + 'ms'); return;
-    } catch (e) { if (e.wait) hold = hold ? Math.min(hold, e.wait) : e.wait; console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : t.audio ? 'provider error' : e.message); if (begun || res.headersSent && !spaces) { quiet(); res.destroy(); return; } }
+    } catch (e) { if (e.wait) hold = hold ? Math.min(hold, e.wait) : e.wait; console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : t.audio ? 'provider error' : e.message); mid = false; if (begun || res.headersSent && !spaces && !t.stream) { quiet(); res.destroy(); return; } }
   }
   quiet(); if (gone.signal.aborted) return;
   // The spaces already said 200, so what went wrong is in the answer itself. Text can only be cut off.
+  if (t.stream && res.headersSent) return res.end('\x1e{"error":"busy"}');
   if (spaces) return t.schema ? res.end(JSON.stringify({error: 'busy'})) : res.destroy();
   say(503, {error: 'busy'});
 }

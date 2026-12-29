@@ -45,3 +45,40 @@ export function draw(raw) {
   return head + x + cap;
 }
 export function bind(box, v) { const it = tidy(v)?.items || [], pick = j => { box.querySelectorAll('.nd').forEach((g, i) => g.classList.toggle('on', i === j)); box.querySelectorAll('.ln').forEach(g => g.classList.toggle('on', g.dataset.l.split(' ').includes(String(j)))); const m = box.querySelector('.msg'); if (m) m.textContent = it[j].detail; }; box.querySelectorAll('.nd').forEach((g, j) => { g.onclick = () => pick(j); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(j); } }; }); if (box.querySelector('.nd')) pick(0); }
+
+// ---------- the same picture at a glance ----------
+// At most five boxes with a few words each. A tap on a box opens what is behind it, right under the picture. `draw` above is the whole thing.
+const KEEP = 5, has = l => l.filter(Boolean).join(''), line = t => t ? `<p>${esc(t)}</p>` : '', under = l => l.length ? `<ul>${l.map(i => `<li><b>${esc(i.label)}</b>${i.detail ? ' ' + esc(i.detail) : ''}</li>`).join('')}</ul>` : '';
+function boxes(v) {
+  const it = v.items, k = v.kind, is = (i, g) => i.group.toLowerCase().startsWith(g);
+  if (k === 'compare') return {way: 'sides', l: [[v.left || 'One side', 'detail'], [v.right || 'The other', 'group']].map(([label, f]) => ({label, more: under(it.map(i => ({label: i.label, detail: i[f]})))}))};
+  if (k === 'tree') {
+    let tops = it.filter(i => !i.group); if (!tops.length) tops = [...new Set(it.map(i => i.group))].map(label => ({label}));
+    return {way: 'hub', hub: v.left || v.title, l: tops.slice(0, KEEP - 1).map(b => ({label: b.label, more: line(b.detail) + under(it.filter(i => i.group && same(i.group, b.label)))})), rest: tops.length > KEEP - 1};
+  }
+  if (k === 'argument') {
+    const claim = it.find(i => is(i, 'claim')) || it[0], rest = it.filter(i => i !== claim), but = rest.filter(i => is(i, 'objection')), proof = rest.filter(i => is(i, 'evidence')), why = rest.filter(i => !but.includes(i) && !proof.includes(i));
+    const of = r => proof.filter(e => v.links.some(l => same(l.from, e.label) && same(l.to, r.label) || same(l.to, e.label) && same(l.from, r.label)));
+    return {way: 'hub', hub: claim.label, hubMore: line(claim.detail), l: [...why.slice(0, but.length ? 3 : 4).map(r => ({label: r.label, tag: 'Because', more: line(r.detail) + under(of(r))})), ...but.slice(0, 1).map(r => ({label: r.label, tag: 'But', no: 1, more: line(r.detail)}))], rest: why.length > 3 || proof.length > 0};
+  }
+  if (k === 'web') { const l = it.slice(0, KEEP); return {way: 'web', l: l.map(i => ({label: i.label, more: line(i.detail) + under(v.links.filter(x => same(x.from, i.label) || same(x.to, i.label)).map(x => same(x.from, i.label) ? {label: x.label || 'to', detail: x.to} : {label: x.from, detail: x.label}))})), rest: it.length > KEEP}; }
+  if (k === 'bars') { const m = Math.max(...it.map(i => Math.abs(+i.value) || 0), 1e-9); return {way: 'bars', l: it.slice(0, KEEP).map(i => ({label: i.label, side: `${(+i.value || 0).toLocaleString()} ${i.group || ''}`, w: Math.max(2, Math.abs(+i.value || 0) / m * 100), more: line(i.detail)})), rest: it.length > KEEP}; }
+  return {way: k === 'cycle' ? 'flow round' : 'flow', l: it.slice(0, KEEP).map((i, n) => ({label: i.label, tag: k === 'timeline' ? i.group : '', more: line(i.detail)})), rest: it.length > KEEP};
+}
+// Where up to five boxes stand when anything can be linked to anything: the one with the most links is in the middle.
+const SPOTS = {1: [[50, 50]], 2: [[22, 50], [78, 50]], 3: [[50, 20], [21, 80], [79, 80]], 4: [[22, 20], [78, 20], [22, 80], [78, 80]], 5: [[50, 50], [20, 15], [80, 15], [20, 85], [80, 85]]};
+export function sketch(raw) {
+  const v = tidy(raw); if (!v || v.kind === 'none' || !v.items.length) return ''; const {way, hub, hubMore, l, rest} = boxes(v); if (!l.length) return '';
+  const box = (i, n, style = '') => `<button class="bx${i.no ? ' no' : ''}" data-a="box" data-n="${n}" aria-expanded="false"${style}>${has([i.tag && `<small>${esc(i.tag)}</small>`, `<b>${esc(i.label)}</b>`, i.side && `<i>${esc(i.side)}</i>`, i.w && `<u style="width:${i.w.toFixed(1)}%"></u>`])}</button>`, more = (i, n) => i.more ? `<div class="bm" data-n="${n}" hidden>${i.more}</div>` : ''; let x;
+  if (way === 'web') {
+    const deg = i => v.links.filter(k => same(k.from, i.label) || same(k.to, i.label)).length; if (l.length === 5) l.sort((a, b) => deg(b) - deg(a));
+    const at = SPOTS[l.length], ix = s => l.findIndex(i => same(i.label, s)), seen = new Set(), lines = v.links.map(k => [ix(k.from), ix(k.to)]).filter(([a, b]) => a >= 0 && b >= 0 && a !== b && !seen.has([a, b].sort().join()) && seen.add([a, b].sort().join()));
+    x = `<svg aria-hidden="true">${lines.map(([a, b]) => `<line x1="${at[a][0]}%" y1="${at[a][1]}%" x2="${at[b][0]}%" y2="${at[b][1]}%"/>`).join('')}</svg>${l.map((i, n) => box(i, n, ` style="left:${at[n][0]}%;top:${at[n][1]}%"`)).join('')}`;
+  } else x = (hub ? `<div class="hubl">${hubMore ? box({label: hub}, 'h') : `<div class="bx"><b>${esc(hub)}</b></div>`}</div>` : '') + `<div class="bxs" style="--n:${l.length}">${l.map((i, n) => box(i, n)).join('')}</div>`;
+  return `<div class="sk ${way}" data-count="${l.length}"${rest ? ' data-rest="1"' : ''}><div class="skp" role="group" aria-label="${esc(v.title || 'Picture')}">${x}</div><div class="skd" aria-live="polite">${hubMore ? more({more: hubMore}, 'h') : ''}${l.map(more).join('')}</div></div>`;
+}
+// A tap opens what is behind one box and closes the one before it.
+export function openBox(b) {
+  const sk = b.closest('.sk'), on = b.getAttribute('aria-expanded') !== 'true'; for (const e of sk.querySelectorAll('[aria-expanded=true]')) e.setAttribute('aria-expanded', 'false');
+  for (const e of sk.querySelectorAll('.bm')) e.hidden = !on || e.dataset.n !== b.dataset.n; b.setAttribute('aria-expanded', on);
+}

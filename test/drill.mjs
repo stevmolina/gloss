@@ -49,6 +49,7 @@ for (const size of process.env.FILM ? ['std'] : ['se','pad','padL']) {
     },viz);
     await tap('[data-a=lens][data-k=visualize]');
     const practice = p.getByText('Practice a label');
+    await tap('#out .deeper');
     await practice.waitFor();
     await capture('diagram');
     await practice.tap();
