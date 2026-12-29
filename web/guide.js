@@ -128,6 +128,24 @@ export function readOver(r, all) {
   for (const x of list(r.parts, 6).filter(x => whole(x.from) && x.from > 0 && x.from <= all.length && text(x.title, 1)).sort((a, b) => a.from - b.from)) { const k = parts.length ? all[x.from - 1].k : all[0].k; if (!parts.some(p => p.k === k)) parts.push({t: text(x.title, 60), i: text(x.idea, 160), k}); }
   return {glance, parts: parts.slice(0, 5)};
 }
+// The contents guide: up to five parts over the real chapters, with what is already known about each one. Pure: no reading, no network.
+// `read` holds the keys of chapters the reader has finished, `cur` the key being read now. An idea for a chapter ahead stays hidden unless the reader revealed those chapters.
+export function guideView(all, over, nodes, {read = new Set(), cur = null, open = false} = {}) {
+  const thesis = text(over?.glance, 400);
+  const row = c => ({k: c.k, n: c.n, i: c.i, t: text(c.t, 160), read: read.has(c.k), here: c.k === cur, idea: open || read.has(c.k) ? text(nodes?.[c.k]?.i, 260) : ''});
+  const parts = partsOf(all, over);
+  if (!parts) return {thesis, parts: null, flat: all.map(row)};
+  return {
+    thesis,
+    parts: parts.map((p, n) => {
+      const from = p.list[0].n, to = p.list.at(-1).n, range = from === to ? `Chapter ${from}` : `Chapters ${from} to ${to}`;
+      const known = !!thesis && !!p.t && (open || p.list.some(c => read.has(c.k) || c.k === cur));
+      return {n: n + 1, name: text(p.t, 60), label: known ? text(p.t, 60) : range, range, known, span: known ? text(p.i, 160) : '', here: p.list.some(c => c.k === cur), rows: p.list.map(row)};
+    }),
+    flat: null
+  };
+}
+
 // At most five parts, each with its chapters. Without an answer to go by, the chapters are shared out evenly. A book of few chapters needs no parts.
 export function partsOf(all, over) {
   if (all.length <= 5) return null; const at = (over?.parts || []).map(p => ({...p, n: all.findIndex(c => c.k === p.k)})).filter(p => p.n >= 0).sort((a, b) => a.n - b.n), n = Math.min(5, Math.ceil(all.length / 4));
