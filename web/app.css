@@ -561,6 +561,11 @@ svg.sm{width:20px;height:20px}
 .selected .next{white-space:normal;text-align:left}
 .selected button:disabled{opacity:.55}
 
+/* the spoken overview: the button stays in reach while the words go by */
+.ovbar{position:sticky;top:-9px;z-index:2;background:var(--slip);padding:14px 0 12px}
+.ovw p{font-size:18px;line-height:1.65;padding:0 0 12px}
+.ovs{cursor:pointer;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ovs.now{background:var(--now)}
 /* ---------- a chapter guide, the book map, and pictures of a whole chapter ---------- */
 #foot button{font:inherit;font-weight:600;color:var(--acc);padding:16px 12px;margin:-16px -12px}
 .lig{display:flex;align-items:stretch;border-top:1px solid var(--line)}.lig .li{border-top:0;flex:1;min-width:0}.lig .ic{color:var(--soft);margin-right:-12px;flex:none}.lig .ic svg{width:21px;height:21px}

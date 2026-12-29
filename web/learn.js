@@ -209,7 +209,7 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
   const setPrompt = async (k, v) => { S[k] = v; await saveSettings(k); }, listAgain = () => { const {from} = S.arg || {}; S.arg = {from}; prompts(S.arg); };
 
   return {
-    promptChips, byKey,
+    promptChips, byKey, passed,
     // On the page where a chapter begins there is a small button under the text. That is all: it never opens by itself.
     offer: b => { const c = K.on && !S.ret && !S.play && chapters(b).find(c => c.s === S.s && seen(pageOf(c.o))); return c ? `<button data-a="guide" data-k="${c.k}">About this chapter</button>` : ''; },
     bulb: (b, i) => { const c = chapters(b).find(x => x.i === i); return c ? `<button class="ic" data-a="guide" data-k="${c.k}" aria-label="About ${esc(c.t)}">${I(IC.explain)}</button>` : '<span class="ic"></span>'; },

@@ -4,7 +4,7 @@ import {zipSync, strToU8} from 'fflate'; import {esc} from './covers.js'; import
 import {notesOut, threads} from './notes-out.js'; import * as notes from './thread.js';
 
 // Everything under a highlight goes with it: thoughts, tags, questions with their answers, and connections.
-const under = k => ({tags: notes.tags(k), asks: [], links: notes.links(k), thoughts: notes.thread(k).flatMap(x => x.y === 'say' ? [x.txt] : x.y === 'ask' ? [[x.q, x.txt].filter(Boolean).join('\n\n')] : [])});
+const under = k => ({tags: notes.tags(k), asks: notes.thread(k).filter(x => x.y === 'ask'), links: notes.links(k), thoughts: notes.thoughts(k).map(x => x.txt)});
 
 export function setup({S, $, open, put, grow, toast, body, kept, books}) {
   let made = null, run = 0;

@@ -697,6 +697,7 @@ function pause() { tok++; if (S.play) { S.play.on = false; LISTEN ? LISTEN.pause
 function resume() {
   const play = S.play;
   if (!play) return;
+  hush();
   if (LISTEN) { play.on = true; btnPlay(); return LISTEN.play(); }
   ++tok;
   cancelNarration(play);
@@ -710,6 +711,7 @@ function stop() { pause(); LISTEN?.stop(); lock?.release?.().catch?.(() => {}); 
 let saying;
 function hush() {
   saying?.abort();
+  OVER.hush();
 }
 async function say(value, reset = () => {}) {
   hush();
@@ -992,6 +994,9 @@ import {setup as takeOut} from './export.js';
 const OUT = takeOut({S, $, open, put, grow, toast, body, kept: () => KEPT, books: () => BOOKS}); Object.assign(KINDS, OUT.KINDS); Object.assign(A, OUT.A);
 drag($('#scrub'), {start(p) { COMFORT.aim(p.clientX); }, move(a, b, p) { COMFORT.aim(p.clientX); return true; }, end(dx, dy, vx, vy, p, e) { COMFORT.release(e.type === 'touchcancel'); }});
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.kb) document.activeElement?.blur(); else if (big()) snapTo(S.prev || 'half'); else if (S.kind) closeSheet(); else if (S.play) stop(); else if (S.view === 'reader') leave(); return; } if (S.view !== 'reader' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const d = {ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1}[e.key], u = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (d && (!S.kind || side() && !big())) next(d); if (e.key === 'Enter' && !S.kind && e.target === pager) pickSent(S.anchor); if (u && S.kind === 'pass' && S.snap === 'compact') { e.preventDefault(); const s = sents(), n = s[clamp(sentAt(S.sel[u > 0 ? 1 : 0] - (u > 0 ? 1 : 0)) + u, 0, s.length - 1)]; pickSent(n.a); if (!seen(pageOf(n.a))) { go(pageOf(n.a)); bar(); } } });
+import {setup as overview} from './overview.js';
+const OVER = overview({S, $, $$, B, books: () => BOOKS, chev, body, open, put, grow, toast, wait, fail, locked: () => locked(), place: placeIn, passed: LEARN.passed, pageOf, answerLang, putAns, quiet: () => { if (S.play?.on) pause(); saying?.abort(); }, room: () => ROOM, calm});
+Object.assign(KINDS, OVER.KINDS); Object.assign(A, OVER.A); EXP.push('overview'); NAMES.overview = 'Overview';
 // A trackpad turns pages with two fingers. One push is one turn.
 let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind && !side()) return; const n = Date.now(); if (n - wt > 260) wx = 0; wt = n; if (wx === null) return; wx += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0; if (Math.abs(wx) > 50) { next(Math.sign(wx)); wx = null; } }, {passive: true});
 

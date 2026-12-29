@@ -21,6 +21,8 @@ const server = http.createServer(async (q, r) => { let b = ''; for await (const 
     r.writeHead(200, {'content-type':'text/event-stream'});
     return r.end(say(J({claims}))+'data: [DONE]\n\n');
   }
+  // A spoken overview asks for a glance and a text. It is made up too, and comes at once.
+  if (data.response_format?.json_schema?.schema?.properties?.text) { r.writeHead(200, {'content-type': 'text/event-stream'}); return r.end(say(J(learned(data.messages[0].content, data.messages[1].content) || {})) + 'data: [DONE]\n\n'); }
   // Without `demo`: a glance, a pause, then what is below it.
   if (data.response_format?.json_schema?.schema?.properties?.glance) { r.writeHead(200, {'content-type': 'text/event-stream'}); r.write(say('{"glance":"First words of the answer.')); return setTimeout(() => r.end(say(' The rest of it.","points":[{"point":"What it means here.","detail":"It comes a little later, so a check can see that words show while the answer is still being written."}],"next":["Who is speaking here?","Why does this matter?"]}') + 'data: [DONE]\n\n'), +pause || 6000); }
   const a = demo && DEMO.find(([x]) => x.test(b))?.[1]; r.writeHead(200, {'content-type': 'text/event-stream'}); if (a) { if (!a.startsWith('{')) for (const w of a.match(/\S+\s*/g)) { r.write(say(w)); await new Promise(f => setTimeout(f, +pause / 10)); } else r.write(say(a)); return r.end('data: [DONE]\n\n'); }
