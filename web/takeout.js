@@ -74,7 +74,9 @@ async function build(progress, stop) {
     answers,
     settings: {...await db.get('kv', 'set'), prompts: await db.get('kv', 'prompts')},
     // What a person wrote about a book itself, when there is any.
-    details: Object.fromEntries(await db.under('kv', 'meta:'))
+    details: Object.fromEntries(await db.under('kv', 'meta:')),
+    // Thoughts, tags, questions, pictures and connections under a highlight, and the history.
+    under: Object.fromEntries((await db.under('kv', 'n:')).filter(([, e]) => e?.v).map(([id, e]) => [id, e.v]))
   };
   add('gloss-data.json', strToU8(JSON.stringify(data, null, 1)), 6);
   add('notes.md', strToU8(markdown(kept, Object.fromEntries(books.map(b => [b.id, called(b)])))), 6);
