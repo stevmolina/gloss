@@ -6,10 +6,13 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **An account is optional.** Sign in, and your books, place, bookmarks, highlights, notes, shelves, book details, answers and look are the same on every device. They are then also stored on the server you signed in to.
 - **The companion** gets only the passage you ask about, the text just before it, and short summaries of chapters you've read. It is told not to reveal what comes later.
 - **Connect and Ask** first search what you've read on the device, then send the best few passages, so every source can be opened.
-- **General first.** Every answer opens as one sentence, with a small picture when it helps. One tap shows a few short points, and a tap on a point explains it. `docs/DESIGN.md` has the rule.
+- **General first.** Every answer opens as one sentence, a small picture when it helps, and a few short points. A tap on a point explains it. When you have opened them all, you can go deeper. `docs/DESIGN.md` has the rule.
 - **A chapter guide** says what a chapter is about before you read it, and below that what to look for, why it is there, the words to know and one question. It is made only when you tap. For a story it keeps the plot to itself.
 - **The book map** goes from the whole book in one sentence to its few big parts, their chapters, and what each builds on. Chapters ahead of you are only titles until you reveal them.
 - **A word so far** gathers its uses up to your place and says what the author means by it, or who the person is.
+- **A highlight is one tap**, and it stays the start of something. Open it to add thoughts, tags, questions with their answers, pictures and connections to other passages. The app suggests passages that are close to it, on the device and without AI.
+- **The knowledge graph** is a map of what you kept. From far away it is your books and tags; closer by, the passages; closer still, their words, your thoughts and why they are connected. It works without a connection, and the same is there as a list.
+- **History** keeps what you asked, made, reviewed and read, by day or by book. Tap a line and it opens as it was, also without a connection. A guide, picture or answer you make again keeps the earlier ones: “Version 2 of 3”.
 - **Ask your library** answers from what you have read and kept, in all your books. **Saved prompts** are your own instructions, for a passage or a chapter.
 
 | Part | File |
@@ -18,7 +21,10 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | EPUB import | `web/epub.js` |
 | Answers client, on-device search, voice notes | `web/ai.js` |
 | Three levels: a glance, a few points, the detail | `web/levels.js` |
+| One highlight and what is under it: how it looks, how it is read, how it is saved | `web/card.js`, `web/thread.js`, `web/notes.js` |
+| The knowledge graph: its map, its screen, and the list and the export | `web/atlas.js`, `web/graphview.js`, `web/graph.js` |
 | Pictures, small and whole | `web/viz.js` |
+| History and earlier versions | `web/past.js` |
 | Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
 | Their rules: chapters, quotes, uses of a word, what is accepted from an answer | `web/guide.js` |
 | What the companion is asked to do | `prompts.mjs` |
@@ -38,7 +44,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 ## Accounts and sync
 
 - **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the owner can use the server’s AI key. Other readers can connect their own plan in the iOS app. Old access codes no longer work.
-- **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
+- **What syncs.** Books and covers, place, finished, bookmarks, highlights, thoughts, tags, questions, pictures and connections under them, voice notes, saved answers, history and earlier versions, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
 
@@ -57,7 +63,7 @@ The layout follows the size of the window, not the device. Under 700 points it i
 | A word so far | Up to 14 passages with the word, none past your place. |
 | Ask your library | Up to 14 passages your device finds, at most 5 from one book, none past your place in a book you have not finished. |
 
-A quote in an answer becomes a link only when those words are in the text that was sent. Guides, maps, pictures and words are saved on the device and open again without a connection. Library answers are not saved.
+A quote in an answer becomes a link only when those words are in the text that was sent. Guides, maps, pictures and words are saved on the device and open again without a connection. Questions to your library and to Kept are saved in History.
 
 ## Your own server
 

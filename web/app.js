@@ -1,13 +1,13 @@
 import {prepareOfflineVoice} from './local-speech.js';
 import {unlockNarration, narrationBuffer} from './narration.js';
-import {organize,practiceCards,clearFilters} from './focus.js';
-import {network,graphHtml,searchGraph,markdown} from './graph.js';
+import {organize,practiceCards,clearFilters,onlyTag} from './focus.js';
+import {network,graphHtml,searchGraph,markdown} from './graph.js'; import {setup as graphs, keyOf} from './graphview.js'; import * as past from './past.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import * as SCENE from './scene.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 import * as meta from './meta.js'; import {setup as shelf} from './book.js'; import {setup as picker} from './shelf.js';
 import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
-import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
+import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js'; import * as notes from './notes.js'; import {setup as cards} from './card.js';
 import {setup as finder} from './find.js';
 import {setup as comfort, isDark} from './comfort.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
@@ -78,12 +78,12 @@ function hit(x, y, L) { let a = 0, z = text.length - 1, best = -1; if (z < 0) re
 const WCH = /[\p{L}\p{N}’'\-]/u, word = o => { let a = o, z = o; while (a > 0 && WCH.test(text[a - 1])) a--; while (z < text.length && WCH.test(text[z])) z++; return z > a ? [a, z] : [o, o + 1]; };
 
 /* ---------- painting ---------- */
-const HL = {}; if (window.Highlight) for (const [k, p] of [['asked', 0], ['hl', 1], ['now', 2], ['on', 3], ['say', 4]]) { HL[k] = new Highlight(); HL[k].priority = p; CSS.highlights.set('g-' + k, HL[k]); }
+const HL = {}; if (window.Highlight) for (const [k, p] of [['asked', 0], ['hl', 1], ['more', 1], ['now', 2], ['on', 3], ['say', 4]]) { HL[k] = new Highlight(); HL[k].priority = p; CSS.highlights.set('g-' + k, HL[k]); }
 const mark = (k, l) => { const h = HL[k]; if (!h) return; h.clear(); if (nodes.length) for (const [a, z] of l) if (a < text.length) h.add(rng(a, Math.min(z, text.length))); };
 const hlStyle = document.head.appendChild(document.createElement('style'));
-function inks() { const c = getComputedStyle(dev), v = n => c.getPropertyValue('--' + n).trim(), ink = S.look === 'ink'; hlStyle.textContent = `::highlight(g-asked){text-decoration:underline 1px ${v('faint')};text-underline-offset:.26em}::highlight(g-hl){${ink ? `text-decoration:underline 2.5px ${v('ink')};text-underline-offset:.24em` : `background-color:color-mix(in srgb,${v('mark')} 58%,${v('bg')})`}}::highlight(g-now){background-color:${v('now')}}::highlight(g-on){background-color:${v('mark')};color:${v('markink')};text-decoration:none}::highlight(g-say){background-color:${ink ? v('pen') : v('mark')};color:${ink ? '#0a0a0a' : v('markink')}}`; $('meta[name=theme-color]').content = v('bg'); }
+function inks() { const c = getComputedStyle(dev), v = n => c.getPropertyValue('--' + n).trim(), ink = S.look === 'ink'; hlStyle.textContent = `::highlight(g-asked){text-decoration:underline 1px ${v('faint')};text-underline-offset:.26em}::highlight(g-hl){${ink ? `text-decoration:underline 2.5px ${v('ink')};text-underline-offset:.24em` : `background-color:color-mix(in srgb,${v('mark')} 58%,${v('bg')})`}}::highlight(g-more){text-decoration:${ink ? `underline double 2px ${v('ink')}` : `underline 1.5px color-mix(in srgb,${v('ink')} 55%,transparent)`};text-underline-offset:.26em}::highlight(g-now){background-color:${v('now')}}::highlight(g-on){background-color:${v('mark')};color:${v('markink')};text-decoration:none}::highlight(g-say){background-color:${ink ? v('pen') : v('mark')};color:${ink ? '#0a0a0a' : v('markink')}}`; $('meta[name=theme-color]').content = v('bg'); }
 const keptHere = () => KEPT.filter(k => k.b === S.book && k.s === S.s && k.z > k.a);
-function paint() { mark('hl', keptHere().map(k => [k.a, k.z])); mark('asked', S.sel ? [] : (B()?.asked?.[S.s] || [])); }
+function paint() { mark('hl', keptHere().map(k => [k.a, k.z])); mark('more', keptHere().filter(notes.under).map(k => [k.a, k.z])); mark('asked', S.sel ? [] : (B()?.asked?.[S.s] || [])); }
 
 /* ---------- pages ---------- */
 // A panel covers the right page, so only one page shows then. The text under it never moves to another line.
@@ -92,7 +92,7 @@ const side = () => WIDE && !!S.kind && !!S.snap && S.snap !== 'compact', shown =
 function go(p, anim = true, keep) { p = clamp(p, 0, S.pages - 1); S.page = shown() > 1 ? p - p % 2 : p; flow.classList.toggle('drag', !anim); flow.style.transform = `translateX(${-S.page * P}px)`; if (!anim) { flow.offsetWidth; flow.classList.remove('drag'); } S.anchor = keep ?? firstOn(S.page); if (!S.ret) keepPos(); foot(); }
 const settle = () => { const p = pageOf(S.anchor), n = shown(), q = n > 1 ? S.page - S.page % 2 : S.page; if (p < q || p >= q + n) go(q); else if (q !== S.page) go(q, true, S.anchor); else foot(); };
 // Only a page that he turned is a new place. Opening a book, a turn of the iPad or a larger letter must never win over the place from another device.
-function keepPos() { const b = B(), was = frac(b), p = {s: S.s, o: S.anchor}, a = S.at, same = a?.b === b.id && a.s === p.s && a.o === p.o, first = !b.pos && p.s === (b.start || 0) && !p.o; if (same && S.far) return; S.at = {b: b.id, ...p}; S.far = null; b.pos = p; b.opened = Date.now(); if (lastOn() === S.pages - 1) (b.seen ??= {})[S.s] = 1; if (same || first) return saveBook(b); saveBook(b, 'pos', b.id); const read = meta.turned(b, was, frac(b)); if (read) sync.setMeta(b.id + '/state', read); }
+function keepPos() { const b = B(), was = frac(b), p = {s: S.s, o: S.anchor}, a = S.at, same = a?.b === b.id && a.s === p.s && a.o === p.o, first = !b.pos && p.s === (b.start || 0) && !p.o; if (same && S.far) return; S.at = {b: b.id, ...p}; S.far = null; b.pos = p; b.opened = Date.now(); if (S.view === 'reader' && !S.ret) past.reading(b, {...p, f: Math.round(frac(b) * 100)}); if (lastOn() === S.pages - 1) (b.seen ??= {})[S.s] = 1; if (same || first) return saveBook(b); saveBook(b, 'pos', b.id); const read = meta.turned(b, was, frac(b)); if (read) sync.setMeta(b.id + '/state', read); }
 const chapNext = () => B().toc.find(c => c.s === S.s && c.o > S.anchor + 2 && pageOf(c.o) > S.page), pageKey = () => `${S.book}:${S.s}:${S.page}:${S.pages}`;
 function foot() { if (!B()) return; const b = B(), after = chapNext(), l = (after ? pageOf(after.o) : S.pages) - 1 - lastOn(), n = shown(), last = S.s === b.lens.length - 1; const about = LEARN.offer(b); $('#foot').innerHTML = `<span>${Math.round(frac(b, {s: S.s, o: S.anchor}) * 100)}%</span>${about}${COMFORT.left({key: pageKey(), lang: b.lang, pages: l, chars: (after ? after.o : text.length) - S.anchor, short: !!about, end: last})}`; COMFORT.slider(); const m = (b.marks || []).some(k => k.s === S.s && seen(pageOf(k.o))); $('#bm').classList.toggle('set', m); $('#bm').setAttribute('aria-pressed', m); FIND.show(); }
 function layout(anchor = S.anchor) { const f = FACES[L_().f[S.face]]; dev.style.setProperty('--face', f[1]); dev.style.setProperty('--fs', S.fs * f[2] * Z + 'px'); dev.style.setProperty('--lh', LHS[S.lh][1]); inks(); if (!S.book || S.view !== 'reader') return; const r = [...(flow.lastElementChild?.getClientRects() || [])].at(-1); S.pages = Math.max(r ? colOf(r) : 0, pageOf(text.length - 1)) + 1; anchor = anchor || 0; go(pageOf(S.sel && S.kind && !S.turned ? S.sel[0] : anchor), false, anchor); if (S.sel) { handles(); liftFor(); } fontsIn(); }
@@ -161,6 +161,8 @@ async function saveMiss(id,x) {
   const key = id + '/review/' + await hashOf(new TextEncoder().encode(s + '/' + x.q).buffer);
   await putAns(key, schedule({s, a:x.a, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:x.quote}, false));
 }
+// One line in the history for all the cards of one sitting.
+let marks = []; function graded() { const l = marks; marks = []; if (!l.length) return; const one = l.every(x => x.b === l[0].b) && BOOKS[l[0].b]; past.log({y: 'review', ...(one ? {b: one.id, t: one.t} : {}), n: l.length, right: l.filter(x => x.ok).length, l: l.map(({q, ok}) => ({q, ok}))}); }
 function reviewCard(mode) {
   if (mode === 'loading') return put('',wait('Checking passages'));
   const [key,v,source,last] = queue[0], b = BOOKS[key.slice(0,16)];
@@ -205,18 +207,24 @@ function look(k, th, stored) { const nt = isDark(th || S.theme); if (k !== S.loo
 // The theme on screen. With Auto it can differ from S.theme, which is the one that is saved and synced.
 function paintTheme() { const theme = dev.dataset.theme = COMFORT.theme(S.look, S.theme), bg = L_().t.find(x => x[0] === theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, isDark(theme), COMFORT.auto); COMFORT.painted(S.look, theme); }
 COMFORT.watch(() => { if (COMFORT.theme(S.look, S.theme) === dev.dataset.theme) return; paintTheme(); inks(); if (['type', 'look'].includes(S.kind)) repaint(); });
-let graphState, graph;
+let graphState, graph; const keptHead = () => `<div class="keptHead"><h1>Kept</h1><button class="quiet" data-a="past">${I(IC.past)}History</button></div>`;
+// The map first. The same as a list, one passage at a time, is one tap away.
+function showMap(s = {}) { graphState = {key:'',start:0,map:true,...s}; S.item = ''; kept(); $('#kept canvas')?.focus({preventScroll:true}); }
 function showGraph(key, start = 0) {
-  graphState = {key,start};
+  graphState = {key,start,from:graphState?.from};
   S.item = '';
   kept();
   $('#kept').scrollTop = 0;
   ($('.gPlot [role=heading]') || $('[data-a=graphList]')).focus({preventScroll:true});
 }
+let pastOn = false;
 function kept() {
+  if (pastOn) { MAP.stop(); $('#kept').classList.remove('mapped'); return PAST.show($('#kept')); }
   const toolbar = '<div class="gTools"><button class="quiet" data-a="' +
-    (graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
-    '</button>' + (KEPT.length ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+    (graphState && KEPT.length ? 'graphMap">'+I(IC.connect)+'Map</button><button class="quiet" data-a="graphList">Done' : graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
+    '</button>' + (KEPT.length && graphState ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+  if (!graphState?.map || !KEPT.length) MAP.stop(); $('#kept').classList.toggle('mapped',!!graphState?.map && !!KEPT.length);
+  if (graphState?.map && KEPT.length) { MAP.show($('#kept'),H > W); return; }
   if (graphState) {
     graph = network(KEPT,BOOKS);
     $('#kept').innerHTML = '<h1>Knowledge graph</h1>'+toolbar+graphHtml(graph,graphState,BOOKS);
@@ -226,17 +234,25 @@ function kept() {
   }
   const el = $('#kept');
   if (!KEPT.length) {
-    el.innerHTML = `<h1>Kept</h1>${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
+    el.innerHTML = `${keptHead()}${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
     return;
   }
-  el.innerHTML = `<h1>Kept</h1>${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
+  el.innerHTML = `${keptHead()}${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
   $('.gTools',el).insertAdjacentHTML('afterbegin','<button class="quiet" data-a="askKept">'+I(IC.ask)+'Ask Kept</button>');
+  $('.gTools',el).insertAdjacentHTML('beforeend','<button class="quiet keptMore" aria-expanded="false">More</button>');
   organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
 }
+// What is under a highlight, at a glance: the first thought, the tags, and how much more there is.
+function holds(k) {
+  const l = notes.thread(k), t = l.find(x => x.y === 'say')?.txt, n = (y, a, b) => { const c = l.filter(x => x.y === y).length - (y === 'say' && t ? 1 : 0); return c > 0 && `${c} ${y === 'say' && t ? 'more ' : ''}${c === 1 ? a : b}`; };
+  const more = [n('say', 'thought', 'thoughts'), n('ask', 'question', 'questions'), n('pic', 'picture', 'pictures'), n('link', 'connection', 'connections')].filter(Boolean).join(' · ');
+  return (t ? `<b>${esc(t)}</b>` : '') + (notes.tags(k).length ? `<span class="tagl">${notes.tags(k).map(x => '#' + esc(x)).join(' ')}</span>` : '') + (more ? `<small class="holds">${more}</small>` : '');
+}
 function keptList(l) {
+  if (WIDE) queueMicrotask(CARD.after);
   const src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
-  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
-  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
+  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${holds(k)}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
+  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${CARD.html(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
 }
 let practice;
 function startPractice(items) {
@@ -261,7 +277,7 @@ async function openBook(id, from, then) { if (S.play) stop(); closeSheet(); if (
   const b = BOOKS[id], since = b.opened, fresh = !b.pos; S.book = id; view('reader'); chrome(false); $('#tt').textContent = b.t; $('#pill').hidden = !S.ret; $('#reader').classList.toggle('away', !!S.ret); const p = then?.at || b.pos || {s: b.start || 0, o: 0}; S.far = null; S.at = b.pos && {b: id, ...b.pos}; await renderSec(p.s); layout(p.o);
   if (cl) cl.animate([{transform: `perspective(1500px) ${cl.full} rotateY(0)`}, {transform: `perspective(1500px) ${cl.full} rotateY(-96deg)`}], {duration: 480, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards'}).finished.then(() => cl.remove());
   if (then?.f) return then.f(); if (S.ret) return; const away = Date.now() - (since || 0); if (Who.user?.owner && (fresh || away > 432e5 && frac(b) > .01)) setTimeout(() => S.view === 'reader' && S.book === id && !S.kind && open('resume', 'compact', fresh ? 'intro' : {days: Math.floor(away / 864e5)}), calm ? 50 : 620); else hint(); }
-function leave() { stop(); closeSheet(); const f = () => { S.ret = null; view('lib'); }; calm ? f() : $('#reader').animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'scale(.95)'}], {duration: 200, easing: 'ease-in'}).finished.then(f); }
+function leave() { stop(); past.stopped(); closeSheet(); const f = () => { S.ret = null; view('lib'); }; calm ? f() : $('#reader').animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'scale(.95)'}], {duration: 200, easing: 'ease-in'}).finished.then(f); }
 function chrome(on) { S.chrome = on; $('#top').classList.toggle('off', !on); $('#bar').classList.toggle('off', !on || !!S.play); if (on) $('#hint').hidden = true; }
 function hint() { const h = $('#hint'); if (S.hinted >= 3) return; h.textContent = 'Hold a sentence to ask about it'; h.hidden = false; clearTimeout(S.ht); S.ht = setTimeout(() => h.hidden = true, 6500); }
 
@@ -282,7 +298,7 @@ drag(pager, {start(p) { turn = 0; S.lp = false; clearTimeout(lp); lp = setTimeou
   end(dx, dy, vx, vy, p) { clearTimeout(lp); flow.classList.remove('drag'); if (S.lp) { S.lp = false; const k = S.lens; S.lens = null; if (side() && S.kind === 'pass') { passage(); lens(k || 'explain'); } else open('pass', 'compact'); return; } if (turn === 1 && (!S.kind || side())) { const f = W * (WIDE ? .12 : .2), d = dx < -f || vx < -.3 ? 1 : dx > f || vx > .3 ? -1 : 0; d ? next(d) : go(S.page, true, S.anchor); return; } if (turn === -1 && !ROOM && S.kind === 'pass' && dy < -30) { snapTo('half'); return; } if (turn) return; tap(p); }});
 function tap(p) { const x = p.clientX - dev.getBoundingClientRect().left; if (S.kind) { closeSheet(); return; } if (S.chrome) { chrome(false); return; }
   const a = document.elementFromPoint(p.clientX, p.clientY)?.closest?.('#flow a'); if (a) { a.dataset.x ? window.open(a.dataset.x, '_blank', 'noopener') : follow(a); return; }
-  const o = at(p.clientX, p.clientY), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); light(...known); S.lens = null; open('pass', 'compact'); return; }
+  const o = at(p.clientX, p.clientY), k = o >= 0 && !S.play && keptHere().find(k => o >= k.a && o <= k.z), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); if (k) return CARD.openCard(k); light(...known); S.lens = null; open('pass', 'compact'); return; }
   const e = W * (ROOM ? .15 : .22); if (x < e) return next(-1); if (x > W - e) return next(1); if (S.play) { S.play.on ? pause() : resume(); return; } chrome(true); }
 async function follow(a) { const [p, f] = a.dataset.h.split(/#(?=[^#]*$)/), b = B(), s = b.idx[p]; if (s == null) return; const sc = await db.sec(b.id, s), o = f ? sc.ids[f] ?? 0 : 0, z = sc.text.indexOf('\n', o), t = sc.text.slice(o, z < 0 ? undefined : z).trim(); if (a.textContent.trim().length < 7 && f && t.length < 1600) open('note', 'half', {t: t.length > 6 ? t : sc.text.slice(o, o + 600).trim(), s, o}); else jump({b: b.id, s, o}); }
 async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg, open: state()}, was = ret ? null : FIND.origin(); if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; if (ret) FIND.show(); else FIND.went(was); }
@@ -297,7 +313,7 @@ const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
 const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', sleep: 'Sleep timer', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book', sorting: 'Sort and filter', me: 'Profile', other: 'Other ways to sign in', server: 'Use another address'};
-function open(kind, snap, arg) { COMFORT.spoil(); if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['sleep', 'library', 'makeCard', 'review', 'book', 'sorting', 'add', 'out', 'locked', 'item', 'me', 'other', 'server'].includes(kind) || !!arg?.from && S.view !== 'reader'); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+function open(kind, snap, arg) { COMFORT.spoil(); if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = S.ver = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['sleep', 'library', 'makeCard', 'review', 'book', 'sorting', 'add', 'out', 'locked', 'me', 'other', 'server'].includes(kind) || !!arg?.from && S.view !== 'reader' || kind === 'item' && S.view === 'kept'); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; }, repaint = () => { const y = body.scrollTop; KINDS[S.kind](S.arg); body.scrollTop = y; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -318,7 +334,7 @@ function snapTo(s) { if (!S.kind) return; if (WIDE && s === 'full') s = 'half'; 
   let v = vis(s); const kb = S.kb > 80 ? S.kb : 0; dev.style.setProperty('--kb', kb + 'px'); if (kb && !side()) v = Math.min(H - (b ? 0 : st() + 8), Math.max(v, kb + Math.min(340, H - kb - st() - 12))); S.vis = v; sheet.classList.remove('drag'); lift.classList.remove('drag'); lay(v); clearTimeout(shrink); const fit = () => body.style.height = Math.max(0, v - g - head.offsetHeight - (kb ? kb - 8 : 0)) + 'px'; v >= was || b || kb || WIDE ? fit() : shrink = setTimeout(fit, 430); body.inert = s === 'compact'; liftFor(); if (S.sel) handles(); }
 let gr; const grow = () => { if (gr) return; gr = setTimeout(() => { gr = 0; if (S.kind && S.snap !== 'compact' && !sheet.classList.contains('drag')) { const y = body.scrollTop; snapTo(S.snap); body.scrollTop = y; } }, 130); };
 function liftFor(v = S.vis) { let y = 0; if (WIDE) v = S.kb && S.kb + 8; if (S.sel && v && S.kind) { const cur = new DOMMatrix(getComputedStyle(lift).transform).m42, d = dev.getBoundingClientRect(), rs = onPage(); if (rs.length) { const bot = Math.max(...rs.map(r => r.bottom)) - d.top - cur, top = Math.min(...rs.map(r => r.top)) - d.top - cur; y = clamp(bot + 26 - (H - v), 0, Math.max(0, top - st() - clamp(H - v - st() - 64, 8, 76))); } } lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); }
-function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'review') { practice = null; queue = []; } if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = S.conView = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
+function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'review') { practice = null; queue = []; graded(); } if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = S.conView = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
 let sd;
 drag(sheet, {start(p, e) { sd = {in: body.contains(e.target), st: body.scrollTop, on: 0, v: S.vis, sc: body.scrollHeight > body.clientHeight + 2, s: S.snap}; return !S.kb && !e.target.closest('input,textarea,select,pre'); },
   move(dx, dy) { if (side()) { if (!sd.on && Math.hypot(dx, dy) > 9) { sd.on = !big() && dx > Math.abs(dy) * 1.5 ? 2 : -1; if (sd.on > 0) sheet.classList.add('drag'); } if (sd.on !== 2) return false; sheet.style.transform = `translateX(${Math.max(0, dx)}px)`; return true; }
@@ -357,10 +373,11 @@ function draws(t) { if (S.t !== t) return; if (S.kind === 'pass' && S.lens === '
 
 function passage() { const L = [['explain', 'Explain'], ['highlight', 'Highlight'], ['translate', 'Translate'], ['visualize', 'Visualize'], ['connect', 'Connect']], w = S.tapw && text.slice(...S.tapw), one = w && S.sel && w.length > 4 && w.length < 24 && toks(w).length && S.sel[1] - S.sel[0] > w.length + 1 && S.tapw[0] >= S.sel[0] && S.tapw[1] <= S.sel[1];
   const row = `<div class="lenses">${L.map(([k, n]) => `<button class="lens${k === 'highlight' ? ' h' : ''}" data-a="lens" data-k="${k}" aria-pressed="${k === 'highlight' ? !!isKept() : S.lens === k}">${I(IC[k])}${n}</button>`).join('')}</div>`, just = one ? `<button data-a="word">Just “${esc(w)}”</button>` : '', far = w && S.sel && w.length > 2 && w.length < 24 && toks(w).length && S.tapw[0] >= S.sel[0] && S.tapw[1] <= S.sel[1] ? `<button data-a="term">“${esc(w)}” so far</button>` : ''; head.innerHTML = `${row}<p class="tip">${just + far || 'Swipe up for an explanation'}</p>`; if (ROOM) act.innerHTML = row + (just + far && `<div class="words">${just + far}</div>`); if (!S.lens) body.innerHTML = ''; }
+const linkTo = (k, c) => k && notes.links(k).find(l => l.b === c.b && l.s === c.s && l.a < c.z && l.z > c.a);
 const isKept = () => S.sel && keptHere().find(k => k.a <= S.sel[1] - 1 && k.z >= S.sel[0] + 1);
-async function keep(extra = {}) { let k = isKept(); if (k) Object.assign(k, extra); else { k = {id: crypto.randomUUID(), b: S.book, t: B().t, au: B().a, ch: chap(B(), S.s, S.sel[0]), s: S.s, a: S.sel[0], z: S.sel[1], text: quote(), when: Date.now(), ...extra}; KEPT.push(k); } await putKept(k); mark('hl', keptHere().map(k => [k.a, k.z])); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', true)); return k; }
-async function unkeep(k) { KEPT = KEPT.filter(x => x.id !== k.id); await db.many([['kept', k.id], ...sync.row('kept', k.id, {del: 1})]); if (S.view === 'reader') mark('hl', keptHere().map(k => [k.a, k.z])); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', false)); }
-async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); x ? await unkeep(x) : await keep(); $('.tip').textContent = x ? 'Highlight removed' : 'Kept. You’ll find it in Kept.'; if (S.snap !== 'compact' || ROOM) toast(x ? 'Highlight removed' : 'Kept'); return; }
+async function keep(extra = {}) { let k = isKept(); if (k) Object.assign(k, extra); else { k = {id: crypto.randomUUID(), b: S.book, t: B().t, au: B().a, ch: chap(B(), S.s, S.sel[0]), s: S.s, a: S.sel[0], z: S.sel[1], text: quote(), when: Date.now(), ...extra}; KEPT.push(k); } await putKept(k); paint(); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', true)); return k; }
+async function unkeep(k) { KEPT = KEPT.filter(x => x.id !== k.id); await db.many([['kept', k.id], ...sync.row('kept', k.id, {del: 1}), ...notes.dropAll(k.id)]); if (S.view === 'reader') paint(); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', false)); }
+async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); if (x && notes.under(x)) return CARD.openCard(x); const n = x ? await unkeep(x) : await keep(), more = n ? CARD.offer(n) : ''; $('.tip').innerHTML = more || 'Highlight removed'; if (S.snap === 'compact') { if (ROOM) { $('.words,.cnew', act)?.remove(); act.insertAdjacentHTML('beforeend', more); } snapTo('compact'); } if (S.snap !== 'compact' || ROOM) toast(x ? 'Highlight removed' : 'Kept'); return; }
   if (!K.on) {
     S.lens = k;
     body.innerHTML = '<div id="out">' + locked() + '</div>';
@@ -388,14 +405,14 @@ const LENS = {
     if (t.tr[key]) return show(t.tr[key], 1); try { const r = await call('translate', {...ctx(), to: LANGS[S.lang], sents: src.map(s => text.slice(s.a, s.z))}, s => { show(s); grow(); }); t.tr[key] = r; keepT(t); show(r, 1); } catch (e) { if (here(t, 'translate')) { out().innerHTML = fail(e); grow(); } } },
   async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(), want = S.kindOf || '', drawn = await SCENE.kept(t.k); S.kindOf = sceneFailed = '';
     // A drawn scene stays in front until another kind of picture takes its place.
-    if (want === 'scene' || drawn && !want && !S.again) { S.again = ''; return scene(t, want ? null : drawn); }
-    let v = want ? null : t.pic || t.viz; if (!v) try { const p = {...ctx(), again: S.again || '', want}; S.again = '';
+    if (want === 'scene' || drawn && !want && !S.again) { S.again = ''; S.redrawn = null; return scene(t, want ? null : drawn); }
+    let v = want ? null : t.pic || t.viz; const was = S.redrawn || (want && (t.pic || t.viz)); S.redrawn = null; if (!v) try { const book = B(), at = {s: S.s, a: S.sel?.[0], z: S.sel?.[1]}, about = quote(); const p = {...ctx(), again: S.again || '', want}; S.again = '';
       // A server from before these pictures knows only the older request.
       v = await call('draw', p).catch(e => { if (e.code !== 'task') throw e; return call('visualize', p); });
       if (drawn && v?.kind === 'none') { toast(v.caption || 'This passage can’t honestly be drawn that way.'); return scene(t, drawn); }
       if (want && v?.kind === 'none' && (t.pic || t.viz)) { toast(v.caption || 'This passage can’t honestly be drawn that way.'); v = t.pic || t.viz; }
       // Older versions of the app draw what is in `viz` and don't know the new kinds, so those have a place of their own.
-      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); SCENE.drop(t.k); } } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + pickRow(none ? '' : v.kind, none ? 'Draw it anyway' : 'Try another picture'); bind(out(), v);
+      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); SCENE.drop(t.k); if (v?.kind !== 'none') { if (was) await past.keep(t.k, 'pic', was); await past.log({y: 'pic', b: book.id, t: book.t, ...at, about, v}); S.ver = null; } } } catch (e) { if (was && !t.pic && !t.viz) t[/^(tree|argument)$/.test(was.kind) ? 'pic' : 'viz'] = was; if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const vers = shownOf(t.k, 'pic', v); v = vers.v; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + vers.bar + pickRow(none ?  '' : v.kind, none ? 'Draw it anyway' : 'Try another picture'); bind(out(), v);
     const task = S.sel && S.sel[0] >= 0 && S.sel[0] < S.sel[1] && S.sel[1] <= endOfPage() && labelTask(v,quote());
     if (task) {
       const button = document.createElement('button');
@@ -403,7 +420,7 @@ const LENS = {
       button.textContent = 'Practice a label';
       const source = quote();
       button.onclick = () => drill(dev,task.html,'<h3>' + esc(task.answer) + '</h3><blockquote class="serif">' + esc(source) + '</blockquote>');
-      ($('.lo', out()) || out()).prepend(button);
+      ($('[data-id="v.whole"]+.pd', out()) || out()).prepend(button);
     }
     grow(); },
   async connect() {
@@ -413,46 +430,49 @@ const LENS = {
     out().innerHTML = wait('Finding nearby ideas');
     const me = B(), [a,z] = S.sel, section = S.s, phrase = quote();
     const query = toks(phrase);
-    const notes = [], other = [], mine = [];
+    const saved = [], other = [], mine = [];
     for (const book of Object.values(BOOKS)) {
       if (book.away || (book !== me && !book.pos)) continue;
       const edge = book === me ? {s:section,o:a} : book.pos;
       const before = x => x.b === book.id && (x.s < edge.s || x.s === edge.s && x.z <= edge.o);
       for (const k of KEPT.filter(before)) {
-        const q = toks(k.text + ' ' + (k.note || ''));
-        notes.push({...k,q,set:new Set(q)});
+        const q = toks(notes.words(k));
+        saved.push({...k,q,set:new Set(q)});
       }
       const list = await paras(book,edge);
       const target = book === me ? mine : other;
       target.push(...rank(list,query,3));
     }
     if (!here(t,'connect')) return;
-    const link = t.con?.b ? t.con : isKept()?.link;
-    const nearby = [link,...rank(notes,query,1),...rank(mine,query,1),...rank(other,query,1),...rank(mine,query,3)]
+    const link = t.con?.b ? t.con : isKept() && notes.links(isKept())[0];
+    const nearby = [link,...rank(saved,query,1),...rank(mine,query,1),...rank(other,query,1),...rank(mine,query,3)]
       .filter(x => x && BOOKS[x.b]).filter((x,i,l) => l.findIndex(y=>y.b===x.b && y.s===x.s && Math.abs(y.a-x.a)<55)===i).slice(0,4);
     S.nearby = nearby;
     out().innerHTML = '<div class="branches"><b class="serif">' + esc(phrase.length > 95 ? phrase.slice(0,95).replace(/\s+\S*$/, '') + '…' : phrase) + '</b>' +
       nearby.map((x,i) => {
         const shared = x.text.split(/\s+/).filter(w=>toks(w).some(k=>query.includes(k))).slice(0,2).map(w=>w.replace(/[,.:;!?]+$/, '')).join(' · ');
-        return '<button data-a="nearby" data-n="'+i+'"><small>'+esc(x === link ? 'Connected' : x.id ? 'Kept' : x.b===me.id ? shared || 'Earlier' : BOOKS[x.b].t)+'</small><span class="serif">'+esc(x.note || x.text)+'</span></button>';
+        return '<button data-a="nearby" data-n="'+i+'"><small>'+esc(x === link ? 'Connected' : x.id ? 'Kept' : x.b===me.id ? shared || 'Earlier' : BOOKS[x.b].t)+'</small><span class="serif">'+esc(x.id && notes.thoughts(x)[0]?.txt || x.text)+'</span></button>';
       }).join('') + '</div><button class="next" data-a="explainLink">' + (t.con?.b ? 'Show saved connection' : 'Find a connection with AI') + chev + '</button>';
     grow();
   },
-  async explainLink() { S.conView = 'ai'; out().innerHTML = wait('Looking through what you’ve read'); const t = S.t = await thread(); if (!t.con) try { const c = ctx(), lim = limit(), me = B(), mine = (await paras(me, lim)).filter(p => p.s < S.s || p.z < S.sel[0] - 1200), other = []; for (const b of Object.values(BOOKS)) if (b.id !== me.id && b.pos && !b.away) other.push(...await paras(b, {s: b.pos.s, o: b.pos.o + 1500})); const notes = KEPT.filter(k => k.text.length > 30 && !(k.b === S.book && k.s === S.s && Math.abs(k.a - S.sel[0]) < 1200)).map(k => { const q = toks(k.text); return {b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}; });
-      if (!mine.length && !other.length && !notes.length) t.con = {none: 1, first: 1}; else { const {terms} = await call('terms', c), q = [...toks(c.passage), ...toks(terms.join(' '))], f = [...rank(notes, q, 4), ...rank(other, q, 7, 2), ...rank(mine, q, 6, 2)].filter((x, i, l) => l.findIndex(y => y.b === x.b && y.s === x.s && Math.abs(y.a - x.a) < 40) === i); if (!f.length) t.con = {none: 1}; else { const r = await call('connect', {...c, found: f.map(p => `${p.kept ? '(the reader highlighted this) ' : ''}From "${BOOKS[p.b]?.t || 'a kept note'}"${p.b === me.id ? ', earlier in this same book' : ''}: ${p.text}`)}), p = f[r.pick - 1]; t.con = p ? {b: p.b, s: p.s, a: p.a, z: p.z, text: p.text, why: r.why, differ: r.differ, kept: p.kept} : {none: 1}; } } if (!t.con.none) keepT(t); } catch (e) { if (here(t, 'connect')) { out().innerHTML = fail(e); grow(); } return; }
+  async explainLink() { S.conView = 'ai'; out().innerHTML = wait('Looking through what you’ve read'); const t = S.t = await thread(); if (!t.con) try { const c = ctx(), lim = limit(), me = B(), mine = (await paras(me, lim)).filter(p => p.s < S.s || p.z < S.sel[0] - 1200), other = []; for (const b of Object.values(BOOKS)) if (b.id !== me.id && b.pos && !b.away) other.push(...await paras(b, {s: b.pos.s, o: b.pos.o + 1500})); const saved = KEPT.filter(k => k.text.length > 30 && !(k.b === S.book && k.s === S.s && Math.abs(k.a - S.sel[0]) < 1200)).map(k => { const q = toks(k.text); return {b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}; });
+      if (!mine.length && !other.length && !saved.length) t.con = {none: 1, first: 1}; else { const {terms} = await call('terms', c), q = [...toks(c.passage), ...toks(terms.join(' '))], f = [...rank(saved, q, 4), ...rank(other, q, 7, 2), ...rank(mine, q, 6, 2)].filter((x, i, l) => l.findIndex(y => y.b === x.b && y.s === x.s && Math.abs(y.a - x.a) < 40) === i); if (!f.length) t.con = {none: 1}; else { const r = await call('connect', {...c, found: f.map(p => `${p.kept ? '(the reader highlighted this) ' : ''}From "${BOOKS[p.b]?.t || 'a kept note'}"${p.b === me.id ? ', earlier in this same book' : ''}: ${p.text}`)}), p = f[r.pick - 1]; t.con = p ? {b: p.b, s: p.s, a: p.a, z: p.z, text: p.text, why: r.why, differ: r.differ, kept: p.kept} : {none: 1}; } } if (!t.con.none) keepT(t); } catch (e) { if (here(t, 'connect')) { out().innerHTML = fail(e); grow(); } return; }
     if (!here(t, 'connect')) return; const c = t.con, k = isKept(); if (c.none) { const f = c.first; delete t.con; out().innerHTML = `<p class="say">${f ? 'Connect links this to things you’ve already read here. Read a little more, or open a second book, and it has something to work with.' : 'Nothing you’ve read here is close enough to this to be worth interrupting you.'}</p>`; grow(); return; }
-    const b = BOOKS[c.b], ch = b ? chap(b, c.s, c.a) : ''; out().innerHTML = `<p class="say">${esc(c.why)}</p><button class="cite" data-a="source">${b ? cover(b) : ''}<span><span class="quote serif"><span>${esc(c.text)}</span></span><span class="src">${c.b === S.book ? 'Earlier in this book' : esc(b?.t || '')}${ch ? ', ' + esc(ch) : ''}</span></span></button><p class="muted">${esc(c.differ)}</p><div class="row-a">${b ? '<button class="quiet" data-a="source">Open that page</button>' : ''}<button class="quiet" data-a="keeplink">${k?.link ? 'Link kept' : 'Keep the link'}</button></div>`; grow(); }
+    const b = BOOKS[c.b], ch = b ? chap(b, c.s, c.a) : ''; out().innerHTML = `<p class="say">${esc(c.why)}</p><button class="cite" data-a="source">${b ? cover(b) : ''}<span><span class="quote serif"><span>${esc(c.text)}</span></span><span class="src">${c.b === S.book ? 'Earlier in this book' : esc(b?.t || '')}${ch ? ', ' + esc(ch) : ''}</span></span></button><p class="muted">${esc(c.differ)}</p><div class="row-a">${b ? '<button class="quiet" data-a="source">Open that page</button>' : ''}<button class="quiet" data-a="keeplink">${linkTo(k, c) ? 'Link kept' : 'Keep the link'}</button></div>`; grow(); }
 };
 const parts = s => { const [a, q = ''] = s.split(/\n\s*-{3,}\s*(?:\n|$)/); return {a: a.replace(/\n-{1,3}$/, '').trim(), q: q.split('\n').map(x => x.replace(/^[\s\-•*\d.)]+/, '').trim()).filter(x => x.length > 5).slice(0, 2)}; };
 const askForm = ph => `<form class="askf" data-f="ask"><input type="text" name="q" enterkeyhint="send" autocomplete="off" aria-label="${ph}" placeholder="${ph}"><button type="button" class="mic" data-a="mic" aria-label="Ask by voice">${I(IC.mic)}</button><button class="send" aria-label="Send">${I(IC.up)}</button></form>`;
 function shell(id, html) { const o = out(); let e = $('#' + id, o); if (!e) { o.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`); e = $('#' + id, o); } if (e.h !== html) { e.h = html; e.innerHTML = html; } }
-const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done}) : wait()}</div>`;
-function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, v = levelsOf(e), used = t.qa.map(x => x.q), k = isKept(), has = n => t.qa.some(x => x.k === n);
-  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${!!k?.note}">${k?.note ? 'Kept' : 'Keep this answer'}</button>` : ''}) : wait());
+const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done, deeper: x === t.qa.at(-1)}) : wait()}</div>`;
+function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, vers = e.done ? shownOf(t.k, 'ex', e) : {v: e, bar: ''}, v = levelsOf(vers.v), used = t.qa.map(x => x.q), k = isKept(), has = n => t.qa.some(x => x.k === n);
+  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, deeper: !vers.old && !used.includes('Go deeper'), beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${CARD.same(k, answer(t))}">${CARD.same(k, answer(t)) ? 'Kept' : 'Keep this answer'}</button>` : ''}) + vers.bar : wait());
   shell('x2', t.qa.map((x, i) => qaHtml(t, x, i)).join('')); const busy = t.qa.some(x => !x.done && !x.err);
-  shell('x3', e.done && !busy ? `<ul class="pts">${fold('x.more', 'Other ways to look at this', `<div class="chips">${has('simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${has('example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${(v?.next || []).filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}`)}</ul>` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
+  shell('x3', e.done && !busy ? `<ul class="pts">${fold('x.more', 'Other ways to look at this', `<div class="chips">${has('simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${has('example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button><button class="chip" data-a="exagain">Explain it again</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${(v?.next || []).filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}`)}</ul>` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
+const answer = t => parts(t.ex?.txt || '').a;
 const said = t => [t.ex?.txt && 'You: ' + parts(t.ex.txt).a, ...t.qa.filter(x => x.done).map(x => (x.k ? '' : 'Reader: ' + x.q + '\n') + 'You: ' + x.txt)].filter(Boolean).join('\n');
-async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q, said: before, found: found.map(p => p.text)}); return x; }
+// The last step, after every point was opened: one answer more, about what was not said yet.
+const DEEPER = 'Go one level deeper than what you said so far: what lies underneath it, and why. Say only what is new.';
+async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, under = S.sel && isKept(), book = B(), where = S.sel ? {from: 'pass', s: S.s, a: S.sel[0], z: S.sel[1], about: quote()} : {from: 'book', s: S.s, a: S.anchor}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q === 'Go deeper' ? before.slice(-800) : q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q: q === 'Go deeper' ? DEEPER : q, said: before, found: found.map(p => p.text)}); if (x.done) past.log({y: 'q', b: book.id, t: book.t, ...where, q, txt: x.txt, found: x.found}); if (x.done && under && KEPT.includes(under)) { await notes.add(under.id, 'ask', {q, txt: x.txt, found: x.found}); if (S.view === 'reader') paint(); } return x; }
 const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if (q) body.scrollTo({top: q.offsetTop - 12, behavior: calm ? 'auto' : 'smooth'}); }, 180);
 
 /* ---------- other sheets ---------- */
@@ -485,7 +505,6 @@ async function compareSources(k) {
   }
   return sources.join('');
 }
-const itemHtml = k => `<p class="say serif item-q">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note or #topic">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
   study() {
@@ -544,12 +563,11 @@ const KINDS = {
   look() { put('', ME.back() + `<div class="lks">${Object.entries(LOOKS).map(([k, l]) => { const want = COMFORT.theme(k, S.theme), t = l.t.find(x => x[0] === want) || l.t[isDark(want) ? l.t.length - 1 : 0], f = FACES[l.f[0]][1].replace(/'/g, '&#39;'); return `<button data-a="setlook" data-k="${k}" aria-pressed="${S.look === k}"><span class="lk" style="background:${t[2]};color:${t[3]};font-family:${f}">Read it, then <i style="background:${k === 'ink' ? t[3] : l.mk};color:${k === 'ink' ? t[2] : '#1d1d1f'}">understand</i> it<u style="background:${k === 'ink' ? '#0a0a0a' : t[0] === 'night' ? '#24272b' : l.sh[0]}"></u></span><b>${l.n}</b><small>${l.d}</small></button>`; }).join('')}</div>${themes()}`); },
   note(a) { put('', `<h3>Note</h3><p class="say serif">${esc(a.t)}</p><div class="actions"><button class="quiet wide" data-a="tonote">Go to it in the book</button></div>`); },
   add() { const have = new Set(Object.values(BOOKS).map(b => b.art)); put('', `<h3>Add a book</h3><p class="muted" style="margin-bottom:14px">Any ebook file (EPUB) without copy protection. ${Who.user ? 'It goes to your other devices too.' : 'It stays on this device.'}</p><button class="btn" data-a="pick">Choose a file</button>${SAMPLES.some(s => !have.has(s.art)) ? `<h2 style="margin:26px 0 4px">Or a classic</h2><div class="rows">${SAMPLES.map((s, i) => have.has(s.art) ? '' : samp(s, i)).join('')}</div>` : ''}<p class="muted" style="margin-top:18px">Free ones: <a href="https://standardebooks.org" target="_blank" rel="noopener">Standard Ebooks</a> and <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a>.</p>`); },
-  item(id) { put('', itemHtml(KEPT.find(x => x.id === id))); },
   out() { const bs = [...new Set(KEPT.map(k => k.b))]; S.scope = bs.includes(S.scope) ? S.scope : 'all'; put('', `<h3>Take these with you</h3><p class="muted" style="margin-bottom:12px">Plain Markdown, so it opens in Obsidian, Notion, NotebookLM or any assistant.</p><label class="lsel">Include <select data-c="scope"><option value="all">everything</option>${bs.map(b => `<option value="${b}"${b === S.scope ? ' selected' : ''}>${esc(BOOKS[b]?.t || KEPT.find(k => k.b === b).t)}</option>`).join('')}</select></label><pre tabindex="0"></pre><div class="row-a">${navigator.share ? '<button class="btn" data-a="share">Share</button>' : ''}<button class="quiet" data-a="copy">Copy</button>${__APP__ ? '' : '<button class="quiet" data-a="save">Save file</button>'}</div>`); $('pre', body).textContent = md(); },
   locked() { put('', locked()); }
 };
 function askView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x2', o)) o.innerHTML = ''; const q = t.qa, busy = q.some(x => !x.done && !x.err); shell('x1', q.length ? '' : `<h3>${S.sel ? 'Ask about this sentence' : 'Ask about the book so far'}</h3>`); shell('x2', q.map((x, i) => qaHtml(t, x, i)).join('')); shell('x3', S.rec ? '' : q.length ? (S.play && !busy ? `<button class="btn" style="margin-top:18px" data-a="onward">${I(IC.play, ' width="18" height="18" fill="currentColor"')}Keep listening</button>` : '') : ['What just happened here?', 'Who’s who so far?', 'Why does this part matter?'].map(x => `<button class="next" data-a="qq">${x}${chev}</button>`).join('')); if (!$('#x4', o)) shell('x4', askForm(S.sel ? 'Ask about this' : 'Ask anything so far')); grow(); }
-function quizAt() { const {q, i, right, cards} = S.quiz, el = $('#qz'), h = $('#qzh'), x = q[i]; if (!el) return; if (h) h.textContent = (cards ? 'Flashcards' : 'Check yourself') + (x ? ` · ${i + 1} of ${q.length}` : ''); if (!x) { el.innerHTML = `<div class="practice"><p class="say">${right === q.length ? 'All of them. You’ve got this chapter.' : right ? `${right} of ${q.length}. The ones you missed are worth another look.` : 'None this time. Try the recap, then read the chapter’s last pages again.'}</p><div class="actions">${S.quiz.misses.length ? '<button class="btn" data-a="saveMisses">Review tomorrow (' + S.quiz.misses.length + ')</button>' : ''}<button class="next" data-a="own">Say it in my own words${chev}</button><button class="btn" data-a="close">Back to the book</button></div></div>`; grow(); return; }
+function quizAt() { const {q, i, right, cards} = S.quiz, el = $('#qz'), h = $('#qzh'), x = q[i]; if (!el) return; if (h) h.textContent = (cards ? 'Flashcards' : 'Check yourself') + (x ? ` · ${i + 1} of ${q.length}` : ''); if (!x && !S.quiz.done) { S.quiz.done = 1; const b = BOOKS[S.quiz.book]; past.log({y: 'review', b: b?.id, t: b?.t, n: q.length, right, l: q.map(x => ({q: x.q, ok: S.quiz.misses.some(m => m.q === x.q) ? 0 : 1}))}); } if (!x) { el.innerHTML = `<div class="practice"><p class="say">${right === q.length ? 'All of them. You’ve got this chapter.' : right ? `${right} of ${q.length}. The ones you missed are worth another look.` : 'None this time. Try the recap, then read the chapter’s last pages again.'}</p><div class="actions">${S.quiz.misses.length ? '<button class="btn" data-a="saveMisses">Review tomorrow (' + S.quiz.misses.length + ')</button>' : ''}<button class="next" data-a="own">Say it in my own words${chev}</button><button class="btn" data-a="close">Back to the book</button></div></div>`; grow(); return; }
   if (cards) {
     el.innerHTML = '<div class="practice"><h3 class="serif">' + esc(x.q) + '</h3><p class="muted">Try saying it aloud first.</p><div class="actions"><button class="btn" data-a="flip">Show answer</button></div></div>';
     body.scrollTop=0; grow(); return;
@@ -801,9 +819,16 @@ dev.addEventListener('dragover', e => e.preventDefault()); dev.addEventListener(
 window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await Promise.all(p.files.map(f => f.getFile()))); });
 
 /* ---------- actions ---------- */
+// What was made before this one stays, one step back.
+const shownOf = (of, part, cur) => { const l = past.versions(of, part), n = l.length + 1, at = S.ver?.k === of + part ? clamp(S.ver.at, 0, n - 1) : n - 1; return {v: at < n - 1 ? l[at].v : cur, old: at < n - 1, bar: past.verBar(n, at).replace('<div', `<div data-k="${esc(of + part)}" data-at="${at}"`)}; };
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
-  graphShow() { showGraph(); },
+  ver(b) { const e = b.closest('.ver'); S.ver = {k: e.dataset.k, at: +e.dataset.at + +b.dataset.n}; const y = body.scrollTop; S.kind === 'guide' ? LEARN.repaint() : LENS[S.lens](); body.scrollTop = y; $(`.ver [data-n="${b.dataset.n}"]:not(:disabled),.ver button:not(:disabled)`, body)?.focus({preventScroll: true}); },
+  async exagain() { const t = S.t; await past.keep(t.k, 'ex', {txt: t.ex.txt, ...(t.ex.lv ? {lv: t.ex.lv} : {})}); S.ver = null; reask(t); },
+  graphShow() { showMap(); }, graphMap() { showMap({key:graphState?.key?.startsWith('p-') ? graphState.key : '',go:true,from:graphState?.from}); },
+  graphWords() { const k = graphState.key; showGraph(k.startsWith('tag-') ? undefined : k); },
+  graphAt(b) { const k = KEPT.find(k => k.id === b.dataset.id), from = S.view === 'reader' ? S.book : ''; if (!k) return; graphState = {key:keyOf(k),start:0,map:true,go:true,from}; S.item = ''; const was = S.view; closeSheet(); if (was === 'reader') { if (S.play) stop(); view('kept'); } },
+  mapBack() { const id = graphState.from; graphState = graph = null; if (BOOKS[id]) openBook(id); else kept(); },
   graphList() {
     graphState = graph = null;
     kept();
@@ -829,10 +854,10 @@ const A = {
     b.textContent = 'Stop';
     say(allText($('#rc').v), reset);
   },
-  explainLink() { LENS.explainLink(); }, deeper(b) { toggle(b, body); grow(); setTimeout(() => reveal(b, body), 190); }, point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
+  explainLink() { LENS.explainLink(); }, deeper: () => askQ('Go deeper'), point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
   async contrast(button) {
-    const k = KEPT.find(x => x.id === button.dataset.id);
+    const own = KEPT.find(x => x.id === button.dataset.id), k = {...own, link: notes.links(own).find(x => x.id === button.dataset.n) || own.link};
     const sources = await compareSources(k);
     if (!button.isConnected) return;
     if (!sources) return toast('Couldn’t verify both passages in what you’ve read');
@@ -876,20 +901,21 @@ const A = {
       await putAns(id, {...schedule(v, !!b.dataset.got), seen:true, retired:!!b.dataset.retire});
       refreshReview();
       if (current !== queue || S.kind !== 'review') return;
+      if (!b.dataset.retire) marks.push({b: id.slice(0,16), q: v.q, ok: b.dataset.got ? 1 : 0});
       current.shift();
       if (current.length) reviewCard(); else closeSheet();
     } catch { toast('Couldn’t save. Try again.'); $$('.practice button').forEach(el => el.disabled = false); }
   },
-  v: b => view(b.dataset.v), open: b => openBook(b.dataset.id, b), book: b => open('book', 'half', b.dataset.id), add: () => open('add', 'half'), pick: () => $('#file').click(),
+  v: b => { pastOn = false; view(b.dataset.v); }, open: b => openBook(b.dataset.id, b), book: b => open('book', 'half', b.dataset.id), add: () => open('add', 'half'), pick: () => $('#file').click(),
   async sample(b) { const s = SAMPLES[+b.dataset.n], have = Object.values(BOOKS).find(x => x.art === s.art); if (have) return openBook(have.id); toast(`Opening ${s.t}…`); try { const r = await fetch(`/samples/${s.f}.epub`); if (!r.ok) throw 0; const buf = await r.arrayBuffer(); await addFiles([{name: s.f + '.epub', arrayBuffer: async () => buf}], {art: s.art, t: s.t, a: s.a, d: s.d}); } catch (e) { console.warn(e); toast('You need a connection to get this one.'); } },
   async rm(b) { if (!b.sure) { b.sure = 1; b.textContent = b.dataset.all ? 'Tap again to remove it everywhere. Your notes stay.' : Who.user ? 'Tap again. You can download it later.' : 'Tap again to remove. Your notes stay.'; return; } const id = b.dataset.id; clearTimeout(pend[id]); delete pend[id]; delete moved[id]; await sync.remove(id, b.dataset.all || !BOOKS[id].file); freeCover(id); forget(id); closeSheet(); view('lib'); },
   async install() { installer.prompt(); await installer.userChoice; installer = null; lib(); },
   close: closeSheet, leave, recap: () => snapTo('half'), recapnow: () => open('recap', 'half', {}), lens: b => lens(b.dataset.k), retry: () => S.kind === 'pass' ? (S.lens === 'visualize' && sceneFailed === S.t?.k && (S.kindOf = 'scene'), S.lens === 'explain' ? reask(S.t) : LENS[S.lens]()) : 0, redo: () => S.redo?.(),
   word() { light(...S.tapw); S.lens = null; passage(); lens('explain'); }, more(b) { const t = S.t, x = {k: b.dataset.k, q: b.textContent}, p = {...ctx(), said: parts(t.ex.txt).a}; t.qa.push(x); run(t, x, b.dataset.k, p); scrollEnd(); }, qq: b => askQ(b.textContent), reqa(b) { const t = S.t, x = t.qa.splice(+b.dataset.n, 1)[0]; x.k ? (t.qa.push(x), run(t, x, x.k, {...ctx(), said: parts(t.ex.txt).a})) : x.p ? (t.qa.push(x), run(t, x, 'custom', {...ctx(), name: x.q, instruction: x.p})) : askQ(x.q, t); },
   ref(b) { const t = S.t, i = $$('.qa', out()).indexOf(b.closest('.qa')), f = t.qa[i]?.found?.[+b.dataset.n]; if (f) { stop(); jump({b: S.book, s: f.s, o: f.a, z: f.z}); } },
-  async keepans(b) { const t = S.t, k = isKept(); if (k?.note) { delete k.note; await putKept(k); } else await keep({note: parts(t.ex.txt).a}); draws(t); },
-  redraw(b) { const t = S.t; S.again = b?.dataset.k || (t.pic || t.viz)?.kind || ''; delete t.pic; t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
-  async keeplink(b) { const c = S.t.con, k = isKept(); if (k?.link) { delete k.link; await putKept(k); b.textContent = 'Keep the link'; } else { await keep({link: {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}}); b.textContent = 'Link kept'; } },
+  async keepans() { const t = S.t; await CARD.keepAnswer(isKept() || await keep(), {q: 'Explain this', txt: answer(t), lv: t.ex.lv || null}); paint(); draws(t); },
+  redraw(b) { const t = S.t; S.redrawn = t.pic || t.viz; S.again = b?.dataset.k || (t.pic || t.viz)?.kind || ''; delete t.pic; t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
+  async keeplink(b) { const c = S.t.con, k = isKept() || await keep(), l = linkTo(k, c); if (!l) await notes.add(k.id, 'link', {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}); else if (l.id === 'link') { delete k.link; await putKept(k); } else await notes.drop(l.id); paint(); b.textContent = l ? 'Keep the link' : 'Link kept'; },
   askKept() {
     selected(dev,()=>KEPT,()=>BOOKS,answerLang(),async(k,restore)=>{
       const scroll = $('#kept').scrollTop;
@@ -898,7 +924,7 @@ const A = {
         light(k.a,k.z);
         $('#pill').textContent = 'Back to answer';
       }});
-    });
+    }, (q,rows) => past.log({y:'q', from:'kept', q, lv:{glance:rows[0].claim, points:rows.map(({claim,quote,k}) => ({t:claim, d:'', q:quote, b:k.b, s:k.s, a:k.a+k.text.indexOf(quote), z:k.a+k.text.indexOf(quote)+quote.length}))}}));
   },
   async back() {
     if (S.ret?.restore) {
@@ -907,7 +933,7 @@ const A = {
       $('#reader').classList.remove('away');
       return restore();
     }
-    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); hold(r.open); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term|recap)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } hold(null); if (!r.sel && r.kind !== 'ask') dark(); },
+    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); hold(r.open); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term|recap|item)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } hold(null); if (!r.sel && r.kind !== 'ask') dark(); },
   tonote() { const a = S.arg; jump({b: S.book, s: a.s, o: a.o}); }, nextsec() { closeSheet(); goSec(S.s + 1); }, quiz: () => open('quiz', 'full'), study: () => open('study','half'),
   practice(b) { open('quiz','full',{cards:!!b.dataset.cards,whole:!!b.dataset.whole}); },
   flip() {
@@ -925,11 +951,19 @@ const A = {
   type: () => open('type', 'half'), toc: () => open('toc', 'half'), ask: () => open('ask', 'half'), listen, voice() { pause(); const s = sents()[S.play.i]; if (s) light(s.a, s.z); open('ask', 'half', {voice: 1}); }, mic: b => { const f = b.closest('[data-f=own]') || S.rec?.target; startRec(f || undefined); }, onward() { closeSheet(); setTimeout(() => { if (S.play) resume(); }, 320); },
   pp: () => S.play.on ? pause() : resume(), rew() { if (LISTEN) return LISTEN.back(); const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
   mark() { const b = B(), l = b.marks ??= [], i = l.findIndex(k => k.s === S.s && seen(pageOf(k.o))), k = i >= 0 ? l.splice(i, 1)[0] : {s: S.s, o: S.anchor, t: text.slice(S.anchor, S.anchor + 60).replace(/\s+\S*$/, '').replace(/\n/g, ' ')}; if (i < 0) l.push(k); saveBook(b, 'mark', `${b.id}/${k.s}.${k.o}`, i < 0 ? {} : {del: 1}); foot(); },
-  item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { await unkeep(KEPT.find(x => x.id === b.dataset.id)); closeSheet(); kept(); },
+  item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { const k = KEPT.find(x => x.id === b.dataset.id), n = CARD.sure(k); if (n !== true) { b.textContent = `Tap again. ${n === 1 ? 'What you added to it goes' : `The ${n} things you added go`} too.`; return; } await unkeep(k); closeSheet(); if (S.view === 'kept') kept(); },
   out: () => open('out', 'full'), async copy(b) { await navigator.clipboard.writeText(md()); b.textContent = 'Copied'; }, async share() { const f = new File([md()], 'gloss-notes.md', {type: 'text/markdown'}); try { await navigator.share(navigator.canShare?.({files: [f]}) ? {files: [f]} : {text: md()}); } catch {} }, save() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md()], {type: 'text/markdown'})); a.download = 'gloss-notes.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 };
 const ME = setup({S, $, N, I, IC, chev, prefs: () => ({LANGS, look: L_().n, voices: voices(), lang: B()?.lang || 'en', wide: WIDE, books: Object.values(BOOKS), margins: COMFORT.marginRow()}), open, toast, body, put, grow, closeSheet, view, flush, books: () => Object.values(BOOKS)}); Object.assign(KINDS, ME.KINDS); Object.assign(A, ME.A, {far() { const f = S.far; S.far = null; $('#toast').hidden = true; if (f && S.view === 'reader') jump({b: S.book, s: f.s, o: f.o}, false); }});
-const LEARN = learn({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, calm, locked: () => locked(), saveSettings: k => db.many([...setRows(), ...sync.row('set', k)])});
+const CARD = cards({made: (k, y, o) => { const at = {b: k.b, t: k.t, s: k.s, a: k.a, z: k.z, about: k.text}; if (y === 'ask') past.log({y: 'q', from: 'pass', ...at, ...o}); if (y === 'pic') past.log({y: 'pic', ...at, v: o.v}); }, S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked: () => locked(), books: () => BOOKS, kept: () => KEPT, keptAgain: () => again(kept, $('#kept')), unkeep, putKept, place: placeIn, soFar, chap, cover, answerLang, lang: () => mine(), calm});
+Object.assign(KINDS, CARD.KINDS); Object.assign(A, CARD.A);
+const MAP = graphs({$, IC, I, calm, kept: () => KEPT, books: () => BOOKS, state: () => graphState, openItem: id => open('item', 'half', id), openSource: x => { graph = network(KEPT,BOOKS); A.graphSource(); }, onlyTag: t => { onlyTag(t); A.graphList(); }}); Object.assign(A, MAP.A);
+// From the history the way back leads to it, and to the entry that was open.
+const pastBack = () => { const id = S.kind === 'past' ? S.arg : '', y = $('#kept').scrollTop; S.ret = {restore() { pastOn = true; view('kept'); $('#kept').scrollTop = y; if (id) open('past', 'half', id); }}; };
+const PAST = past.setup({S, $, IC, I, body, put, grow, open, toast, books: () => BOOKS, rich, lang: () => mine(), again: () => again(kept, $('#kept')), showAll(on) { pastOn = on; graphState = graph = null; closeSheet(); kept(); $('#kept').scrollTop = 0; $(on ? '#kept .pdone' : '#kept [data-a=past]')?.focus({preventScroll: true}); },
+  openGuide(x) { pastBack(); openBook(x.b, null, {f() { $('#pill').textContent = 'Back to History'; open('guide', 'half', {k: x.k}); }}); },
+  openAt(x) { if (!BOOKS[x.b]) return toast('This book isn’t on this device any more.'); pastBack(); openBook(x.b, null, {at: {s: x.s, o: x.a}, f() { if (x.z > x.a) light(x.a, x.z); $('#pill').textContent = 'Back to History'; }}); }}); Object.assign(A, PAST.A); Object.assign(KINDS, PAST.KINDS);
+const LEARN = learn({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, calm, locked: () => locked(), saveSettings: k => db.many([...setRows(), ...sync.row('set', k)])});
 const PICK = picker({S, $, $$, books: () => BOOKS, frac, open, put, grow, redraw: () => again(lib, $('#lib'))}); Object.assign(KINDS, PICK.KINDS); Object.assign(A, PICK.A);
 const SHELF = shelf({S, $, $$, I, IC, chev, dev, books: () => BOOKS, frac, open, put, grow, toast, find: PICK}); Object.assign(KINDS, SHELF.KINDS); Object.assign(A, SHELF.A);
 Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
@@ -947,8 +981,8 @@ const name = (a, w) => /^\p{Lu}/u.test(w) && /[\p{L}\p{N},;]\s+$/u.test(text.sli
 const locked = () => N ? '<p class="say">Sign in to ChatGPT to get answers.</p><button class="quiet wide" data-a="pd" data-k="answers">Sign in to ChatGPT</button>' : '<p class="say">Sign in to ChatGPT in the Gloss app on your iPhone or iPad.</p>';
 const FORMS = {ask(f) { const i = f.elements.q, q = i.value; i.value = ''; i.blur(); askQ(q); }, async own(f) { const q = f.elements.q.value.trim(); if (!q) return; document.activeElement?.blur(); const el = $('#ow'), b = B(); el.innerHTML = '<div class="gap"></div>' + wait(); grow(); try { const t = await readText(); await call('check', {title: b.t, author: b.a, chapter: chap(b, S.s, S.anchor), text: t, q, answerLang: answerLang()}, s => { if (el.isConnected) { el.innerHTML = '<div class="gap"></div>' + rich(s); grow(); } }); } catch (e) { el.innerHTML = '<div class="gap"></div>' + fail(e, 'x'); } setTimeout(() => el.scrollIntoView?.({behavior: 'smooth', block: 'nearest'}), 200); },
 };
-Object.assign(FORMS, ME.FORMS, LEARN.FORMS, SHELF.FORMS, FIND.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
-const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else repaint(); }, voice(v) { S.voiceChosen = true; S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, async note(v, e) { const k = KEPT.find(x => x.id === e.dataset.id); if (!k) return; k.note = v.trim(); const i = WIDE && S.view === 'kept' && $('.item.sel'); if (i) { $(':scope>b', i)?.remove(); if (k.note) $('q', i).insertAdjacentHTML('afterend', `<b>${esc(k.note)}</b>`); } await putKept(k); }};
+Object.assign(FORMS, ME.FORMS, LEARN.FORMS, SHELF.FORMS, FIND.FORMS, CARD.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
+const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else repaint(); }, voice(v) { S.voiceChosen = true; S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, note: (v, e) => CARD.type(v, e)};
 Object.assign(CH, SHELF.CH);
 dev.addEventListener('change', e => CH[e.target.dataset.c]?.(e.target.value, e.target)); dev.addEventListener('input', e => { if (e.target.dataset.c === 'note') CH.note(e.target.value, e.target); if (e.target.closest('.askf')) e.target.closest('.askf').classList.toggle('has', !!e.target.value.trim()); });
 async function fade(f) { const r = $('#reader'); if (!calm) await r.animate([{opacity: 1}, {opacity: 0}], {duration: 130, fill: 'forwards'}).finished; await f(); r.getAnimations().forEach(a => a.cancel()); if (!calm) r.animate([{opacity: 0}, {opacity: 1}], {duration: 210}); }
@@ -967,7 +1001,7 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
     if (libraryAccount !== Who.user?.acct) {
       libraryAccount = Who.user?.acct;
       if (S.play && LISTEN) stop();
-      graphState = graph = null;
+      graphState = graph = null; pastOn = false;
       clearFilters();
       for (const dialog of $$('dialog.drill[open]')) dialog.close();
       if (practice) closeSheet();
@@ -994,7 +1028,7 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
           next.setSelectionRange(selectionStart,selectionEnd);
         }
       } else if (!typing()) again(kept, $('#kept'));
-    } if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } if (x.meta) SHELF.refresh(); ME.show(); },
+    } if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } if (x.meta) SHELF.refresh(); if (x.kept && S.kind === 'item' && !typing()) CARD.again(); ME.show(); },
   // A newer place for the book that is open. The page stays where it is, and he can go there with one tap.
   place(b, p) { if (S.view !== 'reader' || S.book !== b.id || S.at?.s === p.s && S.at.o === p.o) return; const d = frac(b, p); S.far = p; if (S.ret || Math.abs(d - frac(b, {s: S.s, o: S.anchor})) < .002) return; toast(`Your other device is at ${Math.round(d * 100)}%`, '<button data-a="far">Go there</button>'); },
   gone(id) { clearTimeout(pend[id]); delete pend[id]; delete moved[id]; forget(id); if (S.ret?.book === id) { S.ret = null; $('#pill').hidden = true; } if (S.view === 'reader' && S.book === id) { stop(); closeSheet(); S.ret = null; S.book = null; view('lib'); toast('This book was removed on another device. Your notes stay.'); } else if (S.kind === 'book' && (S.arg?.id || S.arg) === id) closeSheet(); },
@@ -1017,7 +1051,7 @@ const resized = () => { if (!typing() || innerWidth !== W) size(); }; let rn = 0
 addEventListener('focusout', () => setTimeout(() => { if (!typing() && (innerWidth !== W || innerHeight !== H)) size(); }, 350));
 let told = false; const keys = k => { if (Math.abs(k - S.kb) < 20) return; S.kb = k > 80 ? k : 0; scrollTo(0, 0); if (S.kind) { snapTo(S.snap); if (S.kb) setTimeout(() => document.activeElement?.scrollIntoView?.({block: 'nearest'}), 60); } };
 visualViewport?.addEventListener('resize', () => { if (!told) keys(Math.max(0, (ROOM && typing() && innerWidth === W ? H : innerHeight) - visualViewport.height)); }); visualViewport?.addEventListener('scroll', () => S.kb && scrollTo(0, 0));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S.play?.on && !LISTEN) pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { past.stopped(false); if (S.play?.on && !LISTEN) pause(); } });
 $('#cl').innerHTML = I(IC.x); $('#tabs .corner').outerHTML = ME.corner();
 $('#bar .row').innerHTML = [['toc', 'list', 'Contents'], ['type', 'type', 'Text'], ['listen', 'listen', 'Listen'], ['ask', 'ask', 'Ask']].map(b => `<button class="ic" data-a="${b[0]}">${I(IC[b[1]])}${b[2]}</button>`).join('');
 $('#top').innerHTML = `<button class="ic" data-a="leave" aria-label="Library">${I(IC.back)}</button><span id="tt"></span><button class="ic" id="bm" data-a="mark" aria-label="Bookmark this page">${I(IC.mark)}</button>`;
@@ -1025,7 +1059,7 @@ $('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one s
 SLEEP.paint();
 (async () => {
   const q = new URLSearchParams(location.search), si = q.get('signin'); if (q.has('signedin')) sync.stay(); if (location.search) history.replaceState(null, '', '/');
-  try { const [set, own, bs, ks, h, facts] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted'), db.under('kv', 'meta:')]); Object.assign(S, set, own);
+  try { const [set, own, bs, ks, h, facts] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted'), db.under('kv', 'meta:'), notes.load()]); Object.assign(S, set, own);
     // The old picker could only choose system voices. Keep the old setting on
     // disk until the reader chooses a voice or saves new preferences.
     if (!set?.voiceChosen && !['device','kokoro'].includes(S.voice)) S.voice = '';
@@ -1045,4 +1079,4 @@ SLEEP.paint();
   if (!__APP__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (N) { N.keyboard(k => { told = true; keys(k); for (const t of [60, 250, 500]) setTimeout(() => S.kb && scrollTo(0, 0), t); }); await Promise.race([Promise.all([document.fonts.ready, N.edges(resized)]), new Promise(r => setTimeout(r, 900))]); requestAnimationFrame(() => requestAnimationFrame(N.ready)); N.arrivals(async f => { if (!f) return toast('That file didn’t open.'); if (S.view === 'reader') { stop(); closeSheet(); S.ret = null; view('lib'); } await addFiles([f]); }); }
 })();
-if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, COMFORT, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH, meta});
+if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, COMFORT, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH, meta, MAP, past, notes});

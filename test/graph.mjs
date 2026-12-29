@@ -53,6 +53,8 @@ for (const size of process.env.FILM ? ['std'] : ['se','std','pad','padL']) {
     });
     await capture('list');
     await tap('[data-a=graphShow]');
+    await capture('map');
+    await tap('[data-a=graphWords]');
     await capture('focus');
     await p.getByRole('button',{name:/Links to/}).first().tap();
     assert.match(await p.innerText('.gPlot'),/Backlink/);

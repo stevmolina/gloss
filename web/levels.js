@@ -1,4 +1,4 @@
-// Three levels for everything the companion says: a glance (one sentence), an outline (a few short points) and, under each point, the detail.
+// Three levels for everything the companion says: a glance (one sentence) with an outline (a few short points) under it and, inside each point, the detail.
 // Every sheet uses this one piece, so the gesture is learned once. docs/DESIGN.md has the rule.
 import {esc} from './covers.js'; import {lead} from './text.js';
 
@@ -22,7 +22,7 @@ export function okLevels(v) {
   const next = (Array.isArray(v.next) ? v.next : []).filter(x => typeof x === 'string').map(x => flat(x, 120)).slice(0, 2);
   return {glance, ...(typeof v.rest === 'string' && v.rest ? {rest: v.rest.slice(0, 8000)} : {}), points: list(v.points, 6).map(x => ({t: flat(x.t, 400), d: flat(x.d, 1500), ...place(x)})).filter(x => x.t), ...(next.length ? {next} : {})};
 }
-// An answer from before there were levels: its first sentence is the glance, and the rest waits below.
+// An answer from before there were levels: its first sentence is the glance, and the rest follows below.
 export function fromText(t, lang) { const [glance, rest] = lead(t, lang); return {glance, ...(rest ? {rest} : {}), points: []}; }
 export const fromLines = t => { const [glance = '', ...l] = String(t ?? '').split('\n').map(x => x.replace(/^[\s\-•*\d.)]+/, '').trim()).filter(Boolean); return {glance, points: l.map(t => ({t, d: ''}))}; };
 // Everything in one piece of text, to read aloud, to go on asking about, and for older versions of the app.
@@ -45,7 +45,7 @@ export function partial(s) {
 }
 
 // ---------- on the screen ----------
-// What the reader has opened, by name. A sheet that opens starts at the glance again.
+// What the reader has opened, by name. A sheet that opens starts with every point closed.
 let opened = new Set(), held = null;
 // `hold` is for the way back from a quote: the sheet that opens next shows what was open before.
 export const hold = l => { held = l; }, reset = () => { opened = new Set(held || []); held = null; }, state = () => [...opened], isOpen = id => opened.has(id), openTo = id => opened.add(id), shut = id => opened.delete(id);
@@ -53,23 +53,31 @@ const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"
 // One line that opens in place. `text` is what it opens to.
 export const fold = (id, label, inner, small = '') => { const on = opened.has(id); return `<li class="pt"><button data-a="point" data-id="${id}" aria-expanded="${on}"><span>${label}${small ? `<small>${small}</small>` : ''}</span>${down}</button><div class="pd"${on ? '' : ' hidden'}>${inner}</div></li>`; };
 const plainPoint = t => `<li class="pt"><p>${t}</p></li>`;
-// v: the levels. o.full is the whole picture, for the next level. o.pic is a small picture, o.link makes the button to a quote, o.beside goes next to "Go deeper", o.more is what comes after the points, o.rich writes text that has marks in it.
-export function levels(id, v, {pic = '', link, beside = '', more = '', rich, full = '', busy} = {}) {
-  const say = rich || (t => t.split(/\n{2,}/).map(p => `<p class="say">${esc(p)}</p>`).join('')), on = opened.has(id);
-  const points = v.points.map((p, i) => { const inner = (p.d ? say(p.d) : '') + (p.q && link ? link(p) : ''); return inner ? fold(`${id}.${i}`, esc(p.t), inner) : plainPoint(esc(p.t)); }).join('');
-  const out = full + (v.rest ? `<div class="lr">${say(v.rest)}</div>` : '') + (points || more ? `<ul class="pts">${points}${more}</ul>` : '');
-  return `<div class="lv"><div class="gl">${rich ? rich(v.glance) : `<p class="say">${esc(v.glance)}</p>`}</div>${pic}${out || beside ? `<div class="lb">${out ? `<button class="deeper" data-a="deeper" data-id="${id}" aria-expanded="${on}"><span>${on ? 'Show less' : 'Go deeper'}</span>${down}</button>` : ''}${beside}</div>` : ''}${busy ? '<div class="wait one" role="status" aria-label="Adding the details"><i></i></div>' : ''}${out ? `<div class="lo"${on ? '' : ' hidden'}>${out}</div>` : ''}</div>`;
+// An answer that came as plain text. A short one is just read. A longer one is a point for each paragraph: its first sentence, and the rest inside.
+const cites = /\s*\[\d+(?:\s*,\s*\d+)*\]/g, isList = /^\s*(?:[-•*]|\d+[.)])\s/m;
+function more(id, t, say) {
+  if (words(t) <= 60) return [`<div class="lr">${say(t)}</div>`, ''];
+  return ['', t.split(/\n{2,}/).map((x, i) => { const [a, b] = isList.test(x) ? [x, ''] : lead(x); return b ? fold(`${id}.r${i}`, esc(a.replace(cites, '').replace(/\*\*|__/g, '')), say(b + (a.match(cites) || []).join(''))) : `<li class="pt lr">${say(x)}</li>`; }).join('')];
+}
+// What was opened once in this answer is remembered with a ~ after its name. `Go deeper` is the end of the road: it waits until every point was opened.
+const through = ids => ids.length > 0 && ids.every(x => opened.has(x + '~'));
+// v: the levels. o.pic is a small picture and o.full the whole one, o.link makes the button to a quote, o.more is what comes after the points, o.beside is what can be done with the answer, o.rich writes text that has marks in it, o.deeper is there when more can be asked for at the end.
+export function levels(id, v, {pic = '', link, beside = '', more: after = '', rich, full = '', busy, deeper} = {}) {
+  const say = rich || (t => t.split(/\n{2,}/).map(p => `<p class="say">${esc(p)}</p>`).join('')), [text, lines] = v.rest ? more(id, v.rest, say) : ['', ''], ids = [];
+  const points = v.points.map((p, i) => { const inner = (p.d ? say(p.d) : '') + (p.q && link ? link(p) : ''); if (inner) ids.push(`${id}.${i}`); return inner ? fold(`${id}.${i}`, esc(p.t), inner) : plainPoint(esc(p.t)); }).join('');
+  const list = lines + points + (full && fold(id + '.whole', 'The whole picture', full)) + after;
+  return `<div class="lv"><div class="gl">${rich ? rich(v.glance) : `<p class="say">${esc(v.glance)}</p>`}</div>${pic}${text}${list ? `<ul class="pts">${list}</ul>` : ''}${busy ? '<div class="wait one" role="status" aria-label="Adding the details"><i></i></div>' : ''}<div class="lb">${deeper && !busy && ids.length ? `<button class="deeper" data-a="deeper" data-ids="${esc(ids.join(' '))}"${through(ids) ? '' : ' hidden'}>Go deeper</button>` : ''}${beside}</div></div>`;
 }
 // Opens or closes in place. Only one point of a list is open at a time, and the one that was tapped does not move under the finger.
 export function toggle(b, box) {
   const id = b.dataset.id, on = !opened.has(id), at = () => b.getBoundingClientRect().top, was = at();
-  const set = (e, x) => { e.setAttribute('aria-expanded', x); x ? opened.add(e.dataset.id) : opened.delete(e.dataset.id); };
-  if (b.dataset.a === 'deeper') { set(b, on); b.firstChild.textContent = on ? 'Show less' : 'Go deeper'; b.closest('.lv').querySelector('.lo').hidden = !on; }
-  else { for (const e of b.closest('.pts').querySelectorAll(':scope>.pt>[aria-expanded=true]')) if (e !== b) { set(e, false); e.nextElementSibling.hidden = true; } set(b, on); b.nextElementSibling.hidden = !on; }
+  const set = (e, x) => { e.setAttribute('aria-expanded', x); x ? opened.add(e.dataset.id).add(e.dataset.id + '~') : opened.delete(e.dataset.id); };
+  for (const e of b.closest('.pts').querySelectorAll(':scope>.pt>[aria-expanded=true]')) if (e !== b) { set(e, false); e.nextElementSibling.hidden = true; } set(b, on); b.nextElementSibling.hidden = !on;
+  const end = b.closest('.lv')?.querySelector(':scope>.lb>.deeper'); if (end) end.hidden = !through(end.dataset.ids.split(' '));
   const moved = at() - was; if (moved) box.scrollTop += moved; return on;
 }
 // What has just opened comes into view, but the line that opened it never leaves the top.
 export function reveal(b, box) {
-  if (!b.isConnected || b.getAttribute('aria-expanded') !== 'true') return; const e = b.dataset.a === 'deeper' ? b.closest('.lv').querySelector('.lo') : b.nextElementSibling, r = box.getBoundingClientRect(), under = e.getBoundingClientRect().bottom - r.bottom + 16, room = b.getBoundingClientRect().top - r.top - 8;
+  if (!b.isConnected || b.getAttribute('aria-expanded') !== 'true') return; const e = b.nextElementSibling, r = box.getBoundingClientRect(), under = e.getBoundingClientRect().bottom - r.bottom + 16, room = b.getBoundingClientRect().top - r.top - 8;
   if (under > 0 && room > 0) box.scrollBy({top: Math.min(under, room), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
 }
