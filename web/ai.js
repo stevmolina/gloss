@@ -1,7 +1,7 @@
 import {plan, planMessage} from './plan.js';
 import * as db from './store.js';
 import {api, K, Who} from './where.js'; export {K};
-export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', owner: 'AI is only available to the server owner. You can still read and sync.', key: 'Sign in as the server owner to use AI.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.'}[code] || 'That didn’t work.'); this.code = code; } }
+export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', owner: 'AI is only available to the server owner. You can still read and sync.', key: 'Sign in as the server owner to use AI.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.', task: 'Your server needs an update for this.', odd: 'That answer didn’t come out right.'}[code] || 'That didn’t work.'); this.code = code; } }
 export async function call(task, p = {}, onText, signal) {
   if (!K.on) throw new AiError(Who.user ? 'owner' : 'key'); if (navigator.onLine === false) throw new AiError('offline'); let r;
   if (__APP__ && !Who.user?.owner) {
@@ -23,7 +23,7 @@ export async function call(task, p = {}, onText, signal) {
   }
   try { r = await api('/api/ai', {method: 'POST', signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({task, ...p})}); } catch (e) { if (signal?.aborted) throw e; throw new AiError('offline'); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new AiError(r.status === 401 ? Who.user ? 'out' : 'key' : j.error || 'busy'); }
-  if ((r.headers.get('content-type') || '').includes('json')) return r.json();
+  if ((r.headers.get('content-type') || '').includes('json')) { let j; try { j = await r.json(); } catch (e) { if (signal?.aborted) throw e; throw new AiError('busy'); } if (typeof j?.error === 'string') throw new AiError(j.error); return j; }
   const rd = r.body.getReader(), d = new TextDecoder(); let s = ''; try { for (;;) { const {done, value} = await rd.read(); if (done) break; s += d.decode(value, {stream: true}); onText?.(s); } } catch (e) { if (signal?.aborted) throw e; throw new AiError('busy'); } return s;
 }
 
