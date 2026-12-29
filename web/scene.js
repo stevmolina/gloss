@@ -1,5 +1,6 @@
 // “Draw the scene”. The drawing is written by the model, so it is never put on the page as it came. It is read as XML, and a new drawing is made from
 // the few elements, attributes and values allowed here. Everything else is left behind, together with whatever is inside it.
+import * as db from './store.js'; import {call, AiError} from './ai.js';
 const NS = 'http://www.w3.org/2000/svg';
 const MOST = {bytes: 40960, elements: 120, depth: 8, path: 20000, onePath: 4000, numbers: 600, seen: 3};
 const PALETTE = ['sky', 'ground', 'far', 'mid', 'near', 'skin', 'light', 'accent', 'dark', 'line'].map(n => 's-' + n);
@@ -108,3 +109,43 @@ export function clean(text) {
   copy(root, top, 1, false);
   return spent.seen >= MOST.seen ? new XMLSerializer().serializeToString(made) : null;
 }
+
+// ---------- on the page ----------
+const words = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+// “Scene” is one more kind in the list of pictures, the last one.
+export const offer = (kind, select) => kind === 'scene' ? select : select.replace('</select>', '<option value="scene">Scene</option></select>');
+
+export async function ask(p) {
+  let v;
+  // An answer made on this device that can't be read comes as a parser's error, which says nothing to a reader.
+  try { v = await call('scene', p); } catch (e) { throw e instanceof SyntaxError ? new AiError('odd') : e; }
+  if (v?.none === true) return {none: true, caption: words(v.caption)};
+  const svg = clean(v?.svg);
+  if (!svg) throw new AiError('odd');
+  return {svg, caption: words(v.caption)};
+}
+
+// The drawing is cleaned again every time it is shown, also when it comes from storage.
+export function put(box, {svg, caption}) {
+  const safe = clean(svg);
+  if (!safe) return;
+  const node = document.importNode(new DOMParser().parseFromString(safe, 'image/svg+xml').documentElement, true);
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', caption || 'A drawing of the scene');
+  node.setAttribute('focusable', 'false');
+  box.replaceChildren(node);
+}
+
+// ---------- kept on this device ----------
+// Drawings are not synced, so an older copy of the app never meets one. The newest 40 stay, and a book takes its own with it.
+const KEEP = 40, key = k => 'scene/' + k;
+export async function kept(k) {
+  const v = await db.get('kv', key(k)), svg = clean(v?.svg);
+  return svg ? {svg, caption: words(v.caption)} : null;
+}
+export async function keep(k, {svg, caption}) {
+  await db.put('kv', key(k), {svg, caption, when: Date.now()});
+  const all = await db.under('kv', 'scene/');
+  for (const [old] of all.sort((a, b) => b[1].when - a[1].when).slice(KEEP)) await db.del('kv', key(old));
+}
+export const drop = k => db.del('kv', key(k));

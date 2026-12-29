@@ -4,7 +4,7 @@ import {organize,practiceCards,clearFilters} from './focus.js';
 import {network,graphHtml,searchGraph,markdown} from './graph.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
-import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
+import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import * as SCENE from './scene.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 import * as meta from './meta.js'; import {setup as shelf} from './book.js'; import {setup as picker} from './shelf.js';
 import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
 import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
@@ -368,17 +368,31 @@ async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); x ? 
   if (!stay) { S.conView = null; reset(); }
   S.lens = sheet.dataset.lens = k; const b = B(), l = (b.asked ??= {})[S.s] ??= []; if (!l.some(r => r[0] === S.sel[0] && r[1] === S.sel[1])) { l.push([...S.sel]); saveBook(b); } $$('.lens:not(.h)').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); body.classList.toggle('scr', big()); body.innerHTML = big() && k !== 'translate' ? bigq() + '<div id="out"></div>' : '<div id="out"></div>'; body.scrollTop = 0; (k === 'connect' && stay && S.conView === 'ai' ? LENS.explainLink : LENS[k])(); if (!stay && !big()) snapTo(S.snap === 'compact' || !S.snap ? ['half', 'full', 'screen'][S.openIn] : S.snap); }
 const out = () => $('#out', body), here = (t, k) => S.t === t && S.kind === 'pass' && S.lens === k && out();
+const pickRow = (kind, again) => `<div class="chips pick"><button class="chip" data-a="redraw" data-k="${kind === 'scene' ? kind : ''}">${again}</button>${SCENE.offer(kind, LEARN.picker(kind, ''))}</div>`;
+// The drawn scene of a passage. `have` is the one kept on this device; without it a new one is asked for.
+async function scene(t, have) {
+  let v = have; if (!here(t, 'visualize')) return;
+  if (!v) { out().innerHTML = wait('Drawing the scene'); try { v = await SCENE.ask(ctx()); if (!v.none && BOOKS[t.k.split('/')[0]]) await SCENE.keep(t.k, v); } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; }
+  const nothing = 'There isn’t a scene to see here.';
+  if (v.none && (t.pic || t.viz)) { toast(v.caption || nothing); return LENS.visualize(); }
+  out().innerHTML = (v.none ? `<p class="say">${esc(v.caption || nothing)}</p>` : `<div class="scn"></div>${v.caption ? `<p class="muted vcap">${esc(v.caption)}</p>` : ''}`) + pickRow('scene', 'Try another picture');
+  if (!v.none) SCENE.put($('.scn', out()), v); grow();
+}
 const LENS = {
   async explain() { out().innerHTML = wait(); const t = S.t = await thread(); if (!t.ex) { t.ex = {}; await runEx(t); } else if (t.ex.err) runEx(t); else draws(t); },
   async translate() { out().innerHTML = wait(); const t = S.t = await thread(), whole = big(), sel = S.sel, ss = sents().filter(s => whole ? s.p === sents()[sentAt(sel[0])].p : s.z > sel[0] && s.a < sel[1]), exact = !whole && ss.length === 1 && (sel[0] > ss[0].a || sel[1] < ss[0].z), src = exact ? [{a: sel[0], z: sel[1]}] : ss, key = (whole ? 'W' : 'S') + S.lang, sel2 = `<label class="lsel">${whole ? 'The whole paragraph, in ' : 'In '}<select data-c="lang" aria-label="Translate into">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`; t.tr ??= {};
     const show = (raw, end) => { if (!here(t, 'translate') || big() !== whole) return; const m = {}; for (const l of raw.split('\n')) { const x = l.match(/^\s*(\d+)\s*[|.)]\s*(.+)/); if (x) m[x[1]] = x[2]; else if (src.length === 1 && l.trim() && !/^\s*\d+\s*\|?\s*$/.test(l)) m[1] = l; } out().innerHTML = whole ? `${sel2}${src.map((s, i) => { const on = s.z > sel[0] && s.a < sel[1]; return `<button class="par${on ? ' on' : ''}" data-a="psel" data-n="${s.a}" aria-pressed="${on}"><span class="serif" lang="${S.lang}"><i>${esc(m[i + 1] || '…')}</i></span><small>${esc(text.slice(s.a, s.z))}</small></button>`; }).join('')}` : `<p class="say serif" lang="${S.lang}" style="font-size:19.5px">${src.map((_, i) => esc(m[i + 1] || '')).join(' ')}</p>${sel2}`; if (end) grow(); };
     if (t.tr[key]) return show(t.tr[key], 1); try { const r = await call('translate', {...ctx(), to: LANGS[S.lang], sents: src.map(s => text.slice(s.a, s.z))}, s => { show(s); grow(); }); t.tr[key] = r; keepT(t); show(r, 1); } catch (e) { if (here(t, 'translate')) { out().innerHTML = fail(e); grow(); } } },
-  async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(), want = S.kindOf || ''; let v = want ? null : t.pic || t.viz; S.kindOf = ''; if (!v) try { const p = {...ctx(), again: S.again || '', want}; S.again = '';
+  async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(), want = S.kindOf || '', drawn = await SCENE.kept(t.k); S.kindOf = '';
+    // A drawn scene stays in front until another kind of picture takes its place.
+    if (want === 'scene' || drawn && !want && !S.again) { S.again = ''; return scene(t, want ? null : drawn); }
+    let v = want ? null : t.pic || t.viz; if (!v) try { const p = {...ctx(), again: S.again || '', want}; S.again = '';
       // A server from before these pictures knows only the older request.
       v = await call('draw', p).catch(e => { if (e.code !== 'task') throw e; return call('visualize', p); });
+      if (drawn && v?.kind === 'none') { toast(v.caption || 'This passage can’t honestly be drawn that way.'); return scene(t, drawn); }
       if (want && v?.kind === 'none' && (t.pic || t.viz)) { toast(v.caption || 'This passage can’t honestly be drawn that way.'); v = t.pic || t.viz; }
       // Older versions of the app draw what is in `viz` and don't know the new kinds, so those have a place of their own.
-      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); } } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + `<div class="chips pick"><button class="chip" data-a="redraw">${none ? 'Draw it anyway' : 'Try another picture'}</button>${LEARN.picker(none ? '' : v.kind, '')}</div>`; bind(out(), v);
+      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); SCENE.drop(t.k); } } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + pickRow(none ? '' : v.kind, none ? 'Draw it anyway' : 'Try another picture'); bind(out(), v);
     const task = S.sel && S.sel[0] >= 0 && S.sel[0] < S.sel[1] && S.sel[1] <= endOfPage() && labelTask(v,quote());
     if (task) {
       const button = document.createElement('button');
@@ -860,7 +874,7 @@ const A = {
   word() { light(...S.tapw); S.lens = null; passage(); lens('explain'); }, more(b) { const t = S.t, x = {k: b.dataset.k, q: b.textContent}, p = {...ctx(), said: parts(t.ex.txt).a}; t.qa.push(x); run(t, x, b.dataset.k, p); scrollEnd(); }, qq: b => askQ(b.textContent), reqa(b) { const t = S.t, x = t.qa.splice(+b.dataset.n, 1)[0]; x.k ? (t.qa.push(x), run(t, x, x.k, {...ctx(), said: parts(t.ex.txt).a})) : x.p ? (t.qa.push(x), run(t, x, 'custom', {...ctx(), name: x.q, instruction: x.p})) : askQ(x.q, t); },
   ref(b) { const t = S.t, i = $$('.qa', out()).indexOf(b.closest('.qa')), f = t.qa[i]?.found?.[+b.dataset.n]; if (f) { stop(); jump({b: S.book, s: f.s, o: f.a, z: f.z}); } },
   async keepans(b) { const t = S.t, k = isKept(); if (k?.note) { delete k.note; await putKept(k); } else await keep({note: parts(t.ex.txt).a}); draws(t); },
-  redraw() { const t = S.t; S.again = (t.pic || t.viz)?.kind || ''; delete t.pic; t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
+  redraw(b) { const t = S.t; S.again = b?.dataset.k || (t.pic || t.viz)?.kind || ''; delete t.pic; t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
   async keeplink(b) { const c = S.t.con, k = isKept(); if (k?.link) { delete k.link; await putKept(k); b.textContent = 'Keep the link'; } else { await keep({link: {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}}); b.textContent = 'Link kept'; } },
   askKept() {
     selected(dev,()=>KEPT,()=>BOOKS,answerLang(),async(k,restore)=>{

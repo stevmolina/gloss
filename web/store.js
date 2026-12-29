@@ -29,6 +29,7 @@ export async function addBook(id, p, more = []) { await opened; const book = awa
 // `keep` is what stays when only the text and pictures leave this device: the book on the shelf, with its place and answers.
 export async function dropBook(id, more = [], keep) { const b = keep && await pack(keep); await opened; return new Promise((ok, no) => { const t = db.transaction(['books','secs','imgs','ans','kv'], 'readwrite'); const kv = t.objectStore('kv'), audioPrefix = 'voice/' + id + '/';
   kv.delete(prefix(audioPrefix));
+  if (!keep) kv.delete(prefix('scene/' + id + '/'));
   const index = kv.get('audioIndex');
   index.onsuccess = () => { if (index.result) kv.put(index.result.filter(e => !e.key.startsWith(audioPrefix)), 'audioIndex'); };
    b ? t.objectStore('books').put(b, id) : t.objectStore('books').delete(id); for (const [n, k, v] of more) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); for (const n of keep ? ['secs','imgs'] : ['secs','imgs','ans']) t.objectStore(n).delete(prefix(id + '/')); t.oncomplete = () => ok(); t.onerror = () => no(fail(t)); }); }

@@ -1,0 +1,34 @@
+/* The drawn scene. A shape says only what it is (s-sky, s-near and so on), and the colours come from the look of the app, so one drawing suits every look, light and dark. */
+.scn{margin:2px 0 12px}
+.scn svg{
+  --s-paper:color-mix(in srgb,var(--acc) 6%,var(--slip));
+  --s-sky:color-mix(in srgb,var(--acc) 16%,var(--slip));
+  --s-ground:color-mix(in srgb,var(--ink) 18%,var(--slip));
+  --s-far:color-mix(in srgb,var(--acc) 36%,var(--slip));
+  --s-mid:color-mix(in srgb,var(--ink) 40%,var(--slip));
+  --s-near:color-mix(in srgb,var(--ink) 62%,var(--slip));
+  --s-skin:color-mix(in srgb,var(--pen) 30%,color-mix(in srgb,var(--ink) 22%,var(--slip)));
+  --s-light:var(--slip);
+  --s-accent:var(--pen);
+  --s-dark:color-mix(in srgb,var(--ink) 88%,var(--slip));
+  --s-line:color-mix(in srgb,var(--ink) 80%,var(--slip));
+  display:block;width:100%;max-width:520px;height:auto;aspect-ratio:4/3;margin:0 auto;overflow:hidden;border:1px solid var(--line);border-radius:var(--r);background:var(--s-paper);pointer-events:none;user-select:none;-webkit-user-select:none;
+}
+/* On a dark page the darkest shapes are the page itself, and light ones are the ink. */
+#dev:is([data-theme=night],[data-theme=dusk]) .scn svg,#dev[data-look=ink] #sheet:not([data-snap=screen]) .scn svg{
+  --s-sky:color-mix(in srgb,var(--acc) 20%,var(--slip));
+  --s-ground:color-mix(in srgb,var(--ink) 16%,var(--slip));
+  --s-far:color-mix(in srgb,var(--acc) 34%,var(--slip));
+  --s-mid:color-mix(in srgb,var(--ink) 36%,var(--slip));
+  --s-near:color-mix(in srgb,var(--ink) 54%,var(--slip));
+  --s-skin:color-mix(in srgb,var(--pen) 30%,color-mix(in srgb,var(--ink) 62%,var(--slip)));
+  --s-light:var(--ink);
+  --s-dark:var(--bg);
+  --s-line:color-mix(in srgb,var(--ink) 74%,var(--slip));
+}
+.scn .s-sky{--c:var(--s-sky)}.scn .s-ground{--c:var(--s-ground)}.scn .s-far{--c:var(--s-far)}.scn .s-mid{--c:var(--s-mid)}.scn .s-near{--c:var(--s-near)}
+.scn .s-skin{--c:var(--s-skin)}.scn .s-light{--c:var(--s-light)}.scn .s-accent{--c:var(--s-accent)}.scn .s-dark{--c:var(--s-dark)}.scn .s-line{--c:var(--s-line)}
+.scn svg :is(path,rect,circle,ellipse,polygon){fill:var(--c,var(--s-mid));stroke:none}
+/* Lines, and shapes with no fill, are drawn in their colour. */
+.scn svg :is(line,polyline),.scn svg :is(path,rect,circle,ellipse,polygon)[fill=none],.scn svg :is(path,rect,circle,ellipse,polygon).s-line,.scn svg g.s-line :is(path,rect,circle,ellipse,polygon):not([class]){fill:none;stroke:var(--c,var(--s-line))}
+.scn svg :is(line,polyline,path,rect,circle,ellipse,polygon):not([stroke-width]){stroke-width:3}

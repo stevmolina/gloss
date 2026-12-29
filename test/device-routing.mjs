@@ -38,9 +38,9 @@ const {call} = await import('../web/ai.js');
 const sent = [];
 globalThis.fetch = () => assert.fail('nothing goes to a server');
 plan.run = async (name, x) => { sent.push(x); return {text: x.schema ? '{"ok":true}' : 'Text'}; };
-for (const task of ['guide','chapterdraw','map','term','library','draw']) assert.deepEqual(await call(task, {title:'Book', text:'Chapter', passage:'Words', q:'Why?', passages:[]}), {ok:true}, task);
+for (const task of ['guide','chapterdraw','map','term','library','draw','scene']) assert.deepEqual(await call(task, {title:'Book', text:'Chapter', passage:'Words', q:'Why?', passages:[]}), {ok:true}, task);
 for (const task of ['digest','custom','customchapter']) assert.equal(await call(task, {title:'Book', text:'Chapter', passage:'Words', name:'Mine', instruction:'Do it'}), 'Text', task);
-assert.equal(sent.length, 9);
+assert.equal(sent.length, 10);
 for (const {instructions, input} of sent) assert.ok(instructions.length > 100 && input.length > 100 && !/undefined|\[object/.test(instructions + input));
 console.log('Learning tasks on the device passed.');
 
