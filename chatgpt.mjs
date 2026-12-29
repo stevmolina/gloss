@@ -83,7 +83,7 @@ export function provider(user) {
     const saved = read();
     if (!saved.refresh_token) return 'Gemini · Reconnect ChatGPT';
     if (retryAt > Date.now() || !saved.scope.split(' ').includes(permission)) return 'Gemini · ChatGPT unavailable';
-    return process.env.CHATGPT_FAST === '1' ? 'ChatGPT connected · Gemini backup' : 'ChatGPT connected · Gemini for quick answers';
+    return process.env.CHATGPT_FAST !== '0' ? 'ChatGPT connected · Gemini backup' : 'ChatGPT connected · Gemini for quick answers';
   } catch { return 'Gemini · ChatGPT unavailable'; }
 }
 
@@ -113,7 +113,7 @@ const report = (task, since, status, code) => console.log(task, 'ChatGPT failed'
 // A task with `wait` is a long one, such as a guide to a whole chapter. When it runs out of time, only long ones pause: that says nothing about short answers.
 export async function planAnswer(user, task, params, gone) {
   const now = Date.now();
-  if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST !== '1') || now < retryAt || (task.wait && now < slowAt)) return;
+  if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST === '0') || now < retryAt || (task.wait && now < slowAt)) return;
   const limit = AbortSignal.timeout(task.wait || (task.fast ? 8000 : 15000));
   const signal = AbortSignal.any([gone, limit]);
   let accepted = false, status;

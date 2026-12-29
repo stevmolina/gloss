@@ -238,12 +238,12 @@ final class GlossUITests: XCTestCase {
 
         app.buttons["Continue with Google"].tap()
         XCTAssertTrue(system.buttons["Continue"].waitForExistence(timeout: 15)); system.buttons["Continue"].tap()
-        openAccount(); see("No limit", within: 25); see("owner@example.com"); see("Just now", within: 40); shot("42-signed-in")
+        openAccount(); see("no limit", within: 25); see("owner@example.com"); see("Just now", within: 40); shot("42-signed-in")
 
         app.buttons["Sign out"].tap(); see("Your books and notes are still here.")
         XCTAssertTrue(button("The Time Machine").exists || has("The Time Machine").exists, "signing out must keep the books"); sleep(4)
         app.buttons["Sign in"].firstMatch.tap()
-        signInWithPassword(); openAccount(); see("No limit", within: 25); see("Just now", within: 40); sleep(1); shot("43-password-signed-in")
+        signInWithPassword(); openAccount(); see("no limit", within: 25); see("Just now", within: 40); sleep(1); shot("43-password-signed-in")
         app.terminate(); app.launch(); sleep(3); openAccount(); see("Sync now"); shot("44-still-signed-in-after-a-restart")
     }
 
