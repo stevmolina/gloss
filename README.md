@@ -132,7 +132,7 @@ The same reader in a Capacitor shell, with its files inside the app. Answers, si
 - EPUBs arrive through Share or "Open in".
 - `.github/workflows/ios.yml` has two parts. **Check** drives the app on an iPhone and an iPad simulator against this repo's own server and a stand-in model, and saves screenshots. It runs when a pull request opens, when it gets the label `ios`, or by hand. **Release** signs the app and uploads it to TestFlight, on a push to `main` that touches the app, or by hand.
 - Release needs these repository secrets: `APPLE_IOS_P12` and `APPLE_IOS_PROFILE` (base64), `APPLE_P12_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
-- Reading aloud stops when the screen locks: iOS stops a web page's voice there.
+- Reading aloud goes on when the screen locks. In a browser on iPhone or iPad it stops there, because iOS stops a web page's voice.
 
 Deploys from `main` with Dokploy on Contabo. Secrets are in Doppler, project `gloss`, config `prd`.
 
@@ -148,7 +148,11 @@ The code is open source under the [MIT license](LICENSE). The sample books keep 
 
 ## Reading aloud
 
-Tap **Listen**. Books, spoken answers and recaps use Automatic by default. You can override this in **Profile > Reading**. Automatic uses Gemini 3.8 Flash TTS for the signed-in owner. It sends the title, language, a short passage, and preceding text for pronunciation. The next passage can be prepared during playback. Sentence highlighting is approximate. Dictation sends the recording and a short excerpt as spelling hints to the existing transcription model. Google can use free-tier inputs to improve its products. Keep the Google project on the free tier to avoid charges. A billed key will incur usage charges.
+Tap **Listen**. Books, spoken answers and recaps use Automatic by default. You can override this in **Profile > Reading**. Automatic uses Gemini 3.8 Flash TTS for the signed-in owner. It sends the title, language, a short passage, and preceding text for pronunciation. The next few passages can be prepared during playback. Sentence highlighting is approximate. Dictation sends the recording and a short excerpt as spelling hints to the existing transcription model. Google can use free-tier inputs to improve its products. Keep the Google project on the free tier to avoid charges. A billed key will incur usage charges.
+
+The moon in the player is a sleep timer: 15, 30 or 45 minutes, or the end of the chapter. It fades out and pauses, and is forgotten when the app restarts.
+
+In the iPhone and iPad app the phone does the reading (`web/listen.js` and `ios/App/App/Listening.swift`), so it goes on with the screen locked, with play, pause and skip on the lock screen. The page hands over about an hour of sentences and adds ready audio while it is awake. A sentence without audio is read with the phone's own voice.
 
 Automatic saves up to 256 MiB of recent Gemini audio per local library. Removing a book from the device removes its recordings. If Gemini is unavailable, Gloss tries Kokoro in English or Spanish and then a device voice. On the web, Automatic prepares both offline voices in the background during the first online listen (about 130 MB). Low storage or data saver can prevent the download. Device voices remain available. The iOS build includes the files. Spanish pronunciation in Misaki is experimental. Choose Device voice to avoid sending passages for narration.
 
