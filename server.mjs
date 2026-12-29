@@ -1,12 +1,15 @@
 // Serves the app and answers the companion's questions. Accounts and what they store are in account.mjs.
 import {planAnswer} from './chatgpt.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
-import {TASKS} from './prompts.mjs'; import {accounts} from './account.mjs';
+import {TASKS, TALK, LOOK} from './prompts.mjs'; import {accounts} from './account.mjs';
 for (const k in process.env) if (process.env[k] === '') delete process.env[k]; // A line left empty in .env means the default.
 const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = AI_BASE.includes('.googleapis.com') ? 'gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash' : '', DAILY = 1500, DATA = './data'} = process.env;
 const NARRATOR = 'gemini-3.8-flash-tts', GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {wasm:'application/wasm', html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
-const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+// A call goes straight from the device to the voice service. A stand-in on this computer is allowed for the checks.
+const TALKER = process.env.TALKER || 'gemini-live-1', HERE = process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1'].includes(URL.parse(AI_BASE)?.hostname);
+const VOICE = AI_BASE === GEMINI + '/openai' ? 'wss://generativelanguage.googleapis.com' : HERE ? new URL(AI_BASE).origin.replace('http', 'ws') : '';
+const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'${VOICE ? ' ' + new URL(VOICE).origin : ''}; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;
 const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)', 'x-robots-tag': 'noindex'};
 const files = {}; (function walk(d) { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p); continue; } const b = fs.readFileSync(p), e = path.extname(p).slice(1); files['/' + path.relative(ROOT, p)] = {b, e, tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"', br: /^(html|js|css|json|svg|webmanifest)$/.test(e) ? zlib.brotliCompressSync(b, {params:{[zlib.constants.BROTLI_PARAM_QUALITY]: 5}}) : null}; } })(ROOT);
 
@@ -94,6 +97,19 @@ async function narrate(p, res, say) {
   }
 }
 
+// A pass for one call. It is good for one connection that starts within a minute, and what the companion was told is fixed in it, so the pass is of no use for anything else.
+async function talk(p, say) {
+  if (!VOICE || !AI_KEY) return say(503, {error: 'none'});
+  const at = ms => new Date(Date.now() + ms).toISOString().replace(/\.\d+/, ''), model = 'models/' + TALKER;
+  const setup = {model, generationConfig: {responseModalities: ['AUDIO'], speechConfig: {voiceConfig: {prebuiltVoiceConfig: {voiceName: 'Algieba'}}}}, systemInstruction: {parts: [{text: TALK(p)}]}, tools: [LOOK], inputAudioTranscription: {}, outputAudioTranscription: {}, contextWindowCompression: {slidingWindow: {}}};
+  try {
+    const r = await fetch((HERE ? new URL(AI_BASE).origin + '/v1beta' : GEMINI) + '/auth_tokens', {method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000), headers: {'x-goog-api-key': AI_KEY, 'content-type': 'application/json'}, body: JSON.stringify({uses: 1, expireTime: at(36e5), newSessionExpireTime: at(6e4), bidiGenerateContentSetup: setup})});
+    if (!r.ok) { await r.body?.cancel(); console.log('talk', r.status); return say(r.status === 429 ? 429 : 503, {error: r.status === 429 ? 'daily' : 'busy'}); }
+    const {name} = await r.json(); if (typeof name !== 'string') throw new Error('no pass');
+    say(200, {model, url: VOICE + '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' + encodeURIComponent(name)});
+  } catch (e) { console.log('talk failed', e.name); say(503, {error: 'busy'}); }
+}
+
 async function ai(req, res) {
   const ip = from(req), say = (c, o) => { res.writeHead(c, {...HEAD, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(o)); };
 
@@ -105,6 +121,7 @@ async function ai(req, res) {
   let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > 4e6) return say(413, {error: 'big'}); parts.push(c); }
   let p; try { p = JSON.parse(Buffer.concat(parts)); } catch { return say(400, {error: 'json'}); }
   if (p?.task === 'narrate') return narrate(p, res, say);
+  if (p?.task === 'talk') return talk(p, say);
   const t = p && Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!AI_KEY && !process.env.AI_BASE) return say(503, {error: 'none'});
   const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = t.wait ? [[DEEP, 20000], [FAST, 15000], ...spare.map(m => [m, 15000]), [DEEP, 25000]] : t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]], gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
   // A long answer can take longer than a phone or a proxy waits for a silent server. After a while it gets spaces, which mean nothing in front of an answer.

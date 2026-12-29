@@ -54,7 +54,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>So you can ask about the book out loud. Gloss listens only while you record, and turns what you say into text.</string>
+	<string>So you can ask about the book out loud. Gloss listens only while you record a question or are in a live conversation.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
