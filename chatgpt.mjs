@@ -42,15 +42,15 @@ export async function exchange(fields) {
     body: new URLSearchParams({...fields, resource})
   });
   if (!response.ok) {
-    const {error} = await response.json().catch(() => ({}));
+    const {error} = await response.json().catch(() => ({})) || {};
     const terminal = ['invalid_grant', 'invalid_refresh_token', 'token_expired', 'refresh_token_expired',
       'refresh_token_invalidated', 'refresh_token_reused'].includes(error?.code || error);
-    throw Object.assign(Error(), {terminal});
+    throw Object.assign(Error(), {terminal, status: response.status, code: error?.code || error});
   }
   return response.json();
 }
 
-let renewal, retryAt = 0;
+let renewal, retryAt = 0, slowAt = 0;
 async function credentials() {
   const current = read();
   if (!current.refresh_token) throw Error();
@@ -100,37 +100,51 @@ async function complete(body) {
       const event = JSON.parse(line.slice(5));
       if (event.type === 'response.output_text.delta') text += event.delta;
       if (event.type === 'response.completed' && event.response?.status === 'completed' && text.trim()) return text;
-      if (['error', 'response.failed', 'response.incomplete'].includes(event.type)) throw Error();
+      if (['error', 'response.failed', 'response.incomplete'].includes(event.type)) throw Object.assign(Error(), {code: (event.error || event.response?.error || event).code || event.response?.incomplete_details?.reason});
     }
   }
-  throw Error();
+  throw Object.assign(Error(), {code: 'incomplete'});
 }
 
+// Says why ChatGPT did not answer: the task, the status and a code. Never a message, because it can repeat what was sent.
+const plain = code => typeof code === 'string' && /^[\w.-]{1,60}$/.test(code) ? code : 'none';
+const report = (task, since, status, code) => console.log(task, 'ChatGPT failed', Date.now() - since + 'ms', status || 'no status', plain(code));
+
+// A task with `wait` is a long one, such as a guide to a whole chapter. When it runs out of time, only long ones pause: that says nothing about short answers.
 export async function planAnswer(user, task, params, gone) {
-  if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST !== '1') || Date.now() < retryAt) return;
-  const signal = AbortSignal.any([gone, AbortSignal.timeout(task.fast ? 2500 : 5500)]);
+  const now = Date.now();
+  if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST !== '1') || now < retryAt || (task.wait && now < slowAt)) return;
+  const limit = AbortSignal.timeout(task.wait || (task.fast ? 8000 : 15000));
+  const signal = AbortSignal.any([gone, limit]);
+  let accepted = false, status;
   try {
     const saved = await credentials();
-    if (!saved.scope.split(' ').includes(permission)) return;
+    if (!saved.scope.split(' ').includes(permission)) return report(params.task, now, status, 'no_permission');
     const [instructions, input] = task.make(params);
     const response = await fetch(resource + '/responses', {
       method: 'POST', redirect: 'error', signal,
       headers: {authorization: 'Bearer ' + saved.access_token, 'content-type': 'application/json'},
-      body: JSON.stringify({model: saved.model, instructions, input, store: false, stream: true,
-        ...(task.schema && {text: {format: {type: 'json_schema', name: 'reply', schema: task.schema}}})})
+      body: JSON.stringify({model: saved.model, instructions, input: [{role: 'user', content: input}], store: false, stream: true,
+        // Some fields are optional, and a strict schema doesn't allow that.
+        ...(task.schema && {text: {format: {type: 'json_schema', name: 'reply', strict: false, schema: task.schema}}})})
     });
+    status = response.status;
     if (!response.ok) {
-      await response.body?.cancel();
+      const {error} = await response.json().catch(() => ({})) || {};
       if (response.status === 401) await exclusive(() => {
         const latest = read();
         if (latest.access_token === saved.access_token) atomic(file, {...latest, expires: 0});
       });
-      throw Error();
+      throw Object.assign(Error(), {code: error?.code || error?.type});
     }
+    accepted = true;
     const text = await complete(response.body);
     return task.schema ? JSON.parse(text) : text;
-  } catch {
-    if (!gone.aborted) retryAt = Date.now() + 60000;
+  } catch (error) {
+    if (gone.aborted) return;
+    report(params.task, now, status || error.status, limit.aborted ? 'timeout' : error instanceof SyntaxError ? 'bad_json' : error.code || error.cause?.code);
+    if (task.wait && (accepted || limit.aborted)) slowAt = Date.now() + 60000;
+    else retryAt = Date.now() + 60000;
   }
 }
 

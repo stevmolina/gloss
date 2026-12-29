@@ -27,9 +27,11 @@ async function attempt(model, t, p, wait, gone) {
   try {
     const r = await fetch(AI_BASE + '/chat/completions', {method: 'POST', signal: c.signal, headers: {authorization: 'Bearer ' + AI_KEY, 'content-type': 'application/json'}, body: body(model, t, p, true)});
     if (!r.ok) { const x = await r.text(), e = new Error(r.status + ' ' + (x.match(/"quotaId":\s*"([^"]+)/)?.[1] || x.replace(/\s+/g, ' ').slice(0, 160))); e.wait = r.status === 429 ? +(x.match(/retry in ([\d.]+)s/)?.[1] || x.match(/"retryDelay":\s*"([\d.]+)s/)?.[1] || 0) * 1000 : 0; throw e; }
-    const it = words(r.body), first = await it.next(); clearTimeout(timer); if (first.done) throw new Error('empty'); return [first.value, it];
+    const it = words(r.body), first = await it.next(); clearTimeout(timer); if (first.done) throw new Error('empty'); return [first.value, t.wait ? whole(it, stop, +process.env.LONG || t.wait) : it];
   } catch (e) { clearTimeout(timer); c.abort(); throw e; }
 }
+// A long answer that stops halfway is given up too, so another model can try. `stop` ends the connection it is read from.
+async function* whole(it, stop, ms) { const timer = setTimeout(stop, ms); try { yield* it; } finally { clearTimeout(timer); } }
 async function* words(stream) { const d = new TextDecoder(); let buf = ''; for await (const ch of stream) { buf += d.decode(ch, {stream: true}); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l === 'data: [DONE]') continue; let j; try { j = JSON.parse(l.slice(5)); } catch { continue; } const x = j.choices?.[0]?.delta?.content; if (x) yield x; } } }
 
 async function ai(req, res) {
@@ -43,24 +45,31 @@ async function ai(req, res) {
   let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > 4e6) return say(413, {error: 'big'}); parts.push(c); }
   let p; try { p = JSON.parse(Buffer.concat(parts)); } catch { return say(400, {error: 'json'}); }
   const t = Object.hasOwn(TASKS, p.task) && TASKS[p.task]; if (!t) return say(400, {error: 'task'}); if (!AI_KEY && !process.env.AI_BASE) return say(503, {error: 'none'});
-  const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = (t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]]), gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
+  const t0 = Date.now(), spare = SPARE.split(',').filter(Boolean), order = t.wait ? [[DEEP, 20000], [FAST, 15000], ...spare.map(m => [m, 15000]), [DEEP, 25000]] : t.fast ? [[FAST, 6000], [DEEP, 9000], ...spare.map(m => [m, 9000]), [FAST, 15000]] : [[DEEP, 8000], [FAST, 9000], ...spare.map(m => [m, 9000]), [DEEP, 15000]], gone = new AbortController(); res.on('close', () => gone.abort()); let hold = 0, k = 0;
+  // A long answer can take longer than a phone or a proxy waits for a silent server. After a while it gets spaces, which mean nothing in front of an answer.
+  const start = type => { if (!res.headersSent) res.writeHead(200, {...HEAD, ...cors(req), 'content-type': type, 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); }, TEXT = 'text/plain; charset=utf-8';
+  let spaces = false; const pulse = t.wait ? setInterval(() => { if (res.destroyed) return; start(t.schema ? 'application/json' : TEXT); spaces = true; res.write(' '); }, +process.env.PULSE || 10000) : 0, quiet = () => clearInterval(pulse); res.on('close', quiet);
+  const done = o => { quiet(); return spaces ? res.end(JSON.stringify(o)) : say(200, o); };
   const answer = await planAnswer(user, t, p, gone.signal);
   if (gone.signal.aborted) return;
   if (answer !== undefined) {
-    if (t.schema) return say(200, answer);
-    res.writeHead(200, {...HEAD, ...cors(req), 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store'});
-    return res.end(answer);
+    if (t.schema) return done(answer);
+    quiet(); start(TEXT); return res.end(answer);
   }
   for (const [m, w] of order) {
     if (gone.signal.aborted) return; if (++k === order.length && hold) await new Promise(r => setTimeout(r, Math.min(hold, 14000)));
+    let begun = false;
     try {
       const [first, it] = await attempt(m, t, p, w, gone.signal), ttf = Date.now() - t0;
-      if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else say(200, JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
-      else { res.writeHead(200, {...HEAD, ...cors(req), 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no'}); res.write(first); for await (const x of it) res.write(x); res.end(); }
+      if (t.schema || t.audio) { let s = first; for await (const x of it) s += x; if (t.audio) { say(200, {text: s.trim()}); } else done(JSON.parse(s.replace(/^```(json)?|```$/g, ''))); }
+      else { quiet(); start(TEXT); begun = true; res.write(first); for await (const x of it) res.write(x); res.end(); }
       console.log(p.task, m, 'first', ttf + 'ms', 'all', Date.now() - t0 + 'ms'); return;
-    } catch (e) { if (e.wait) hold = hold ? Math.min(hold, e.wait) : e.wait; console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : e.message); if (res.headersSent) { res.destroy(); return; } }
+    } catch (e) { if (e.wait) hold = hold ? Math.min(hold, e.wait) : e.wait; console.log(p.task, m, 'failed', Date.now() - t0 + 'ms', gone.signal.aborted ? 'reader left' : e.message); if (begun || res.headersSent && !spaces) { quiet(); res.destroy(); return; } }
   }
-  if (!res.headersSent) say(503, {error: 'busy'});
+  quiet(); if (gone.signal.aborted) return;
+  // The spaces already said 200, so what went wrong is in the answer itself. Text can only be cut off.
+  if (spaces) return t.schema ? res.end(JSON.stringify({error: 'busy'})) : res.destroy();
+  say(503, {error: 'busy'});
 }
 const server = http.createServer(async (req, res) => {
   let u; try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); } if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }

@@ -6,6 +6,10 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **An account is optional.** Sign in, and your books, place, bookmarks, highlights, notes, answers and look are the same on every device. They are then also stored on the server you signed in to.
 - **The companion** gets only the passage you ask about, the text just before it, and short summaries of chapters you've read. It is told not to reveal what comes later.
 - **Connect and Ask** first search what you've read on the device, then send the best few passages, so every source can be opened.
+- **A chapter guide** says what a chapter is about before you read it: why it is there, what to look for, the words to know, one question and a picture. It is made only when you tap. For a story it keeps the plot to itself.
+- **The book map** shows the main idea of each chapter and what it builds on. Chapters ahead of you are only titles until you reveal them.
+- **A word so far** gathers its uses up to your place and says what the author means by it, or who the person is.
+- **Ask your library** answers from what you have read and kept, in all your books. **Saved prompts** are your own instructions, for a passage or a chapter.
 
 | Part | File |
 |---|---|
@@ -13,6 +17,8 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | EPUB import | `web/epub.js` |
 | Answers client, on-device search, voice notes | `web/ai.js` |
 | Pictures | `web/viz.js` |
+| Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
+| Their rules: chapters, quotes, uses of a word, what is accepted from an answer | `web/guide.js` |
 | What the companion is asked to do | `prompts.mjs` |
 | Server: static files and `/api/ai` | `server.mjs` |
 | Server: sign-in, limits, sync, book files | `account.mjs` |
@@ -27,9 +33,20 @@ The layout follows the size of the window, not the device. Under 700 points it i
 ## Accounts and sync
 
 - **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the owner can use the server’s AI key. Other readers can connect their own plan in the iOS app. Old access codes no longer work.
-- **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
+- **What syncs.** Books and covers, place, finished, bookmarks, highlights, notes, voice notes, saved answers, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
+
+## What the learning features send
+
+| You tap | Sent |
+|---|---|
+| About this chapter, another picture, the whole chapter in short, a saved prompt on a chapter | That chapter, up to 60,000 characters, and short notes on the chapters you have read. Of a longer chapter the beginning and the end are used, and the guide says how much. |
+| Fill in the map | The beginning and the end of each chapter to add (all of it when it is short), or its guide or summary when there is one. At most 24 chapters and 60,000 characters at a time. Chapters ahead only after you reveal them. |
+| A word so far | Up to 14 passages with the word, none past your place. |
+| Ask your library | Up to 14 passages your device finds, at most 5 from one book, none past your place in a book you have not finished. |
+
+A quote in an answer becomes a link only when those words are in the text that was sent. Guides, maps, pictures and words are saved on the device and open again without a connection. Library answers are not saved.
 
 ## Your own server
 
@@ -66,7 +83,7 @@ node scripts/connect-chatgpt.mjs my-server gloss-gloss-1
 
 The browser returns to this computer. The command checks your identity and sends the credentials over SSH to the container. Each machine has a separate host ID. The server alone renews the session. Repeat the command with the same account if permission expires. The first listed Sol model is used unless you append a listed model slug to the command.
 
-In ChatGPT Settings → Usage, keep paid credits off and choose a low weekly limit. Only signed-in Google owners can use the plan when OWNERS is set. Otherwise the server password gives owner access, so keep it private. Owner audio and quick answers stay on the original provider. Set CHATGPT_FAST=1 to include quick text answers. Eligible requests send the selection and relevant context to OpenAI. Gloss waits for a complete answer before displaying it. On failure it sends the same request to the original provider and pauses ChatGPT attempts for a minute.
+In ChatGPT Settings → Usage, keep paid credits off and choose a low weekly limit. Only signed-in Google owners can use the plan when OWNERS is set. Otherwise the server password gives owner access, so keep it private. Owner audio and quick answers stay on the original provider. Set CHATGPT_FAST=1 to include quick text answers. Eligible requests send the selection and relevant context to OpenAI. Gloss waits for a complete answer before displaying it. On failure it sends the same request to the original provider and pauses ChatGPT attempts for a minute. The server log says why, with the task, the status and an error code. An answer may take 15 seconds, or 8 for a quick one. A whole chapter takes longer to read, so those tasks may take up to 45 seconds. If one runs out of time, only the long tasks pause.
 
 Keep the private `DATA/.chatgpt` directory out of all backups and out of the web root. Reconnect after restoring on a new machine. See [OpenAI’s self-hosting guide](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
 
@@ -94,7 +111,7 @@ Devices that are ahead of a restored copy send it what it is missing.
 
 Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/`.
 
-Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
+Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
 
 ## iPhone and iPad app
 

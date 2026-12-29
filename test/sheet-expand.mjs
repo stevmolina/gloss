@@ -41,6 +41,8 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
     await tap('#ex');
     await wait(300);
     assert.ok(await p.locator('[data-a=source]').count() > 0, size + ': connect AI view lost on expand');
+    const bigqSize = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.bigq')).fontSize));
+    assert.ok(bigqSize <= 21, size + ': bigq highlight too large (' + bigqSize + 'px)');
     assert.deepEqual(await over(), [], size + ': connect AI screen overflow');
 
     // 2. Flashcards front & flipped anchor actions to the bottom in full screen.
@@ -129,6 +131,14 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
     await tap('[data-a=reveal]');
     await wait(250);
     assert.ok(await dead(p) <= 70, size + ': review answer deadBottom=' + await dead(p));
+
+    // 7. Saved prompts edit form expands its textarea in full screen.
+    await p.evaluate(() => { closeSheet(); open('prompts', 'half', {edit: ''}); });
+    await tap('#ex');
+    await wait(300);
+    const prTa = await p.locator('#body textarea').boundingBox();
+    assert.ok(prTa.height > 200, size + ': prompt textarea did not expand (' + prTa.height + ')');
+    assert.ok(await dead(p) <= 70, size + ': prompts edit deadBottom=' + await dead(p));
 
     assert.deepEqual(await over(), [], size + ': final overflow');
     assert.deepEqual(errs, [], size + ': page errors');
