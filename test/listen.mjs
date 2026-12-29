@@ -50,7 +50,7 @@ async function web() {
   await p.click('#pp'); await p.clock.runFor(100); ok('playing goes on with it', (await moon()).text === '12' && (await state()).on);
   await p.clock.fastForward('12:10'); await p.clock.runFor(1000);
   let s = await state(); m = await moon(); ok('at the end it pauses, keeps the player and turns itself off', s && !s.on && m.label === 'Sleep timer, off' && await p.isVisible('#player'));
-  await p.click('#pp'); await p.clock.runFor(100); ok('and the sentence is where he goes on', (await state()).i === s.i && await ev(i => said.at(-1) === text().slice(sents()[i].a, sents()[i].z), s.i));
+  await p.click('#pp'); await p.clock.runFor(100); ok('and the sentence is where reading goes on', (await state()).i === s.i && await ev(i => said.at(-1) === text().slice(sents()[i].a, sents()[i].z), s.i));
 
   await pick('30 min'); await ev(() => A.stop()); await listen(0); ok('Done ends the timer', (await moon()).label === 'Sleep timer, off');
 

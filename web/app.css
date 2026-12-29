@@ -349,7 +349,7 @@ svg.sm{width:20px;height:20px}
 .room #top{padding:calc(var(--st) - 2px) calc(var(--m) - 12px) 0}
 .room #bar{padding:4px var(--m) calc(var(--sb) + 4px)}.room #scrub{margin:0}
 .room #bar .row{max-width:560px;margin:0 auto}.room #bar .row .ic{flex-direction:row;gap:9px;font-size:15px;min-height:48px;padding:0 12px}
-.room #player{max-width:560px;margin:0 auto;bottom:calc(var(--sb) + 2px);padding:4px 6px 4px 12px;background:var(--slip);border-radius:32px;box-shadow:0 8px 26px -6px rgba(var(--shade),.3),0 0 0 .5px rgba(var(--shade),.2)}.room #player:before{display:none}.room #player .ask{min-height:48px}
+.room #player{max-width:560px;margin:0 auto;bottom:calc(var(--sb) + 2px);padding:4px 6px 4px 12px;background:var(--slip);border-radius:32px;box-shadow:0 8px 26px -6px rgba(var(--shade),.3),0 0 0 .5px rgba(var(--shade),.2)}.room #player:before{display:none}.room:has(#player:not(.off)) #foot{opacity:0}.room #player .ask{min-height:48px}
 .split #player{right:50%}
 /* the five actions, by the sentence */
 .room #act{display:flex;align-items:center;position:absolute;z-index:5;max-width:calc(var(--P) - 24px);background:var(--slip);color:var(--ink);border-radius:20px;padding:4px 6px;box-shadow:0 12px 32px -8px rgba(var(--shade),.36),0 0 0 .5px rgba(var(--shade),.22);transition:opacity .14s}

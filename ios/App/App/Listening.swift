@@ -231,7 +231,8 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
         guard call.getString("session", "") == session else { return }
         let value: JSObject = call.jsObjectRepresentation
         guard let clip = Clip(value) else { return }
-        clips.removeAll { $0.last < index }
+        // One run already heard stays, so Back keeps the same voice.
+        while clips.count > 1, clips[1].last < index { clips.removeFirst() }
         clips.append(clip)
     }
 
@@ -450,7 +451,7 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
     private func setTimer(_ chosen: Int) {
         minutes = chosen
         left = chosen > 0 ? TimeInterval(chosen * 60) : 0
-        chapterEnd = chosen < 0 && index < items.count ? (items[index].s, items[index].chapter) : nil
+        chapterEnd = chosen < 0 && index < items.count ? (s: items[index].s, chapter: items[index].chapter) : nil
         fading = false
         // Also ends a fade that is still going.
         player?.setVolume(1, fadeDuration: 0)
