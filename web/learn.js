@@ -3,6 +3,7 @@
 import * as db from './store.js'; import * as sync from './sync.js'; import {esc} from './covers.js'; import {draw, sketch, bind, tidy, PICTURES} from './viz.js'; import {levels, fold, fromText, okLevels, state, hold, isOpen, openTo, shut} from './levels.js';
 import {call, inLevels, K, AiError, paras, rank, toks} from './ai.js'; import {hashOf} from './epub.js';
 import {before, bare, chapters, chapterAt, chapterText, readGuide, readChapter, fromGuide, joinGuide, readClaims, readProven, fromClaims, readMap, readOver, partsOf, uses, promptsOf, newPrompt, okPrompt, saved} from './guide.js';
+import {words as wordsOf} from './thread.js';
 
 export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books, kept, place, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, saveSettings, locked, calm}) {
   const lang = () => S.mine ? S.lang : 'en', again = f => { S.redo = f; }, on = el => el?.isConnected;
@@ -164,7 +165,7 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
   let L = null;
   // Everything the reader has read and kept here. A book that is not finished stops at their place.
   async function shelf() {
-    const all = []; for (const b of Object.values(books())) { const at = place(b); if (!at) continue; if (!b.away) all.push(...await paras(b, at)); for (const k of kept()) if (k.b === b.id && before({s: k.s, o: k.z}, at) <= 0) { const q = toks(k.text + ' ' + (k.note || '')); all.push({b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}); } }
+    const all = []; for (const b of Object.values(books())) { const at = place(b); if (!at) continue; if (!b.away) all.push(...await paras(b, at)); for (const k of kept()) if (k.b === b.id && before({s: k.s, o: k.z}, at) <= 0) { const q = toks(wordsOf(k)); all.push({b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}); } }
     return all;
   }
   // Passages with two of the words come first, those with one only fill up. `first` are the ones that were found before.

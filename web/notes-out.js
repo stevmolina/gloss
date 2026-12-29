@@ -195,7 +195,7 @@ function longNote(volumes) {
       const base = {...range(p), au: one(v.author), ch: one(p.ch), t: one(v.title)};
       const links = p.links.map(l => l.to ? {...range(l.to), t: '', why: one(l.why)} : null).filter(Boolean);
       const outside = p.links.filter(l => l.outside).map(l => `Links to a passage in ${one(l.outside.title)}${because(l.why)}\n\n${quoted(l.outside.text)}`);
-      rows.push({...base, id: p.id, note: [...p.thoughts.map(safe), ...outside].join('\n\n'), link: links[0]});
+      rows.push({...base, id: p.id, note: [...p.thoughts.map(safe), [...p.tags].filter(t => !topics({note: p.thoughts.join('\n')}).includes(t)).map(t => '#' + t).join(' '), ...outside].filter(Boolean).join('\n\n'), link: links[0]});
       links.slice(1).forEach((l, i) => rows.push({...base, id: p.id + '.' + i, link: l}));
     }
   }

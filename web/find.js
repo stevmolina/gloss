@@ -1,5 +1,6 @@
+import {thoughts} from './thread.js';
 // Finding things inside the open book: the Contents sheet with its search, highlights and bookmarks, and the way back after a jump.
-// No imports, so the matching below can be tested without a browser. Everything else is handed in by setup().
+// The matching below can be tested without a browser. Everything else is handed in by setup().
 
 // ---------- matching: ignore case, accents, the shape of quotes and the kind of space ----------
 // Accents and vowel points only. Other combining marks (in Hindi or Japanese, say) change the word, so they stay.
@@ -100,7 +101,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
   const inOrder = (a, b) => a.s - b.s || a.o - b.o;
   function highlightList(b) {
     const l = kept().filter(k => k.b === b.id && Number.isInteger(k.s) && Number.isInteger(k.a) && k.z > k.a).sort((x, y) => x.s - y.s || x.a - y.a);
-    return l.map(k => `<button class="li fh" data-a="fhl" data-id="${esc(k.id)}"><span><span class="fq serif">${esc(k.text)}</span><small>${esc(b.toc[chapIx(b, k.s, k.a)]?.t || k.ch || '')}</small>${k.note ? `<small class="fnote">${esc(k.note)}</small>` : ''}</span><i>${pct(b, {s: k.s, o: k.a})}%</i></button>`).join('')
+    return l.map(k => `<button class="li fh" data-a="fhl" data-id="${esc(k.id)}"><span><span class="fq serif">${esc(k.text)}</span><small>${esc(b.toc[chapIx(b, k.s, k.a)]?.t || k.ch || '')}</small>${thoughts(k)[0] ? `<small class="fnote">${esc(thoughts(k)[0].txt)}</small>` : ''}</span><i>${pct(b, {s: k.s, o: k.a})}%</i></button>`).join('')
       || say('Nothing highlighted in this book yet.');
   }
   function bookmarkList(b) {
