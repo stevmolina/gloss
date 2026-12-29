@@ -241,6 +241,7 @@ function kept() {
   $('.gTools',el).insertAdjacentHTML('afterbegin','<button class="quiet" data-a="askKept">'+I(IC.ask)+'Ask Kept</button>');
   $('.gTools',el).insertAdjacentHTML('beforeend','<button class="quiet keptMore" aria-expanded="false">More</button>');
   organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
+  DAILY.line($('.gTools',el));
 }
 // What is under a highlight, at a glance: the first thought, the tags, and how much more there is.
 function holds(k) {
@@ -1018,6 +1019,7 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
       if (practice) closeSheet();
       LEARN.forget();
       FIND.forget();
+      DAILY.forget();
       if (S.ret?.restore) { S.ret = null; $('#pill').hidden = true; }
       S.item = '';
       plan.bound = null;
@@ -1047,6 +1049,8 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
     ok: (k, v) => isPrompt(k) ? okPrompt(v) : ({look: () => Object.hasOwn(LOOKS, v), theme: () => /^(paper|white|dusk|night)$/.test(v), lang: () => Object.hasOwn(LANGS, v), rate: () => [.8, 1, 1.2, 1.5, 1.8].includes(v), face: () => [0, 1, 2].includes(v), lh: () => [0, 1, 2].includes(v), pauseEnd: () => v === 0 || v === 1, mine: () => v === 0 || v === 1})[k]?.() === true,
     put(o) { const {look: l, theme: t, ...r} = o; if (l || t) look(l || S.look, t, true); Object.assign(S, r); noted(); $('[data-a=rate]').textContent = S.rate + '×'; layout(); if (['type', 'look', 'me'].includes(S.kind)) repaint(); if (S.kind === 'prompts' && S.arg?.edit === undefined && Object.keys(r).some(isPrompt)) KINDS.prompts(S.arg); return setRows(); }}};
 
+import {setup as daily} from './themes.js';
+const DAILY = daily({S, $, open, put, grow, closeSheet, toast, chev, books: () => BOOKS, kept: () => KEPT, putAns}); Object.assign(KINDS, DAILY.KINDS); Object.assign(A, DAILY.A); EXP.push('today'); NAMES.today = 'Today’s review';
 /* ---------- size, start ---------- */
 // In the app iOS takes the keyboard off innerHeight too. A turn while typing needs the whole height.
 const tall = () => { const h = document.documentElement.clientHeight; return innerWidth >= 700 && h >= 600 && typing() ? Math.max(innerHeight, h) : innerHeight; };
