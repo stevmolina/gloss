@@ -58,7 +58,7 @@ export function margin(normal, k, page) {
 // The word without the marks around it or a closing ’s.
 export const headword = w => String(w || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/[’']s$/i, '');
 
-export function setup({S, $, dev, esc, chev, toast, native, looks, blocked, relayout, repaint, quote, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn}) {
+export function setup({S, $, dev, esc, chev, toast, native, looks, blocked, relayout, repaint, quote, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn, controls}) {
   let state = {};
   try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -113,7 +113,8 @@ export function setup({S, $, dev, esc, chev, toast, native, looks, blocked, rela
     $('.sl', bar).hidden = true;
     if (to && !cancelled && !(to.s === S.s && onScreen(pageOf(to.o)))) {
       // Looking ahead stays looking ahead. Otherwise the place moves, with the way back on offer.
-      if (S.ret) await jump({b: b.id, ...to}); else await moveTo(to.s, to.o);
+      // The controls close, so that offer sits in the margin and covers no words.
+      if (S.ret) { await jump({b: b.id, ...to}); controls(false); } else if (await moveTo(to.s, to.o)) controls(false);
     }
     slider();
   }
