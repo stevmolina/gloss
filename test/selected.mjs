@@ -58,7 +58,7 @@ for (const size of ['std','se','pad','padL']) {
     const places=()=>p.evaluate(()=>Object.values(BOOKS()).map(b=>b.pos));
     const before=await places(), count=requests.length;
     await hold('kept');
-    await tap('[data-a=askKept]');
+    await tap('.keptMore'); await tap('[data-a=askKept]');
     await tap('.picks label:first-child');
     await p.fill('.selected [type=search]','frankenstein');
     await tap('.picks label:last-child');
@@ -97,6 +97,8 @@ for (const size of ['std','se','pad','padL']) {
       const r=document.querySelector('.selected [role=status]').getBoundingClientRect();
       return r.bottom<=document.querySelector('.selected').getBoundingClientRect().bottom+1;
     }));
+    await p.evaluate(()=>sync.run());
+    await p.waitForFunction(()=>!sync.st.busy && !sync.waiting());
     await c.setOffline(true);
     await tap('#sendStudy');
     await p.waitForSelector('[role=status]:has-text("offline")');

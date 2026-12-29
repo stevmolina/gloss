@@ -8,8 +8,8 @@ const kids = [run('test/fake-ai.mjs', ['30', 'demo'], {PORT: port + 1}), run('se
 for (let i = 0; i < 80; i++) { if (await fetch(U + '/health').then(r => r.ok, () => false)) break; await wait(100); }
 const browser = await chromium.launch({executablePath: process.env.EXE, args: ['--no-sandbox', '--disable-dev-shm-usage']}), TYPES = {html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', woff2: 'font/woff2', epub: 'application/epub+zip', png: 'image/png'};
 
-export async function device({w = 393, h = 852, old} = {}) {
-  const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block'}), p = await c.newPage(), asked = [], errs = []; p.setDefaultTimeout(7000);
+export async function device({w = 393, h = 852, old, film} = {}) {
+  const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: film ? 'no-preference' : 'reduce', serviceWorkers: 'block', ...(film ? {recordVideo:{dir:film, size:{width:w,height:h}}} : {})}), p = await c.newPage(), asked = [], errs = []; p.setDefaultTimeout(7000);
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' '))); p.on('request', r => { if (r.url().endsWith('/api/ai')) { const q = JSON.parse(r.postData()); if (q.task !== 'summary') asked.push(q); } });
   // `summary` is left out: short notes on finished chapters were there before, and come by themselves.
   // The earlier app, from its own files, with today's server behind it.

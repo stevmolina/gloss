@@ -69,7 +69,7 @@ async function device({w = 393, h = 852, old, days = 0} = {}) {
       if (note) { await p.evaluate(async ([id, note]) => { const k = kept().find(k => k.id === id); k.note = note; await dbx.many([['kept', id, k], ...sync.row('kept', id)]); }, [id, note]); }
       return id;
     },
-    kept: async () => { await p.evaluate(() => { closeSheet(); if (S.view === 'reader') A.leave(); }); await wait(80); await p.evaluate(() => view('kept')); await wait(350); },
+    kept: async () => { await p.evaluate(() => { closeSheet(); if (S.view === 'reader') A.leave(); }); await wait(80); await p.evaluate(() => view('kept')); await wait(350); if (await p.isVisible('.keptMore[aria-expanded=false]')) await p.tap('.keptMore'); },
     line: () => p.evaluate(() => document.querySelector('#todaySlot')?.textContent || ''),
     text: () => p.textContent('#body'),
     rows: () => p.evaluate(async () => { const out = {}; for (const id of Object.keys(BOOKS())) for (const [k, v] of await dbx.under('ans', id + '/review/')) out[k.replace('kept-', '')] = v; return out; }),
@@ -148,7 +148,7 @@ try {
 
   // A book whose text is not here, with the sheet on an iPad on its side.
   const s = await device({w: 1180, h: 820, days: 40}); await s.calm(); await s.ev(() => { for (const b of Object.values(BOOKS())) b.away = 1; view('kept'); }); await wait(400); assert.match(await s.line(), /^Today: /); assert.deepEqual(await s.over(), []);
-  await s.tap('.today'); await s.p.waitForSelector('#body [data-a=todayStart]'); await wait(300); assert.deepEqual(await s.over(), []); await s.tap('#body [data-a=todayStart]'); await s.p.waitForSelector('#body [data-a=todayShow]'); await s.tap('#body [data-a=todayShow]'); await s.p.waitForSelector('#body [data-a=todayGrade]'); assert.doesNotMatch(await s.text(), /Read in context/); assert.deepEqual(await s.over(), []); ok('a book that is not downloaded shows the kept words, on an iPad on its side too');
+  await s.tap('.keptMore'); await s.tap('.today'); await s.p.waitForSelector('#body [data-a=todayStart]'); await wait(300); assert.deepEqual(await s.over(), []); await s.tap('#body [data-a=todayStart]'); await s.p.waitForSelector('#body [data-a=todayShow]'); await s.tap('#body [data-a=todayShow]'); await s.p.waitForSelector('#body [data-a=todayGrade]'); assert.doesNotMatch(await s.text(), /Read in context/); assert.deepEqual(await s.over(), []); ok('a book that is not downloaded shows the kept words, on an iPad on its side too');
 
   // ---------- an earlier version on the same account ----------
   if (process.env.OLD) {
