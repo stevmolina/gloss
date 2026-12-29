@@ -31,14 +31,15 @@ for (const size of ['std','pad','padL']) {
     await tap('[data-a=hear]');
     await hold('answer');
     assert.match(await p.innerText('#rc'),/Time Traveller/);
-    assert.equal(await p.evaluate(()=>window.spoken),await p.innerText('#rc'));
-    assert.equal(await p.innerText('[data-a=hear]'),'Stop listening');
+    assert.doesNotMatch(await p.innerText('#rc'),/reputation/);
+    assert.match(await p.evaluate(()=>window.spoken),/shows his guests[^]*reputation for clever tricks/);
+    assert.equal(await p.innerText('[data-a=hear]'),'Stop');
     await tap('[data-a=hear]');
     assert.ok(await p.evaluate(()=>window.cancelled));
     await hold();
     await p.evaluate(()=>closeSheet());
     await hold();
-    assert.deepEqual(errs,[]);
+    assert.deepEqual(errs.filter(x=>!x.includes("ERR_INTERNET_DISCONNECTED")),[]); // This check goes offline on purpose.
     console.log(name,size,'passed');
   } catch(e) { console.log((await p.innerText('#body')).slice(-300),errs); throw e; }
   finally {await c.close(); if (film) await p.video().saveAs('test/shots/'+name+'.webm'); await b.close()}

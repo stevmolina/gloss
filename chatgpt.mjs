@@ -88,7 +88,8 @@ export function provider(user) {
 }
 
 // Keep deltas private until completion. A failed stream must never splice two answers together.
-async function complete(body) {
+// Only an answer in levels is passed on as it comes: there the server marks where each try begins.
+async function complete(body, on) {
   let buffer = '', text = '';
   for await (const part of body.pipeThrough(new TextDecoderStream())) {
     buffer += part;
@@ -98,7 +99,7 @@ async function complete(body) {
     for (const line of lines) {
       if (!line.startsWith('data:')) continue;
       const event = JSON.parse(line.slice(5));
-      if (event.type === 'response.output_text.delta') text += event.delta;
+      if (event.type === 'response.output_text.delta') { text += event.delta; if (event.delta) on?.(event.delta); }
       if (event.type === 'response.completed' && event.response?.status === 'completed' && text.trim()) return text;
       if (['error', 'response.failed', 'response.incomplete'].includes(event.type)) throw Object.assign(Error(), {code: (event.error || event.response?.error || event).code || event.response?.incomplete_details?.reason});
     }
@@ -111,7 +112,7 @@ const plain = code => typeof code === 'string' && /^[\w.-]{1,60}$/.test(code) ? 
 const report = (task, since, status, code) => console.log(task, 'ChatGPT failed', Date.now() - since + 'ms', status || 'no status', plain(code));
 
 // A task with `wait` is a long one, such as a guide to a whole chapter. When it runs out of time, only long ones pause: that says nothing about short answers.
-export async function planAnswer(user, task, params, gone) {
+export async function planAnswer(user, task, params, gone, on) {
   const now = Date.now();
   if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST === '0') || now < retryAt || (task.wait && now < slowAt)) return;
   const limit = AbortSignal.timeout(task.wait || (task.fast ? 8000 : 15000));
@@ -138,7 +139,7 @@ export async function planAnswer(user, task, params, gone) {
       throw Object.assign(Error(), {code: error?.code || error?.type});
     }
     accepted = true;
-    const text = await complete(response.body);
+    const text = await complete(response.body, on);
     return task.schema ? JSON.parse(text) : text;
   } catch (error) {
     if (gone.aborted) return;

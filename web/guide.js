@@ -1,5 +1,5 @@
 // Chapter guides, the book map and what an author means by a word: which text is used, and which part of an answer is believed. No screen and no network here.
-import {tidy} from './viz.js';
+import {tidy} from './viz.js'; import {readLevels, okLevels, fromText} from './levels.js';
 
 const text = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 const list = (v, max) => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object').slice(0, max);
@@ -91,6 +91,28 @@ export function readClaims(r, pieces, min = 12) {
     const p = pieces[x.number - 1], c = text(x.claim, 500), at = p && c && proven(x.quote, [p], Math.min(min, p.text.trim().length)); return at && {c, n: x.number, ...at};
   }).filter(Boolean);
 }
+// The same guide in levels. While it is still being written only the first part is here.
+export function readChapter(r, pieces, lang) {
+  const v = readLevels(r, x => proven(x.quote, pieces), lang); if (!v) return null; const terms = list(r.terms, 6).map(x => ({t: text(x.term, 60), m: text(x.meaning, 260)})).filter(x => x.t && x.m);
+  return {...v, fiction: r.fiction === true, why: text(r.why, 900), terms, question: text(r.question, 400), pic: r.points ? tidy(r.picture) : null};
+}
+// A guide from before there were levels, with everything it has.
+export const fromGuide = (g, lang) => g && {...fromText(g.about, lang), points: g.ideas.map(({t, ...x}) => ({t, d: '', ...x})), fiction: g.fiction, why: g.why, terms: g.terms, question: g.question, pic: g.pic, part: g.part || 100};
+// An older version of the app keeps writing into the older row, so both count: nothing made there is lost here.
+export function joinGuide(now, old, lang) {
+  if (!old) return now; const v = now || {qa: [], ch: fromGuide(old.guide, lang)}, own = [...(old.own || []).filter(x => !v.own?.some(y => y.n === x.n)), ...(v.own || [])].slice(-12), pics = {...old.pics, ...v.pics}, digest = v.digest || old.digest;
+  return {...v, ...(own.length ? {own} : {}), ...(digest ? {digest} : {}), ...(Object.keys(pics).length ? {pics} : {})};
+}
+// Statements about numbered passages, in levels. A statement whose quote is not in its passage is left out, and an answer without any is no answer.
+export function readProven(r, pieces, lang, min = 12) {
+  const v = readLevels(r, x => { const p = pieces[x.number - 1], at = p && proven(x.quote, [p], Math.min(min, p.text.trim().length)); return at && {...at, ...(p.b ? {b: p.b} : {})}; }, lang);
+  if (v) v.points = v.points.filter(x => x.q); return v?.points.length ? v : null;
+}
+// Older answers are a list of statements. The first sentence is the glance.
+export function fromClaims(claims, lang) {
+  if (!claims?.length) return null; const point = (c, first) => { const v = fromText(c.c, lang), {c: _, n: __, ...at} = c; return {t: first ? 'Where this comes from' : v.glance, d: v.rest || '', ...at}; };
+  return {glance: fromText(claims[0].c, lang).glance, points: claims.map((c, i) => point(c, !i))};
+}
 // The ideas of some chapters. A chapter can only build on one that comes before it.
 export function readMap(r, asked, all) {
   const o = {};
@@ -100,15 +122,32 @@ export function readMap(r, asked, all) {
   }
   return o;
 }
+// The whole book in one sentence, and the few big parts it falls into.
+export function readOver(r, all) {
+  const glance = text(r?.glance, 400); if (!glance || !all.length) return null; const parts = [];
+  for (const x of list(r.parts, 6).filter(x => whole(x.from) && x.from > 0 && x.from <= all.length && text(x.title, 1)).sort((a, b) => a.from - b.from)) { const k = parts.length ? all[x.from - 1].k : all[0].k; if (!parts.some(p => p.k === k)) parts.push({t: text(x.title, 60), i: text(x.idea, 160), k}); }
+  return {glance, parts: parts.slice(0, 5)};
+}
+// At most five parts, each with its chapters. Without an answer to go by, the chapters are shared out evenly. A book of few chapters needs no parts.
+export function partsOf(all, over) {
+  if (all.length <= 5) return null; const at = (over?.parts || []).map(p => ({...p, n: all.findIndex(c => c.k === p.k)})).filter(p => p.n >= 0).sort((a, b) => a.n - b.n), n = Math.min(5, Math.ceil(all.length / 4));
+  const l = at.length > 1 ? at.map((p, i) => ({...p, n: i ? p.n : 0})) : Array.from({length: n}, (_, i) => ({t: '', i: '', n: Math.round(i * all.length / n)}));
+  return l.map((p, i) => ({t: p.t, i: p.i, list: all.slice(p.n, l[i + 1]?.n)}));
+}
 
 // ---------- the same, for what arrives from another device ----------
 const KEY = /^\d{1,6}\.\d{1,9}$/;
 export function saved(kind, v) {
   if (!v || typeof v !== 'object') return null;
-  if (kind === 'guide') {
-    const g = v.guide, o = {qa: []}; if (!g || typeof g !== 'object') return null;
+  if (kind === 'sofar' || kind === 'before') { const l = okLevels(v.lv); return l && {qa: [], lv: l}; }
+  if (kind === 'word') { const l = okLevels(v.word); if (l) l.points = l.points.filter(x => x.q); return l?.points.length ? {qa: [], word: {...l, w: text(v.word.w, 80), n: whole(v.word.n) ? v.word.n : l.points.length}} : null; }
+  if (kind === 'over') { const o = v.over, glance = text(o?.glance, 400); return glance ? {qa: [], over: {glance, open: o.open ? 1 : 0, parts: list(o.parts, 5).filter(x => KEY.test(x.k) && text(x.t, 1)).map(x => ({t: text(x.t, 60), i: text(x.i, 160), k: x.k}))}} : null; }
+  if (kind === 'guide' || kind === 'ch') {
+    const g = v[kind], o = {qa: []}; if (!g || typeof g !== 'object') return null;
+    const both = {why: text(g.why, 900), terms: list(g.terms, 8).map(x => ({t: text(x.t, 60), m: text(x.m, 260)})).filter(x => x.t && x.m), question: text(g.question, 400), pic: tidy(g.pic), part: whole(g.part) && g.part > 0 && g.part < 100 ? g.part : 100}, l = kind === 'ch' && okLevels(g);
+    if (kind === 'ch') { if (!l?.points.length) return null; o.ch = {...l, fiction: g.fiction === true, ...both}; } else {
     const ideas = list(g.ideas, 5).map(x => ({t: text(x.t, 400), ...spot(x)})).filter(x => x.t); if (!text(g.about, 1) || !ideas.length) return null;
-    o.guide = {fiction: g.fiction === true, about: text(g.about, 900), why: text(g.why, 900), ideas, terms: list(g.terms, 8).map(x => ({t: text(x.t, 60), m: text(x.m, 260)})).filter(x => x.t && x.m), question: text(g.question, 400), pic: tidy(g.pic), part: whole(g.part) && g.part > 0 && g.part < 100 ? g.part : 100};
+    o.guide = {fiction: g.fiction === true, about: text(g.about, 900), ideas, ...both}; }
     if (v.pics && typeof v.pics === 'object') { o.pics = {}; for (const p of Object.values(v.pics).slice(0, 12)) { const t = tidy(p); if (t && t.kind !== 'none') o.pics[t.kind] = t; } }
     if (typeof v.digest === 'string') o.digest = v.digest.slice(0, 8000);
     if (Array.isArray(v.own)) o.own = list(v.own, 12).map(x => ({n: text(x.n, 40), p: typeof x.p === 'string' ? x.p.slice(0, 600) : '', x: typeof x.x === 'string' ? x.x.slice(0, 8000) : ''})).filter(x => x.n && x.x);
