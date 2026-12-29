@@ -59,6 +59,7 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "paint", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tap", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "define", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "done", returnType: CAPPluginReturnPromise)
     ]
     private var page: GlossViewController? { bridge?.viewController as? GlossViewController }
@@ -97,6 +98,19 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
 
     @objc func tap(_ call: CAPPluginCall) {
         DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred(); call.resolve() }
+    }
+
+    /// Apple's own dictionary, over the page. It also opens without the word, where dictionaries can be added.
+    @objc func define(_ call: CAPPluginCall) {
+        let word = call.getString("word", "")
+        DispatchQueue.main.async {
+            guard !word.isEmpty, let page = self.bridge?.viewController, page.presentedViewController == nil else { return call.resolve(["found": false]) }
+            let dictionary = UIReferenceLibraryViewController(term: word)
+            // A sheet on the iPad, not the whole screen. The iPhone does the same with it either way.
+            dictionary.modalPresentationStyle = .formSheet
+            page.present(dictionary, animated: true)
+            call.resolve(["found": UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: word)])
+        }
     }
 
     /// iOS hands over a copy of the file. Once it is in the library, the copy goes.

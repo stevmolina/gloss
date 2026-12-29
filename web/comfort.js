@@ -1,4 +1,5 @@
-// Reading comfort: the light that follows the system, the time left in a chapter, the slider for the whole book and page margins.
+// Reading comfort: the light that follows the system, the time left in a chapter, the slider for the whole book, page margins
+// and the device’s dictionary.
 // Everything chosen here is for this device only and never syncs: older apps refuse values they do not know, and light depends on the device.
 // No imports, so the arithmetic can be tested without a browser. Everything else is handed in by setup().
 
@@ -53,7 +54,11 @@ export function margin(normal, k, page) {
   return Math.max(14, m);
 }
 
-export function setup({S, $, dev, esc, looks, blocked, relayout, repaint, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn}) {
+// ---------- the dictionary ----------
+// The word without the marks around it or a closing ’s.
+export const headword = w => String(w || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/[’']s$/i, '');
+
+export function setup({S, $, dev, esc, chev, toast, native, looks, blocked, relayout, repaint, quote, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn}) {
   let state = {};
   try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -123,9 +128,26 @@ export function setup({S, $, dev, esc, looks, blocked, relayout, repaint, B, fra
 
   const margins = () => state.margins === 0 || state.margins === 2 ? state.margins : 1;
 
+  // Apple's own dictionary, where the device has it. The row joins a word's answer whenever that is drawn.
+  let dictionary = native?.canDefine?.() ? native : null;
+  const sheet = $('#sheet'), body = $('#body');
+  function wordShown() {
+    if (S.kind === 'term') return S.arg?.w;
+    const w = S.kind === 'pass' && S.lens && S.lens !== 'highlight' && S.tapw;
+    return w && S.sel?.[0] === w[0] && S.sel[1] === w[1] && w[1] - w[0] <= 24 ? quote() : '';
+  }
+  function row() {
+    if (!dictionary || $('.cdict', body)) return;
+    const w = headword(wordShown());
+    if (w) body.insertAdjacentHTML('beforeend', `<button class="li go cdict" data-a="dict" data-w="${esc(w)}"><span><b>Dictionary</b></span><i>${chev}</i></button>`);
+  }
+  if (sheet) new MutationObserver(row).observe(body, {childList: true});
+
   return {
+    set dictionary(d) { dictionary = d; },
     A: {
-      margins(e) { state.margins = +e.dataset.n; save(); relayout(); repaint(); }
+      margins(e) { state.margins = +e.dataset.n; save(); relayout(); repaint(); },
+      dict(e) { dictionary.define(e.dataset.w).catch(() => toast('The dictionary didn’t open.')); }
     },
     margin: (normal, page) => margin(normal, margins(), page),
     marginRow: () => `<p class="lbl over">Margins</p><div class="seg">${['Narrow', 'Normal', 'Wide'].map((n, i) => `<button data-a="margins" data-n="${i}" aria-pressed="${margins() === i}">${n}</button>`).join('')}</div>`,

@@ -24,6 +24,8 @@ assert.deepEqual(C.ticks([0, .2, .2, .5]), [.2, .5]); assert.deepEqual(C.ticks(A
 
 assert.equal(C.margin(27, 1, 393), 27); assert.equal(C.margin(27, 0, 393), 15); assert.equal(C.margin(24, 0, 375), 14); assert.equal(C.margin(27, 2, 393), 43); assert.equal(C.margin(92, 2, 820), 147); assert.equal(C.margin(100, 2, 420), 100, 'wide is never narrower than normal'); assert.equal(C.margin(24, 2, 300), 30); ok('narrow, normal and wide margins');
 
+assert.equal(C.headword('“Weena’s,”'), 'Weena'); assert.equal(C.headword(' dogs\' '), 'dogs'); assert.equal(C.headword('well-being.'), 'well-being'); assert.equal(C.headword('…'), ''); ok('the word as a dictionary knows it');
+
 // ---------- in a real browser ----------
 const {chromium} = (m => m.default ?? m)(await import(process.env.PW || 'playwright-core')), port = +process.argv[2] || 8910, U = `http://localhost:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-comfort-')), wait = ms => new Promise(r => setTimeout(r, ms));
 const kid = spawn(process.execPath, ['server.mjs'], {env: {...process.env, PORT: port, DATA: dir, AI_KEY: 'none', PASSWORD: 'correct horse battery'}, stdio: ['ignore', 'ignore', 'inherit']});
@@ -141,6 +143,17 @@ try {
     await d.c.close();
   }
   ok('margins change on every size, keep the words, stay readable and are remembered on this device only');
+
+  // ---------- the dictionary ----------
+  const d = await device({signed: false}); await d.sample(); await d.ev(async () => { await goSec(BOOKS()[S.book].toc.find(c => c.s > 1).s); go(1, false); }); await wait(100);
+  const word = () => d.ev(() => { if (S.kind) closeSheet(); const m = [...text().matchAll(/\b[a-z]{6,9}\b/g)].find(x => x.index > S.anchor + 40); light(m.index, m.index + m[0].length); S.tapw = [m.index, m.index + m[0].length]; S.lens = null; open('pass', 'compact'); return m[0]; });
+  const rows = () => d.p.locator('#body .cdict').count();
+  await word(); await d.ev(() => A.word()); await wait(300); assert.equal(await rows(), 0); await d.ev(() => A.term()); await wait(300); assert.equal(await rows(), 0); ok('no dictionary row on the web');
+  await d.ev(() => { window.asked = []; COMFORT.dictionary = {define: async w => { window.asked.push(w); return {found: true}; }}; });
+  const w = await word(); await d.ev(() => A.word()); await wait(300); assert.equal(await rows(), 1); assert.equal((await d.p.textContent('#body .cdict')).trim(), 'Dictionary'); assert.ok((await d.p.locator('#body .cdict').boundingBox()).height >= 44);
+  await d.tap('#body .cdict'); assert.deepEqual(await d.ev(() => window.asked), [w]);
+  await d.ev(() => A.term()); await wait(400); assert.equal(await rows(), 1); await d.ev(() => A.termagain()); await wait(400); assert.equal(await rows(), 1); await d.tap('#body .cdict'); assert.deepEqual(await d.ev(() => window.asked), [w, w]); ok('one Dictionary row on a word’s answer, and on the word so far');
+  await d.ev(() => { closeSheet(); const l = sents().find(x => x.a > S.anchor + 40 && x.z - x.a > 30); light(l.a, l.z); S.tapw = [l.a, l.a + 3]; S.lens = null; open('pass', 'compact'); return A.lens({dataset: {k: 'explain'}}); }); await wait(300); assert.equal(await rows(), 0); ok('a sentence has none');
 
   assert.deepEqual(errs, []);
   console.log(`comfort: ${count} checks passed`);

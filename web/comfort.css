@@ -12,3 +12,5 @@
 /* Margins are for the text and the footer under it. The controls stay where the window puts them. */
 .room #top{padding-left:calc(var(--mn) - 12px);padding-right:calc(var(--mn) - 12px)}
 .room #bar{padding-left:var(--mn);padding-right:var(--mn)}
+/* The row under a word's answer that opens the device's dictionary. */
+#body .cdict{margin-top:14px}
