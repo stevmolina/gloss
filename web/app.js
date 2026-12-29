@@ -16,6 +16,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const dev = $('#dev'), flow = $('#flow'), lift = $('#lift'), pager = $('#pager'), sheet = $('#sheet'), head = $('#head'), body = $('#body'), act = $('#act');
 import {selected} from './selected.js';
 import {sleeper} from './sleep.js';
+import {listening} from './listen.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = (d, x = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${x}>${d.split('|').map(p => `<path d="${p}"/>`).join('')}</svg>`;
 const IC = {explain:'M9 18h6|M10 21h4|M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1 1 1 1.9h6c0-.9.3-1.3 1-1.9A6.5 6.5 0 0 0 12 3z',highlight:'M4 20.5h16|M8.5 13.5l7-9.5 4 3-7 9.5-4.5 .5z',translate:'M5 8l6 6|M4 14l6-6 2-3|M2 5h12|M7 2h1|M22 22l-5-10-5 10|M14 18h6',visualize:'M4 19V9|M10 19V5|M16 19v-7|M21 19H3',connect:'M8.7 15.2l6.6-6.4|M6.2 14.2a3.2 3.2 0 1 0 .1 0z|M17.8 3.5a3.2 3.2 0 1 0 .1 0z',list:'M4 6h16|M4 12h16|M4 18h10',type:'M2.5 18L7.5 5l5 13|M4.2 14h6.6|M21 18v-7.5|M21 14.2a3.3 3.8 0 1 0 0 .1',listen:'M4 15v-3a8 8 0 0 1 16 0v3|M4 14.5h3v6H6a2 2 0 0 1-2-2z|M20 14.5h-3v6h1a2 2 0 0 0 2-2z',ask:'M4 5h16v11h-9l-4 4v-4H4z',mark:'M7 4h10v16l-5-4-5 4z',back:'M15 5l-7 7 7 7',fwd:'M9 5l7 7-7 7',rew:'M12 6l-6 6 6 6|M19 6l-6 6 6 6',play:'M8 5l11 7-11 7z',pause:'M8.5 5v14|M15.5 5v14',look:'M12 3.5a8.5 8.5 0 1 0 .1 0z|M12 3.5v17|M12 7.5h7|M12 12h8.5|M12 16.5h7',grow:'M14 4.5h5.500V10|M10 19.5H4.5V14|M19.5 4.5L13.5 10.5|M4.5 19.5l6-6',shrink:'M19.5 10H14V4.5|M4.5 14H10v5.5|M14 10l6-6|M10 14l-6 6',mic:'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5.5 11a6.5 6.5 0 0 0 13 0|M12 17.5V21',up:'M12 19V5|M6 11l6-6 6 6',plus:'M12 5v14|M5 12h14',x:'M6.5 6.5l11 11|M17.5 6.5l-11 11',me:'M12 4a4 4 0 1 0 .1 0z|M4.500 20c.6-4 3.700-6 7.500-6s6.900 2 7.500 6',share:'M12 15V4|M8 7.500L12 3.500l4 4|M7 11H5v9.500h14V11h-2'};
@@ -441,7 +442,7 @@ const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if 
 
 /* ---------- other sheets ---------- */
 const themes = () => { const on = COMFORT.auto ? 'auto' : S.theme, b = ([k, n], style = '') => `<button data-a="theme" data-k="${k}" aria-pressed="${on === k}"${style}>${n}</button>`, auto = ['auto', 'Auto']; return S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => b(t, ` style="background:${t[2]};color:${t[3]}"`)).join('')}${b(auto, ' style="background:var(--now)"')}</div>` : `<div class="seg">${[...L_().t, auto].map(t => b(t)).join('')}</div>`; };
-const voices = () => window.speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
+const voices = () => (LISTEN?.voices() || window.speechSynthesis?.getVoices?.() || []).filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2));
 // A recap, or the words before a book: made in levels, saved, and opened again as it was. `old` is the row an earlier version of the app kept it in, as plain text.
 async function levelsInto(el, kind, key, old, task, older, p, prove) {
   const id = S.book, ok = () => el.isConnected, show = (v, busy) => { if (!ok()) return; LEARN.fresh(); el.v = v; el.innerHTML = levels('r', v, {busy, link: x => LEARN.link(x, id), beside: (synth || window.AudioContext || window.webkitAudioContext) && !busy ? '<button class="quiet sm" data-a="hear">Listen</button>' : ''}); grow(); };
@@ -542,6 +543,8 @@ function quizAt() { const {q, i, right, cards} = S.quiz, el = $('#qz'), h = $('#
 const md = () => markdown(KEPT.filter(k => S.scope === 'all' || k.b === S.scope), BOOKS);
 
 /* ---------- listening ---------- */
+const LISTEN = __APP__ && N?.listen ? listening(N.listen, {S, book: () => B(), books: () => BOOKS, sec: (id, n) => db.sec(id, n), text: () => text, chapIx, cover: b => cover(b), cloud: () => Who.user?.owner === true, toast: t => toast(t),
+  sentence: () => sents()[S.play?.i], at: listenAt, word: (s, a, n) => { if (S.s === s) mark('say', [[a, a + n]]); }, on: on => { if (S.play && S.play.on !== on) { S.play.on = on; btnPlay(); } }, timer: () => SLEEP.choice, told: t => SLEEP.told(t), moved: listenMoved, reopen: listenAgain}) : null;
 const synth = window.speechSynthesis; let lock, tok = 0; synth?.getVoices(); if (synth) synth.onvoiceschanged = () => {};
 const voice = () => { const v = voices(); return v.find(x => x.voiceURI === S.voice) || v.find(x => /premium|enhanced|natural|neural/i.test(x.name)) || v.find(x => /google|siri|samantha|daniel/i.test(x.name)) || v.find(x => x.default) || v[0]; };
 function listen() { COMFORT.spoil(); hush(); if (!synth && !window.AudioContext && !window.webkitAudioContext) return toast('This browser can’t read aloud.'); if (!sents().length) return; if (S.play) stop(); chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); const play = S.play; navigator.wakeLock?.request('screen').then(l => S.play === play ? lock = l : l.release()).catch(() => {}); }
@@ -563,6 +566,12 @@ function prepareNarration(play, chunk) {
     before: text.slice(Math.max(0, start - 320), start)
   }, play.abort.signal);
 }
+
+// The phone reads on: the page goes to where it is.
+async function listenAt(s, a) { const p = S.play; if (!p || S.view !== 'reader') return; if (S.s !== s) { p.turning = true; try { if (!await renderSec(s)) return; layout(0); } finally { p.turning = false; } } if (S.play !== p) return; p.i = sentAt(a); mark('say', []); follow2(); }
+// The place it reached after the page was gone. It is dated when it was read, so a later move on another device still wins.
+async function listenMoved(b, p, at) { if (S.view === 'reader' && S.book === b.id) { if (S.play || S.ret) return; await renderSec(p.s); layout(p.o); return; } b.pos = p; b.opened = at; saveBook(b, 'pos', b.id, {t: at}); if (S.view === 'lib') lib(); }
+async function listenAgain(id, s, a) { await openBook(id, null, {at: {s, o: a}, f() {}}); if (S.book !== id || S.view !== 'reader') return false; chrome(false); S.play = {i: sentAt(a), on: true}; $('#player').classList.remove('off'); btnPlay(); follow2(); return true; }
 
 async function speakS() {
   const play = S.play, current = ++tok;
@@ -652,10 +661,11 @@ function cancelNarration(play) {
   }
   synth?.cancel();
 }
-function pause() { tok++; if (S.play) { S.play.on = false; cancelNarration(S.play); } btnPlay(); }
+function pause() { tok++; if (S.play) { S.play.on = false; LISTEN ? LISTEN.pause() : cancelNarration(S.play); } btnPlay(); }
 function resume() {
   const play = S.play;
   if (!play) return;
+  if (LISTEN) { play.on = true; btnPlay(); return LISTEN.play(); }
   ++tok;
   cancelNarration(play);
   play.audio = !S.voice || S.voice === 'kokoro' ? unlockNarration() : null;
@@ -664,7 +674,7 @@ function resume() {
   btnPlay();
   speakS();
 }
-function stop() { pause(); lock?.release?.().catch?.(() => {}); lock = null; if (S.play && !S.kind) { lift.style.transform = ''; pager.classList.remove('up'); } S.play = null; SLEEP.off(); mark('now', []); mark('say', []); $('#player').classList.add('off'); }
+function stop() { pause(); LISTEN?.stop(); lock?.release?.().catch?.(() => {}); lock = null; if (S.play && !S.kind) { lift.style.transform = ''; pager.classList.remove('up'); } S.play = null; SLEEP.off(); mark('now', []); mark('say', []); $('#player').classList.add('off'); }
 let saying;
 function hush() {
   saying?.abort();
@@ -898,7 +908,7 @@ const A = {
   psel(b) { const s = sents()[sentAt(+b.dataset.n)]; light(s.a, s.z); if (!onPage().length) go(pageOf(s.a), false); const y = body.scrollTop; $$('.par', body).forEach(p => { p.classList.toggle('on', p === b); p.setAttribute('aria-pressed', p === b); }); body.scrollTop = y; },
   size: b => { S.fs = clamp(S.fs + +b.dataset.n, 15, 29); $('input', body).value = S.fs; layout(); saveSet(); }, set: b => { S[b.dataset.k] = +b.dataset.n; repaint(); layout(); saveSet(); },
   type: () => open('type', 'half'), toc: () => open('toc', 'half'), ask: () => open('ask', 'half'), listen, voice() { pause(); const s = sents()[S.play.i]; if (s) light(s.a, s.z); open('ask', 'half', {voice: 1}); }, mic: b => { const f = b.closest('[data-f=own]') || S.rec?.target; startRec(f || undefined); }, onward() { closeSheet(); setTimeout(() => { if (S.play) resume(); }, 320); },
-  pp: () => S.play.on ? pause() : resume(), rew() { const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
+  pp: () => S.play.on ? pause() : resume(), rew() { if (LISTEN) return LISTEN.back(); const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
   mark() { const b = B(), l = b.marks ??= [], i = l.findIndex(k => k.s === S.s && seen(pageOf(k.o))), k = i >= 0 ? l.splice(i, 1)[0] : {s: S.s, o: S.anchor, t: text.slice(S.anchor, S.anchor + 60).replace(/\s+\S*$/, '').replace(/\n/g, ' ')}; if (i < 0) l.push(k); saveBook(b, 'mark', `${b.id}/${k.s}.${k.o}`, i < 0 ? {} : {del: 1}); foot(); },
   item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { await unkeep(KEPT.find(x => x.id === b.dataset.id)); closeSheet(); kept(); },
   out: () => open('out', 'full'), async copy(b) { await navigator.clipboard.writeText(md()); b.textContent = 'Copied'; }, async share() { const f = new File([md()], 'gloss-notes.md', {type: 'text/markdown'}); try { await navigator.share(navigator.canShare?.({files: [f]}) ? {files: [f]} : {text: md()}); } catch {} }, save() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md()], {type: 'text/markdown'})); a.download = 'gloss-notes.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -911,7 +921,7 @@ Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
   term() { const [a] = S.tapw, w = text.slice(...S.tapw); open('term', 'half', {w, exact: name(a, w)}); }, termsel() { const w = quote(); open('term', 'half', {w, exact: name(S.sel[0], w)}); },
   ask4p() { S.asking = !S.asking; draws(S.t); }, own4p(b) { const p = LEARN.byKey(b.dataset.k), t = S.t, x = {q: p?.n, p: p?.t}; if (!p) return; S.asking = 0; t.qa.push(x); run(t, x, 'custom', {...ctx(), name: p.n, instruction: p.t}); scrollEnd(); }
 });
-const SLEEP = sleeper({S, $, put, open, closeSheet, toc: () => B().toc, sentence: () => sents()[S.play?.i], pause: () => pause(), resumed: () => S.play && follow2()});
+const SLEEP = sleeper({S, $, put, open, closeSheet, toc: () => B().toc, sentence: () => sents()[S.play?.i], pause: () => pause(), resumed: () => S.play && follow2(), engine: LISTEN});
 Object.assign(KINDS, SLEEP.KINDS); Object.assign(A, SLEEP.A);
 A.units = () => { COMFORT.units(); foot(); }; Object.assign(A, COMFORT.A);
 // Contents, search in the book, and the way back after a jump.
@@ -941,6 +951,7 @@ let libraryAccount = Who.user?.acct;
 const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() {
     if (libraryAccount !== Who.user?.acct) {
       libraryAccount = Who.user?.acct;
+      if (S.play) stop();
       graphState = graph = null;
       clearFilters();
       for (const dialog of $$('dialog.drill[open]')) dialog.close();
@@ -991,7 +1002,7 @@ const resized = () => { if (!typing() || innerWidth !== W) size(); }; let rn = 0
 addEventListener('focusout', () => setTimeout(() => { if (!typing() && (innerWidth !== W || innerHeight !== H)) size(); }, 350));
 let told = false; const keys = k => { if (Math.abs(k - S.kb) < 20) return; S.kb = k > 80 ? k : 0; scrollTo(0, 0); if (S.kind) { snapTo(S.snap); if (S.kb) setTimeout(() => document.activeElement?.scrollIntoView?.({block: 'nearest'}), 60); } };
 visualViewport?.addEventListener('resize', () => { if (!told) keys(Math.max(0, (ROOM && typing() && innerWidth === W ? H : innerHeight) - visualViewport.height)); }); visualViewport?.addEventListener('scroll', () => S.kb && scrollTo(0, 0));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S.play?.on) pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S.play?.on && !LISTEN) pause(); } });
 $('#cl').innerHTML = I(IC.x); $('#tabs .corner').outerHTML = ME.corner();
 $('#bar .row').innerHTML = [['toc', 'list', 'Contents'], ['type', 'type', 'Text'], ['listen', 'listen', 'Listen'], ['ask', 'ask', 'Ask']].map(b => `<button class="ic" data-a="${b[0]}">${I(IC[b[1]])}${b[2]}</button>`).join('');
 $('#top').innerHTML = `<button class="ic" data-a="leave" aria-label="Library">${I(IC.back)}</button><span id="tt"></span><button class="ic" id="bm" data-a="mark" aria-label="Bookmark this page">${I(IC.mark)}</button>`;
@@ -1015,7 +1026,7 @@ SLEEP.paint();
   sync.start(LIB).catch(e => {
     console.warn(e);
     if (!sync.st.info && !sync.st.ready) { sync.st.storageBlocked = true; LIB.who(); }
-  });
+  }).finally(() => LISTEN?.boot());
   if (!__APP__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (N) { N.keyboard(k => { told = true; keys(k); for (const t of [60, 250, 500]) setTimeout(() => S.kb && scrollTo(0, 0), t); }); await Promise.race([Promise.all([document.fonts.ready, N.edges(resized)]), new Promise(r => setTimeout(r, 900))]); requestAnimationFrame(() => requestAnimationFrame(N.ready)); N.arrivals(async f => { if (!f) return toast('That file didn’t open.'); if (S.view === 'reader') { stop(); closeSheet(); S.ret = null; view('lib'); } await addFiles([f]); }); }
 })();

@@ -22,3 +22,6 @@ export const arrivals = book => G.addListener('open', async ({url}) => {
 
 const Plan = registerPlugin('GlossPlan');
 export const planAction = options => Plan.planAction(options);
+
+// Reading aloud by the phone itself, so it goes on when the screen locks. An older app has no such part.
+export const listen = Capacitor.PluginHeaders?.some(h => h.name === 'GlossListen') ? registerPlugin('GlossListen') : null;
