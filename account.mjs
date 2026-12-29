@@ -1,5 +1,6 @@
 // Accounts, and what keeps one person's devices the same. Reading works without any of it.
 // Everything is in DATA: one SQLite file, and one file per uploaded book. During a deploy two servers share both for a moment.
+import {provider} from './chatgpt.mjs';
 import {DatabaseSync} from 'node:sqlite'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import {pipeline} from 'node:stream/promises';
 
 const MIN = 6e4, DAY = 864e5, MB = 1048576, STEP = 4 * MB, IDLE = 180 * DAY, GOOGLE = 'https://accounts.google.com';
@@ -53,7 +54,7 @@ export function accounts({env, app: APP, head, cors}) {
   }
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
   const stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
-  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
+  const me = u => ({gloss: 1, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: INSTANCE.slice(0, 16) + '.' + u.id, name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
 
   // ---------- signing in ----------
   function person({email, name, sub}) {
