@@ -1,0 +1,38 @@
+/* A book's details, and the ⋯ on covers. */
+.bmore{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);box-shadow:0 0 0 1px var(--line);flex:none}
+.bmore svg{width:18px;height:18px;fill:currentColor}
+#lib [data-a=book]{position:relative;-webkit-touch-callout:none}
+#lib .grid .tile,#lib .shelf .cover{position:relative}
+#lib .grid .bmore,#lib .shelf .bmore{position:absolute;right:8px;top:8px;z-index:1}
+#lib .shelf .bmore{right:5px;top:auto;bottom:5px}
+/* The name takes the room, so the small cover stays at the end of its row, beside the ⋯. With room that row runs the other way round. */
+#lib .names [data-a=book]>span:not([class]){flex:1;min-width:0}
+[data-look=ink].room #lib .names [data-a=book]>.bmore{order:-1;margin:0}
+#lib :is(.names,.rows) .bmore{background:none;box-shadow:none;color:var(--soft);margin-right:-4px}
+.hw{position:relative;min-width:0;max-width:100%}
+#dev .hw>.hd{position:absolute;display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:0;z-index:2}
+.hw>.hd .bmore{width:32px;height:32px}.hw>.hd .bmore svg{width:20px;height:20px}
+[data-look=harbour] #lib:not(.empty)>.hw>.hero .cover{margin-top:42px}
+.bkd{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;width:100%;flex:none;font-size:17px;overflow-wrap:anywhere}
+.bkd[aria-expanded=true]{display:block}
+.bkgo{margin-top:20px;flex:none}
+.seg.states{flex:none;margin:14px 0 12px}.seg.states button{padding:0 3px;font-size:14px;line-height:1.15}
+#sheet:is([data-kind=book],[data-kind=sorting]) .li{flex:none;text-align:left}
+.li.bks>i svg{width:22px;height:22px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.bkadd{display:flex;gap:10px;margin-top:14px}.bkadd .fld{flex:1;min-width:0;height:48px}
+.bke{display:flex;flex-direction:column;flex:1 0 auto}.bke .lbl{margin:8px 0 6px}
+.bke .fld{flex:none}
+.bkc{display:flex;align-items:center;gap:16px;margin-top:16px}.bkc .quiet{flex:1}
+
+/* Search, sort and filter, above the shelf of a library that has grown. */
+.find{display:flex;align-items:center;gap:8px;margin:26px 0 16px;min-width:0}
+.find .findq{flex:1;min-width:0;height:44px;padding:0 16px;font-size:16px;appearance:none;-webkit-appearance:none}
+.find .quiet{flex:none;min-height:44px;padding:0 14px;font-size:14.5px;position:relative;white-space:nowrap}
+.find .quiet.on:after{content:"";position:absolute;right:4px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+#lib [data-a][hidden],#lib h2[hidden],#lib :is(.grid,.names,.rows,.shelf)[hidden],#lib .findnone[hidden]{display:none}
+.findnone{margin:8px 0 24px}
+#dev #lib.finding{padding-bottom:70vh}
+[data-look=ink] .find{margin:22px var(--pad,24px) 18px}[data-look=ink] :is(.find .findq,.find .quiet){border-radius:0}
+[data-look=ink] .findnone{margin-inline:var(--pad,24px)}
+[data-look=ink].room #lib>.find{margin-inline:var(--pad)}
+[data-look=harbour] .find{margin-bottom:8px}

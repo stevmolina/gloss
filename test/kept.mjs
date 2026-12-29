@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const name = import.meta.url.split('/').pop().split('.')[0];
 for (const size of ['std','pad','padL']) {
   const film = size==='std' && process.env.FILM;
-  const {p,b,c,wait,shot,tap,errs} = await phone(size,{dsf:1,ctx:{reducedMotion:'reduce',...(film ? {recordVideo:{dir:'test/shots',size:{width:394,height:852}}}:{})}});
+  const {p,b,c,wait,shot,tap,errs} = await phone(size,{q:'',dsf:1,ctx:{reducedMotion:'reduce',...(film ? {recordVideo:{dir:'test/shots',size:{width:394,height:852}}}:{})}});
   const hold = async label => { await wait(film ? 1800 : 350); if (label) await shot(label+'-'+size); };
   try {
     p.setDefaultTimeout(4500);
@@ -23,6 +23,8 @@ for (const size of ['std','pad','padL']) {
     await hold();
     await tap('.item');
     await hold('before');
+    await tap('[data-id="c.more"]');
+    await wait(250);
     await tap('[data-a=makeCard]');
     await p.fill('#prompt','Filby');
     await hold('after');
@@ -41,7 +43,7 @@ for (const size of ['std','pad','padL']) {
     assert.match(await p.innerText('.practice'),/Filby/);
     await tap('[data-a=grade][data-got]');
     await hold();
-    assert.deepEqual(errs,[]);
+    assert.deepEqual(errs.filter(e=>!/ERR_INTERNET/.test(e)),[]);
     console.log(name,size,'passed');
   } catch(e) { console.log((await p.innerText('#body')).slice(-300),errs); throw e; }
   finally {await c.close(); if (film) await p.video().saveAs('test/shots/'+name+'.webm'); await b.close()}

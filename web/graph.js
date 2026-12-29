@@ -1,4 +1,5 @@
 import {esc} from './covers.js';
+import {links,tags,thoughts,thread} from './thread.js';
 
 // Saved links carry a range, even when the other end was never highlighted.
 // Keep distinct notes at the same range, but resolve a backlink to a single passage.
@@ -27,19 +28,21 @@ export function network(items, books) {
   }
   for (const k of items) {
     const p = passages.get(range(k)) || passage(k);
-    if (k.note) {
-      const n = add('note-'+k.id,k.note,'Note',k);
+    for (const x of thoughts(k)) {
+      const n = add('note-'+(x.id === 'note' ? k.id : x.id),x.txt,'Note',k);
       n.book = p.book;
       join(p,n,'Note','On passage');
     }
   }
   let first;
   for (const k of items) {
-    if (!k.link?.text) continue;
-    const a = passages.get(range(k)), b = passages.get(range(k.link)) || passage(k.link);
-    if (a !== b) {
-      join(a,b,'Links to','Backlink',k);
-      first ??= a;
+    for (const x of links(k)) {
+      if (!x.text) continue;
+      const a = passages.get(range(k)), b = passages.get(range(x)) || passage(x);
+      if (a !== b) {
+        join(a,b,'Links to','Backlink',{id:k.id,link:x});
+        first ??= a;
+      }
     }
   }
   for (const p of passages.values()) join(p,p.book,'Book','Passage');
@@ -49,16 +52,23 @@ export function network(items, books) {
 // Filter before indexing so a single-book export never includes another book's private notes.
 export function markdown(items, books) {
   const {volumes} = network([...items].sort((a,b)=>a.s-b.s || a.a-b.a), books);
-  const blocks = [];
+  const blocks = [], here = new Map();
+  for (const k of items) here.has(range(k)) ? here.get(range(k)).push(k) : here.set(range(k),[k]);
   const ref = p => '[[#^'+p.key+'|'+p.book.label.replace(/[\[\]|\r\n]/g,' ')+' · passage]]';
   for (const v of volumes.values()) {
     blocks.push('# '+v.label, v.edges.find(e=>e.to.source.au)?.to.source.au);
     for (const {to:p} of v.edges) {
       blocks.push('> '+p.label.replaceAll('\n','\n> '),'^'+p.key);
       if (p.source.ch) blocks.push('*'+p.source.ch+'*');
+      const own = here.get(range(p.source)) || [];
+      blocks.push([...new Set(own.flatMap(tags))].map(t => '#'+t).join(' '));
       for (const {to,owner,relation} of p.edges) {
         if (to.type === 'Note') blocks.push(to.label);
         if (owner) blocks.push(relation+' '+ref(to)+(relation==='Links to' && owner.link.why ? ' · '+owner.link.why : ''));
+      }
+      for (const x of own.flatMap(thread)) {
+        if (x.y === 'ask') blocks.push('**'+x.q.replace(/\s+/g,' ')+'**',x.txt.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g,''));
+        if (x.y === 'pic') blocks.push('*Picture: '+[x.v.title,x.v.caption].filter(Boolean).join('. ')+'*');
       }
     }
   }
@@ -96,7 +106,7 @@ export function graphHtml(graph, state, books) {
   const satellites = edges.map(({to,relation}) => jump(to,`<small>${relation}</small><span>${short(to.label)}</span>`)).join('');
   const connections = edges.filter(e=>e.owner).map(({owner,to,relation}) =>
     `<div class="gEdge">${jump(to,`<small>${relation} · ${esc(to.book.label)}</small>${short(to.label)} →`)}
-    <button class="quiet" data-a="contrast" data-id="${esc(owner.id)}">Practice connection</button></div>`).join('');
+    <button class="quiet" data-a="contrast" data-id="${esc(owner.id)}" data-n="${esc(owner.link.id)}">Practice connection</button></div>`).join('');
   const b = books[n.source?.b];
   const detail = n.source ? `<small>${esc(n.book.label)}${n.source.ch ? ' · ' + esc(n.source.ch) : ''}</small>
     <p class="serif">${esc(n.label)}</p>

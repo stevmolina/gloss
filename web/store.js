@@ -6,7 +6,10 @@ export const NAME = (() => { try { return localStorage.getItem('db') || 'gloss';
 export async function other(name, k, v) { const d = await start(name); try { return await new Promise((ok, no) => { const t = d.transaction('kv', v ? 'readwrite' : 'readonly'), s = t.objectStore('kv'), r = v ? s.put(v, k) : s.get(k); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } }
 // Safari can refuse to store Blobs (always in private browsing), so pictures are kept as bytes and turned back when read.
 const packed = new WeakMap(), toBlob = v => { const b = new Blob([v.bytes], {type: v.type}); packed.set(b, v); return b; };
-async function pack(v) { if (v instanceof Blob) { if (!packed.has(v)) packed.set(v, {bytes: await v.arrayBuffer(), type: v.type}); return packed.get(v); } return v?.cover instanceof Blob ? {...v, cover: await pack(v.cover)} : v; }
+// A book on screen may carry the person's own title and cover over what it came with (see meta.js). What is saved is always what it came with.
+export function unlay(b) { if (b?.orig) { for (const [k, v] of Object.entries(b.orig)) v === undefined ? delete b[k] : b[k] = v; delete b.orig; } return b; }
+export const plain = b => b?.orig ? unlay({...b}) : b;
+async function pack(v) { v = plain(v); if (v instanceof Blob) { if (!packed.has(v)) packed.set(v, {bytes: await v.arrayBuffer(), type: v.type}); return packed.get(v); } return v?.cover instanceof Blob ? {...v, cover: await pack(v.cover)} : v; }
 const unpack = v => v?.bytes ? toBlob(v) : v?.cover?.bytes ? {...v, cover: toBlob(v.cover)} : v;
 const fail = t => t.error || new Error('This browser didn’t let Gloss save. Check that you’re not in a private tab.');
 const run = async (n, mode, f) => { await opened; return new Promise((ok, no) => { const t = db.transaction(n, mode), r = f(t.objectStore(n)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(fail(t)); }); };
@@ -16,6 +19,8 @@ export const put = async (n, k, v) => { const x = await pack(v); return run(n, '
 export const del = (n, k) => run(n, 'readwrite', s => { s.delete(k); });
 // Several changes that must all be saved, or none of them. No value means delete.
 export async function many(l) { if (!l.length) return; const w = await Promise.all(l.map(async ([n, k, v]) => [n, k, await pack(v)])); await opened; return new Promise((ok, no) => { const t = db.transaction([...new Set(w.map(x => x[0]))], 'readwrite'); for (const [n, k, v] of w) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(fail(t)); }); }
+// Everything in this library, when its account is deleted and the person asked for that.
+export async function wipe() { await opened; return new Promise((ok, no) => { const t = db.transaction(NAMES, 'readwrite'); for (const n of NAMES) t.objectStore(n).clear(); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(fail(t)); }); }
 // Everything whose key starts with p, as [the rest of the key, value]. Pictures come as bytes.
 export async function under(n, p) { await opened; return new Promise((ok, no) => { const t = db.transaction(n), s = t.objectStore(n), k = s.getAllKeys(prefix(p)), v = s.getAll(prefix(p)); t.oncomplete = () => ok(k.result.map((x, i) => [x.slice(p.length), v.result[i]])); t.onerror = t.onabort = () => no(fail(t)); }); }
 export const names = n => run(n, 'readonly', s => s.getAllKeys());
@@ -24,6 +29,7 @@ export async function addBook(id, p, more = []) { await opened; const book = awa
 // `keep` is what stays when only the text and pictures leave this device: the book on the shelf, with its place and answers.
 export async function dropBook(id, more = [], keep) { const b = keep && await pack(keep); await opened; return new Promise((ok, no) => { const t = db.transaction(['books','secs','imgs','ans','kv'], 'readwrite'); const kv = t.objectStore('kv'), audioPrefix = 'voice/' + id + '/';
   kv.delete(prefix(audioPrefix));
+  if (!keep) kv.delete(prefix('scene/' + id + '/'));
   const index = kv.get('audioIndex');
   index.onsuccess = () => { if (index.result) kv.put(index.result.filter(e => !e.key.startsWith(audioPrefix)), 'audioIndex'); };
    b ? t.objectStore('books').put(b, id) : t.objectStore('books').delete(id); for (const [n, k, v] of more) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); for (const n of keep ? ['secs','imgs'] : ['secs','imgs','ans']) t.objectStore(n).delete(prefix(id + '/')); t.oncomplete = () => ok(); t.onerror = () => no(fail(t)); }); }

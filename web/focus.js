@@ -2,62 +2,56 @@ import {esc} from './covers.js';
 import {valid} from './review.js';
 import {sourceHtml} from './drill.js';
 import {get,sec} from './store.js';
+import {allTags,fold,tags,thoughts,words} from './thread.js';
 
-const fold = s => s.normalize('NFC').toLowerCase();
-const topics = k => Array.from(fold(k.note || '').matchAll(/(?:^|[^\p{L}\p{M}\p{N}_])#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)/gu), m => m[1]);
-const filters = {query:'',book:'',topic:''};
+const filters = {query:'',book:'',topic:'',more:false};
 export function clearFilters() { filters.query = filters.book = filters.topic = ''; }
+export function onlyTag(tag) { clearFilters(); filters.topic = tag; }
 
+// One search field and the tags. The rest waits behind More.
 // Only replace the results while typing, so the keyboard and selection stay put.
 export function organize(root, items, books, render, start) {
-  const titles = new Map(), tags = new Set();
-  for (const k of items) {
-    titles.set(k.b, books[k.b]?.t || k.t);
-    for (const tag of topics(k)) tags.add(tag);
-  }
+  const titles = new Map(items.map(k => [k.b,books[k.b]?.t || k.t]));
+  const count = allTags(items);
   if (!titles.has(filters.book)) filters.book = '';
-  if (!tags.has(filters.topic)) filters.topic = '';
-  const picker = (key,label,options) => '<select aria-label="'+label+'" name="'+key+'"><option value="">All '+label.toLowerCase()+'s</option>' +
-    options.map(([id,text]) => '<option value="'+esc(id)+'">'+esc(text)+'</option>').join('') + '</select>';
+  if (!count.some(([t]) => t === filters.topic)) filters.topic = '';
   const bar = root.querySelector('.focusTools');
   bar.innerHTML = '<input name="query" type="search" aria-label="Search highlights and notes" placeholder="Search highlights and notes">' +
-    picker('book','Book',[...titles]) + picker('topic','Topic',[...tags].sort().map(t => [t,'#'+t])) +
-    '<button class="quiet" type="button">Clear</button><button class="btn" type="button"></button>';
-  const [clear,practice] = bar.querySelectorAll('button');
+    (count.length ? '<div class="tagBar" role="group" aria-label="Tags">' + count.map(([t,n]) => '<button type="button" data-tag="'+esc(t)+'">#'+esc(t)+' <small>'+n+'</small></button>').join('') + '</div>' : '') +
+    '<div class="focusMore"><select aria-label="Book" name="book"><option value="">All books</option>' +
+    [...titles].map(([id,text]) => '<option value="'+esc(id)+'">'+esc(text)+'</option>').join('') + '</select>' +
+    '<button class="quiet clear" type="button">Clear</button><button class="quiet practiceAll" type="button"></button>' +
+    '<button class="quiet exportAll" type="button" data-a="out">Export</button><button class="quiet importAll" type="button" data-a="importOpen">Import</button></div>';
+  const more = root.querySelector('.keptMore'), extra = bar.querySelector('.focusMore');
+  const clear = bar.querySelector('.clear'), practice = bar.querySelector('.practiceAll'), out = bar.querySelector('.exportAll');
+  const book = bar.querySelector('select'), query = bar.querySelector('input');
   const results = root.querySelector('.focusResults');
-  function update(editing = false) {
-    const words = fold(filters.query).trim().split(/\s+/);
+  function update() {
+    const wanted = fold(filters.query).trim().split(/\s+/);
     const matches = items.filter(k => {
-      if (filters.book && k.b !== filters.book || filters.topic && !topics(k).includes(filters.topic)) return false;
-      const text = fold(k.text+' '+(k.note || ''));
-      return words.every(w => text.includes(w));
+      if (filters.book && k.b !== filters.book || filters.topic && !tags(k).includes(filters.topic)) return false;
+      const text = fold(words(k));
+      return wanted.every(w => text.includes(w));
     });
-    clear.disabled = !Object.values(filters).some(Boolean);
+    const on = !!(filters.query || filters.book || filters.topic);
+    extra.hidden = !on && !filters.more;
+    more?.setAttribute('aria-expanded',filters.more);
+    clear.hidden = !on;
+    out.hidden = bar.querySelector('.importAll').hidden = book.hidden = !filters.more && !filters.book;
+    book.hidden ||= titles.size < 2;
     practice.disabled = !matches.length;
     practice.textContent = 'Practice ('+matches.length+')';
     practice.onclick = () => start(matches);
-    if (!editing) results.innerHTML = matches.length ? render(matches) : '<p role="status" class="say">No matches. Try another word or clear the filters.</p>';
+    for (const b of bar.querySelectorAll('[data-tag]')) b.setAttribute('aria-pressed',b.dataset.tag === filters.topic);
+    results.innerHTML = matches.length ? render(matches) : '<p role="status" class="say">No matches. Try another word or clear the filters.</p>';
   }
-  function restore() {
-    for (const el of bar.querySelectorAll('[name]')) el.value = filters[el.name];
-    update();
-  }
-  // The wide layout edits notes beside the list. Keep the caret in the editor.
-  results.oninput = e => {
-    if (e.target.dataset.c !== 'note') return;
-    setTimeout(() => {
-      if (!bar.isConnected) return;
-      tags.clear();
-      for (const item of items) for (const tag of topics(item)) tags.add(tag);
-      if (filters.topic) tags.add(filters.topic);
-      const select = bar.querySelector('[name=topic]');
-      select.innerHTML = '<option value="">All topics</option>' +
-        [...tags].sort().map(t => '<option value="'+esc(t)+'">#'+esc(t)+'</option>').join('');
-      select.value = filters.topic;
-      update(true);
-    });
-  };
+  function restore() { query.value = filters.query; book.value = filters.book; update(); }
   bar.oninput = e => { filters[e.target.name] = e.target.value; update(); };
+  bar.onclick = e => {
+    const tag = e.target.closest('[data-tag]')?.dataset.tag;
+    if (tag) { filters.topic = filters.topic === tag ? '' : tag; update(); }
+  };
+  if (more) more.onclick = () => { filters.more = !filters.more; update(); };
   clear.onclick = () => { clearFilters(); restore(); };
   restore();
 }
@@ -77,6 +71,6 @@ export async function* practiceCards(items, books, current) {
     const cue = words.length > 3 ? 'Complete the passage: '+words.slice(0,Math.min(10,Math.floor(words.length/2))).join(' ')+'…' :
       'What did you highlight'+(k.ch ? ' in '+k.ch : '')+'?';
     const card = useSaved ? saved : {kept:k.id,q:cue,options:[k.text],answer:0};
-    yield [key,{...card,why:k.note || ''},sourceHtml(b,text,k.a,k.z,'Read in context'),index === items.length-1];
+    yield [key,{...card,why:thoughts(k)[0]?.txt || ''},sourceHtml(b,text,k.a,k.z,'Read in context'),index === items.length-1];
   }
 }

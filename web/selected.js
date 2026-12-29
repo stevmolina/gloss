@@ -20,7 +20,7 @@ function evidence(reply, sources) {
   return result;
 }
 
-export function selected(root, notes, books, language, visit) {
+export function selected(root, notes, books, language, visit, done) {
   const account = Who.user?.acct;
   const list = notes().slice().sort((a,b)=>b.when-a.when).map(k=>({...k}));
   const chosen = new Set(), box = document.createElement('dialog');
@@ -145,7 +145,7 @@ export function selected(root, notes, books, language, visit) {
       const reply=await call('selected',{question,passages:sources.map(k=>k.text),answerLang:language},null,pending.signal);
       if (!box.open || !sources.every(current)) {message=problem;return}
       const rows=evidence(reply,sources);
-      if (rows) answer(rows,question);
+      if (rows) {answer(rows,question); done?.(question,rows)}
       else message='I couldn’t verify an answer in these passages. Try a different question or selection.';
     } catch (e) {message=e instanceof AiError ? e.message : problem}
     finally {

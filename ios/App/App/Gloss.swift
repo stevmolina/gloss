@@ -13,6 +13,7 @@ final class GlossViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(GlossPlugin())
         bridge?.registerPluginInstance(AccountPlugin())
         bridge?.registerPluginInstance(ChatPlanPlugin())
+        bridge?.registerPluginInstance(ListeningPlugin())
         // Reading aloud is heard with the phone on silent, as in other book apps.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
     }
@@ -29,11 +30,13 @@ final class GlossViewController: CAPBridgeViewController {
     }
 
     /// The window's style colours the status bar, the keyboard and menus to match the theme.
-    func paint(_ hex: String, dark: Bool) {
+    /// With a theme that follows the system, the window is left to the system: forcing a style would hide its changes from the page.
+    func paint(_ hex: String, dark: Bool, auto: Bool) {
         guard let color = UIColor.capacitor.color(fromHex: hex) else { return }
-        UserDefaults.standard.set(hex, forKey: Self.saved)
+        // Before the next start the system may change, so the launch colour, which has both, covers that one.
+        if auto { UserDefaults.standard.removeObject(forKey: Self.saved) } else { UserDefaults.standard.set(hex, forKey: Self.saved) }
         fill(color)
-        view.window?.overrideUserInterfaceStyle = dark ? .dark : .light
+        view.window?.overrideUserInterfaceStyle = auto ? .unspecified : dark ? .dark : .light
     }
 
     func uncover() {
@@ -57,6 +60,7 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "paint", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tap", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "define", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "done", returnType: CAPPluginReturnPromise)
     ]
     private var page: GlossViewController? { bridge?.viewController as? GlossViewController }
@@ -85,8 +89,8 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
     }
 
     @objc func paint(_ call: CAPPluginCall) {
-        let hex = call.getString("bg", "#ffffff"), dark = call.getBool("dark", false)
-        DispatchQueue.main.async { self.page?.paint(hex, dark: dark); call.resolve() }
+        let hex = call.getString("bg", "#ffffff"), dark = call.getBool("dark", false), auto = call.getBool("auto", false)
+        DispatchQueue.main.async { self.page?.paint(hex, dark: dark, auto: auto); call.resolve() }
     }
 
     @objc func ready(_ call: CAPPluginCall) {
@@ -95,6 +99,19 @@ final class GlossPlugin: CAPInstancePlugin, CAPBridgedPlugin {
 
     @objc func tap(_ call: CAPPluginCall) {
         DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred(); call.resolve() }
+    }
+
+    /// Apple's own dictionary, over the page. It also opens without the word, where dictionaries can be added.
+    @objc func define(_ call: CAPPluginCall) {
+        let word = call.getString("word", "")
+        DispatchQueue.main.async {
+            guard !word.isEmpty, let page = self.bridge?.viewController, page.presentedViewController == nil else { return call.resolve(["found": false]) }
+            let dictionary = UIReferenceLibraryViewController(term: word)
+            // A sheet on the iPad, not the whole screen. The iPhone does the same with it either way.
+            dictionary.modalPresentationStyle = .formSheet
+            page.present(dictionary, animated: true)
+            call.resolve(["found": UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: word)])
+        }
     }
 
     /// iOS hands over a copy of the file. Once it is in the library, the copy goes.

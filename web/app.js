@@ -1,20 +1,25 @@
 import {prepareOfflineVoice} from './local-speech.js';
 import {unlockNarration, narrationBuffer} from './narration.js';
-import {organize,practiceCards,clearFilters} from './focus.js';
-import {network,graphHtml,searchGraph,markdown} from './graph.js';
+import {organize,practiceCards,clearFilters,onlyTag} from './focus.js';
+import {network,graphHtml,searchGraph} from './graph.js'; import {setup as graphs, keyOf} from './graphview.js'; import * as past from './past.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
-import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
-import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
-import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
+import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {isPdf, parsePdf} from './pdf.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import * as SCENE from './scene.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
+import * as meta from './meta.js'; import {setup as shelf} from './book.js'; import {setup as picker} from './shelf.js';
+import {plan} from './plan.js'; import {setup as calls} from './live.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
+import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js'; import * as notes from './notes.js'; import {setup as cards} from './card.js';
+import {setup as finder} from './find.js';
+import {setup as comfort, isDark} from './comfort.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 if (N) await plan.run('status').catch(() => {});
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const dev = $('#dev'), flow = $('#flow'), lift = $('#lift'), pager = $('#pager'), sheet = $('#sheet'), head = $('#head'), body = $('#body'), act = $('#act');
 import {selected} from './selected.js';
+import {sleeper} from './sleep.js';
+import {listening} from './listen.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = (d, x = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${x}>${d.split('|').map(p => `<path d="${p}"/>`).join('')}</svg>`;
-const IC = {explain:'M9 18h6|M10 21h4|M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1 1 1 1.9h6c0-.9.3-1.3 1-1.9A6.5 6.5 0 0 0 12 3z',highlight:'M4 20.5h16|M8.5 13.5l7-9.5 4 3-7 9.5-4.5 .5z',translate:'M5 8l6 6|M4 14l6-6 2-3|M2 5h12|M7 2h1|M22 22l-5-10-5 10|M14 18h6',visualize:'M4 19V9|M10 19V5|M16 19v-7|M21 19H3',connect:'M8.7 15.2l6.6-6.4|M6.2 14.2a3.2 3.2 0 1 0 .1 0z|M17.8 3.5a3.2 3.2 0 1 0 .1 0z',list:'M4 6h16|M4 12h16|M4 18h10',type:'M2.5 18L7.5 5l5 13|M4.2 14h6.6|M21 18v-7.5|M21 14.2a3.3 3.8 0 1 0 0 .1',listen:'M4 15v-3a8 8 0 0 1 16 0v3|M4 14.5h3v6H6a2 2 0 0 1-2-2z|M20 14.5h-3v6h1a2 2 0 0 0 2-2z',ask:'M4 5h16v11h-9l-4 4v-4H4z',mark:'M7 4h10v16l-5-4-5 4z',back:'M15 5l-7 7 7 7',fwd:'M9 5l7 7-7 7',rew:'M12 6l-6 6 6 6|M19 6l-6 6 6 6',play:'M8 5l11 7-11 7z',pause:'M8.5 5v14|M15.5 5v14',look:'M12 3.5a8.5 8.5 0 1 0 .1 0z|M12 3.5v17|M12 7.5h7|M12 12h8.5|M12 16.5h7',grow:'M14 4.5h5.500V10|M10 19.5H4.5V14|M19.5 4.5L13.5 10.5|M4.5 19.5l6-6',shrink:'M19.5 10H14V4.5|M4.5 14H10v5.5|M14 10l6-6|M10 14l-6 6',mic:'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5.5 11a6.5 6.5 0 0 0 13 0|M12 17.5V21',up:'M12 19V5|M6 11l6-6 6 6',plus:'M12 5v14|M5 12h14',x:'M6.5 6.5l11 11|M17.5 6.5l-11 11',me:'M12 4a4 4 0 1 0 .1 0z|M4.500 20c.6-4 3.700-6 7.500-6s6.900 2 7.500 6',share:'M12 15V4|M8 7.500L12 3.500l4 4|M7 11H5v9.500h14V11h-2'};
+const IC = {live:'M4 10v4|M8 7v10|M12 4v16|M16 7v10|M20 10v4',explain:'M9 18h6|M10 21h4|M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1 1 1 1.9h6c0-.9.3-1.3 1-1.9A6.5 6.5 0 0 0 12 3z',highlight:'M4 20.5h16|M8.5 13.5l7-9.5 4 3-7 9.5-4.5 .5z',translate:'M5 8l6 6|M4 14l6-6 2-3|M2 5h12|M7 2h1|M22 22l-5-10-5 10|M14 18h6',visualize:'M4 19V9|M10 19V5|M16 19v-7|M21 19H3',connect:'M8.7 15.2l6.6-6.4|M6.2 14.2a3.2 3.2 0 1 0 .1 0z|M17.8 3.5a3.2 3.2 0 1 0 .1 0z',list:'M4 6h16|M4 12h16|M4 18h10',type:'M2.5 18L7.5 5l5 13|M4.2 14h6.6|M21 18v-7.5|M21 14.2a3.3 3.8 0 1 0 0 .1',listen:'M4 15v-3a8 8 0 0 1 16 0v3|M4 14.5h3v6H6a2 2 0 0 1-2-2z|M20 14.5h-3v6h1a2 2 0 0 0 2-2z',ask:'M4 5h16v11h-9l-4 4v-4H4z',mark:'M7 4h10v16l-5-4-5 4z',back:'M15 5l-7 7 7 7',fwd:'M9 5l7 7-7 7',rew:'M12 6l-6 6 6 6|M19 6l-6 6 6 6',play:'M8 5l11 7-11 7z',pause:'M8.5 5v14|M15.5 5v14',look:'M12 3.5a8.5 8.5 0 1 0 .1 0z|M12 3.5v17|M12 7.5h7|M12 12h8.5|M12 16.5h7',grow:'M14 4.5h5.500V10|M10 19.5H4.5V14|M19.5 4.5L13.5 10.5|M4.5 19.5l6-6',shrink:'M19.5 10H14V4.5|M4.5 14H10v5.5|M14 10l6-6|M10 14l-6 6',mic:'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5.5 11a6.5 6.5 0 0 0 13 0|M12 17.5V21',up:'M12 19V5|M6 11l6-6 6 6',plus:'M12 5v14|M5 12h14',x:'M6.5 6.5l11 11|M17.5 6.5l-11 11',me:'M12 4a4 4 0 1 0 .1 0z|M4.500 20c.6-4 3.700-6 7.500-6s6.900 2 7.500 6',share:'M12 15V4|M8 7.500L12 3.500l4 4|M7 11H5v9.500h14V11h-2'};
 const chev = I(IC.fwd);
 const FACES = [['Literata',"'Literata Variable',Georgia,serif",1],['Garamond',"'EB Garamond Variable',Garamond,serif",1.12],['Hyperlegible',"'Atkinson Hyperlegible Next Variable',Verdana,sans-serif",.98],['Source Serif',"'Source Serif 4 Variable',Georgia,serif",1.04],['Geist',"'Geist Variable',-apple-system,sans-serif",.93]], LHS = [['Tight',1.42],['Book',1.56],['Loose',1.75]];
 const LOOKS = {clear:{n:'Clear',d:'White and quiet',f:[3,1,2],t:[['paper','Light','#ffffff','#1d1d1f'],['night','Dark','#000000','#e8e8ed']],sh:['#ffffff','#1d1d1f'],mk:'#cfe2ff'},ink:{n:'Ink',d:'White page, black tools',f:[4,3,2],t:[['paper','Light','#ffffff','#0a0a0a'],['night','Dark','#000000','#e6e6e6']],sh:['#0a0a0a','#ffffff'],mk:'#0a0a0a'},slate:{n:'Slate',d:'Cool and organized',f:[0,3,2],t:[['paper','Light','#f5f6f7','#1a1d21'],['night','Dark','#121416','#d9dce0']],sh:['#ffffff','#1a1d21'],mk:'#bfe6d3'},harbour:{n:'Harbour',d:'Warm paper',f:[0,1,2],t:[['paper','Paper','#f1ebdb','#22303a'],['white','White','#fff','#1d2529'],['dusk','Dusk','#343a3d','#e6dfcd'],['night','Night','#0f1519','#cfc8b6']],sh:['#faf6ea','#22303a'],mk:'#f3cf63'}};
@@ -25,7 +30,7 @@ const SAVE = ['look','theme','openIn','fs','face','lh','rate','pauseEnd','lang',
 const setRows = () => [['kv', 'set', pick(SAVE)], ['kv', 'prompts', pick(promptKeys())]]; // Prompts have a row of their own: an older version in another tab writes the first one again without them.
 // These settings are the same on every device. Text size, voice and how answers open fit one screen, so they stay with it.
 const SHARED = ['look','theme','face','lh','rate','pauseEnd','lang','mine'], was = {}, noted = () => SHARED.forEach(k => was[k] = S[k]), saveSet = () => { const d = SHARED.filter(k => S[k] !== was[k]); noted(); return db.many([...setRows(), ...d.flatMap(k => sync.row('set', k))]); };
-const L_ = () => LOOKS[S.look]; let BOOKS = {}, KEPT = [], W = 393, H = 852;
+const L_ = () => LOOKS[S.look]; const COMFORT = comfort({S, $, dev, esc, chev, toast: t => toast(t), native: N, quote: () => quote(), looks: LOOKS, blocked: () => !!(S.kind || S.play || S.ret || document.hidden), B: () => B(), frac: (b, p) => frac(b, p), chapIx: (b, s, o) => chapIx(b, s, o), seen: p => seen(p), pageOf: o => pageOf(o), relayout: () => size(), repaint: () => repaint(), jump: to => jump(to), moveTo: (s, o) => FIND.to(s, o), turn: d => { next(d); chrome(true); }, controls: on => chrome(on)}); COMFORT.early(); let BOOKS = {}, KEPT = [], W = 393, H = 852;
 // The window decides the layout, never the device. ROOM: space for more than a phone. WIDE: two pages, like an open book. P is the width of one page, Z how much larger its text is.
 let ROOM = false, WIDE = false, P = 393, Z = 1;
 const B = () => BOOKS[S.book], order = () => Object.values(BOOKS).filter(b => !b.away || Who.user).sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
@@ -36,7 +41,7 @@ const putAns = (k, v) => db.many([['ans', k, v], ...sync.row('ans', k)]), putKep
 const total = b => b.total ??= b.lens.reduce((a, x) => a + x, 0) || 1, frac = (b, p = b.pos) => p ? clamp((b.lens.slice(0, p.s).reduce((a, x) => a + x, 0) + p.o) / total(b), 0, 1) : 0;
 const chapIx = (b, s, o) => { let r = -1; b.toc.forEach((c, i) => { if (c.s < s || c.s === s && c.o <= o + 2) r = i; }); return r; }, chap = (b, s, o) => b.toc[chapIx(b, s, o)]?.t || '';
 const when = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 && new Date(t).getDate() === new Date().getDate() ? 'Today' : d < 2 ? 'Yesterday' : new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'long'}); };
-let tt; function toast(t, act) { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${act || ''}`; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, act ? 7000 : 3600); }
+let tt; function toast(t, act) { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${act || ''}`; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, act || t.length > 60 ? 7000 : 3600); }
 
 /* ---------- drag helper: touch + mouse, one path ---------- */
 let lastTouch = 0, dragged = 0;
@@ -73,12 +78,12 @@ function hit(x, y, L) { let a = 0, z = text.length - 1, best = -1; if (z < 0) re
 const WCH = /[\p{L}\p{N}’'\-]/u, word = o => { let a = o, z = o; while (a > 0 && WCH.test(text[a - 1])) a--; while (z < text.length && WCH.test(text[z])) z++; return z > a ? [a, z] : [o, o + 1]; };
 
 /* ---------- painting ---------- */
-const HL = {}; if (window.Highlight) for (const [k, p] of [['asked', 0], ['hl', 1], ['now', 2], ['on', 3], ['say', 4]]) { HL[k] = new Highlight(); HL[k].priority = p; CSS.highlights.set('g-' + k, HL[k]); }
+const HL = {}; if (window.Highlight) for (const [k, p] of [['asked', 0], ['hl', 1], ['more', 1], ['now', 2], ['on', 3], ['say', 4]]) { HL[k] = new Highlight(); HL[k].priority = p; CSS.highlights.set('g-' + k, HL[k]); }
 const mark = (k, l) => { const h = HL[k]; if (!h) return; h.clear(); if (nodes.length) for (const [a, z] of l) if (a < text.length) h.add(rng(a, Math.min(z, text.length))); };
 const hlStyle = document.head.appendChild(document.createElement('style'));
-function inks() { const c = getComputedStyle(dev), v = n => c.getPropertyValue('--' + n).trim(), ink = S.look === 'ink'; hlStyle.textContent = `::highlight(g-asked){text-decoration:underline 1px ${v('faint')};text-underline-offset:.26em}::highlight(g-hl){${ink ? `text-decoration:underline 2.5px ${v('ink')};text-underline-offset:.24em` : `background-color:color-mix(in srgb,${v('mark')} 58%,${v('bg')})`}}::highlight(g-now){background-color:${v('now')}}::highlight(g-on){background-color:${v('mark')};color:${v('markink')};text-decoration:none}::highlight(g-say){background-color:${ink ? v('pen') : v('mark')};color:${ink ? '#0a0a0a' : v('markink')}}`; $('meta[name=theme-color]').content = v('bg'); }
+function inks() { const c = getComputedStyle(dev), v = n => c.getPropertyValue('--' + n).trim(), ink = S.look === 'ink'; hlStyle.textContent = `::highlight(g-asked){text-decoration:underline 1px ${v('faint')};text-underline-offset:.26em}::highlight(g-hl){${ink ? `text-decoration:underline 2.5px ${v('ink')};text-underline-offset:.24em` : `background-color:color-mix(in srgb,${v('mark')} 58%,${v('bg')})`}}::highlight(g-more){text-decoration:${ink ? `underline double 2px ${v('ink')}` : `underline 1.5px color-mix(in srgb,${v('ink')} 55%,transparent)`};text-underline-offset:.26em}::highlight(g-now){background-color:${v('now')}}::highlight(g-on){background-color:${v('mark')};color:${v('markink')};text-decoration:none}::highlight(g-say){background-color:${ink ? v('pen') : v('mark')};color:${ink ? '#0a0a0a' : v('markink')}}`; $('meta[name=theme-color]').content = v('bg'); }
 const keptHere = () => KEPT.filter(k => k.b === S.book && k.s === S.s && k.z > k.a);
-function paint() { mark('hl', keptHere().map(k => [k.a, k.z])); mark('asked', S.sel ? [] : (B()?.asked?.[S.s] || [])); }
+function paint() { mark('hl', keptHere().map(k => [k.a, k.z])); mark('more', keptHere().filter(notes.under).map(k => [k.a, k.z])); mark('asked', S.sel ? [] : (B()?.asked?.[S.s] || [])); }
 
 /* ---------- pages ---------- */
 // A panel covers the right page, so only one page shows then. The text under it never moves to another line.
@@ -87,30 +92,30 @@ const side = () => WIDE && !!S.kind && !!S.snap && S.snap !== 'compact', shown =
 function go(p, anim = true, keep) { p = clamp(p, 0, S.pages - 1); S.page = shown() > 1 ? p - p % 2 : p; flow.classList.toggle('drag', !anim); flow.style.transform = `translateX(${-S.page * P}px)`; if (!anim) { flow.offsetWidth; flow.classList.remove('drag'); } S.anchor = keep ?? firstOn(S.page); if (!S.ret) keepPos(); foot(); }
 const settle = () => { const p = pageOf(S.anchor), n = shown(), q = n > 1 ? S.page - S.page % 2 : S.page; if (p < q || p >= q + n) go(q); else if (q !== S.page) go(q, true, S.anchor); else foot(); };
 // Only a page that he turned is a new place. Opening a book, a turn of the iPad or a larger letter must never win over the place from another device.
-function keepPos() { const b = B(), p = {s: S.s, o: S.anchor}, a = S.at, same = a?.b === b.id && a.s === p.s && a.o === p.o, first = !b.pos && p.s === (b.start || 0) && !p.o; if (same && S.far) return; S.at = {b: b.id, ...p}; S.far = null; b.pos = p; b.opened = Date.now(); if (lastOn() === S.pages - 1) (b.seen ??= {})[S.s] = 1; same || first ? saveBook(b) : saveBook(b, 'pos', b.id); }
-const chapEnd = () => { const n = B().toc.find(c => c.s === S.s && c.o > S.anchor + 2 && pageOf(c.o) > S.page); return n ? pageOf(n.o) : S.pages; };
-function foot() { if (!B()) return; const b = B(), l = chapEnd() - 1 - lastOn(), n = shown(), last = S.s === b.lens.length - 1; const about = LEARN.offer(b); $('#foot').innerHTML = `<span>${Math.round(frac(b, {s: S.s, o: S.anchor}) * 100)}%</span>${about}<span>${l > 0 ? `${l} page${l > 1 ? 's' : ''} left${about ? '' : ' in this chapter'}` : last || about ? 'Last page' : 'Last page of this chapter'}</span>`; const f = S.pages > n ? Math.floor(S.page / n) / (Math.ceil(S.pages / n) - 1) : 1; $('#scrub i').style.width = $('#scrub b').style.left = f * 100 + '%'; const e = $('#scrub'); e.setAttribute('aria-valuenow', S.page + 1); e.setAttribute('aria-valuemax', S.pages); e.setAttribute('aria-valuetext', lastOn() > S.page ? `Pages ${S.page + 1} and ${S.page + 2} of ${S.pages}` : `Page ${S.page + 1} of ${S.pages}`); const m = (b.marks || []).some(k => k.s === S.s && seen(pageOf(k.o))); $('#bm').classList.toggle('set', m); $('#bm').setAttribute('aria-pressed', m); }
+function keepPos() { const b = B(), was = frac(b), p = {s: S.s, o: S.anchor}, a = S.at, same = a?.b === b.id && a.s === p.s && a.o === p.o, first = !b.pos && p.s === (b.start || 0) && !p.o; if (same && S.far) return; S.at = {b: b.id, ...p}; S.far = null; b.pos = p; b.opened = Date.now(); if (S.view === 'reader' && !S.ret) past.reading(b, {...p, f: Math.round(frac(b) * 100)}); if (lastOn() === S.pages - 1) (b.seen ??= {})[S.s] = 1; if (same || first) return saveBook(b); saveBook(b, 'pos', b.id); const read = meta.turned(b, was, frac(b)); if (read) sync.setMeta(b.id + '/state', read); }
+const chapNext = () => B().toc.find(c => c.s === S.s && c.o > S.anchor + 2 && pageOf(c.o) > S.page), pageKey = () => `${S.book}:${S.s}:${S.page}:${S.pages}`;
+function foot() { if (!B()) return; const b = B(), after = chapNext(), l = (after ? pageOf(after.o) : S.pages) - 1 - lastOn(), n = shown(), last = S.s === b.lens.length - 1; const about = LEARN.offer(b); $('#foot').innerHTML = `<span>${Math.round(frac(b, {s: S.s, o: S.anchor}) * 100)}%</span>${about}${COMFORT.left({key: pageKey(), lang: b.lang, pages: l, chars: (after ? after.o : text.length) - S.anchor, short: !!about, end: last})}`; COMFORT.slider(); const m = (b.marks || []).some(k => k.s === S.s && seen(pageOf(k.o))); $('#bm').classList.toggle('set', m); $('#bm').setAttribute('aria-pressed', m); FIND.show(); }
 function layout(anchor = S.anchor) { const f = FACES[L_().f[S.face]]; dev.style.setProperty('--face', f[1]); dev.style.setProperty('--fs', S.fs * f[2] * Z + 'px'); dev.style.setProperty('--lh', LHS[S.lh][1]); inks(); if (!S.book || S.view !== 'reader') return; const r = [...(flow.lastElementChild?.getClientRects() || [])].at(-1); S.pages = Math.max(r ? colOf(r) : 0, pageOf(text.length - 1)) + 1; anchor = anchor || 0; go(pageOf(S.sel && S.kind && !S.turned ? S.sel[0] : anchor), false, anchor); if (S.sel) { handles(); liftFor(); } fontsIn(); }
 // WebKit does not always send `loadingdone`, and pages counted in the stand-in font are too few: the end of a chapter would be skipped. Count again when the font is in.
 let awaited = false; function fontsIn() { if (awaited || document.fonts.status !== 'loading') return; awaited = true; document.fonts.ready.then(() => { awaited = false; if (S.view === 'reader') layout(); }); }
 let turning = false;
-async function goSec(n, end) { const b = B(); if (n < 0 || n >= b.lens.length || turning) { go(S.page); return; } turning = true; try { const d = end ? 1 : -1, m = b.lens.length; if (!calm) await flow.animate([{transform: flow.style.transform}, {transform: `translateX(${-S.page * P + d * W}px)`}], {duration: 190, easing: 'ease-in', fill: 'forwards'}).finished; if (!await renderSec(n)) return; flow.getAnimations().forEach(a => a.cancel()); layout(0); if (end) go(S.pages - 1, false); if (!calm) flow.animate([{transform: `translateX(${-S.page * P - d * W * .5}px)`, opacity: 0}, {transform: flow.style.transform, opacity: 1}], {duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)'}); if (!end && b.lens[n - 1] > 1500) sumFor(b, n - 1).catch(() => {}); } finally { turning = false; } }
-function next(d) { if (S.chrome) chrome(false); const b = B(); if (side()) S.turned = 1; if (side() && (d > 0 ? S.page === S.pages - 1 : !S.page)) { go(S.page, true, S.anchor); return; } if (d > 0 && lastOn() === S.pages - 1) { const last = S.s === b.lens.length - 1; if (S.ret) { go(S.page); return; } const big = b.lens[S.s] > 2500; if (last || S.pauseEnd && big && !(b.paused ??= {})[S.s]) { (b.paused ??= {})[S.s] = 1; saveBook(b); go(S.page); open('end', 'half'); return; } goSec(S.s + 1); return; } if (d < 0 && S.page === 0) { goSec(S.s - 1, true); return; } go(S.page + d * shown()); }
+async function goSec(n, end) { const b = B(); if (n < 0 || n >= b.lens.length || turning) { go(S.page); return; } turning = true; try { const d = end ? 1 : -1, m = b.lens.length; if (!calm) await flow.animate([{transform: flow.style.transform}, {transform: `translateX(${-S.page * P + d * W}px)`}], {duration: 190, easing: 'ease-in', fill: 'forwards'}).finished; if (!await renderSec(n)) return; flow.getAnimations().forEach(a => a.cancel()); layout(0); if (end) go(S.pages - 1, false); FIND.turn(); if (!calm) flow.animate([{transform: `translateX(${-S.page * P - d * W * .5}px)`, opacity: 0}, {transform: flow.style.transform, opacity: 1}], {duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)'}); if (!end && b.lens[n - 1] > 1500) sumFor(b, n - 1).catch(() => {}); } finally { turning = false; } }
+function next(d) { if (S.chrome) chrome(false); const b = B(); if (d > 0) COMFORT.turned(pageKey(), () => (lastOn() < S.pages - 1 ? firstOn(lastOn() + 1) : text.length) - firstOn(S.page)); if (side()) S.turned = 1; if (side() && (d > 0 ? S.page === S.pages - 1 : !S.page)) { go(S.page, true, S.anchor); return; } if (d > 0 && lastOn() === S.pages - 1) { const last = S.s === b.lens.length - 1; if (S.ret) { go(S.page); return; } const big = b.lens[S.s] > 2500; if (last || S.pauseEnd && big && !(b.paused ??= {})[S.s]) { (b.paused ??= {})[S.s] = 1; saveBook(b); go(S.page); open('end', 'half'); return; } goSec(S.s + 1); return; } if (d < 0 && S.page === 0) { goSec(S.s - 1, true); return; } go(S.page + d * shown()); FIND.turn(); }
 
 /* ---------- navigation ---------- */
-function view(v) { S.view = v; $('#lib').hidden = v !== 'lib'; $('#kept').hidden = v !== 'kept'; $('#tabs').hidden = v === 'reader'; $('#reader').hidden = v !== 'reader'; $$('#tabs [data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); if (v === 'lib') lib(); if (v === 'kept') kept(); }
+function view(v) { COMFORT.spoil(); S.view = v; if (v !== 'reader') FIND.forget(); $('#lib').hidden = v !== 'lib'; $('#kept').hidden = v !== 'kept'; $('#tabs').hidden = v === 'reader'; $('#reader').hidden = v !== 'reader'; $$('#tabs [data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); if (v === 'lib') lib(); if (v === 'kept') kept(); }
 const alone = () => __APP__ || matchMedia('(display-mode:standalone)').matches || navigator.standalone === true, iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); let installer = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (S.view === 'lib') lib(); });
 const banner = () => alone() || S.noBanner ? '' : installer ? `<div class="inst"><p><b>Keep Gloss on this device</b>It opens like an app and works offline.</p><button class="quiet" data-a="install">Install</button></div>` : iOS ? `<div class="inst"><p><b>Put Gloss on your Home Screen first</b>Tap the menu in Safari’s address bar, then Share, View More, “Add to Home Screen”. Books you add here in the browser don’t move to the app.</p></div>` : '';
 const samp = (s, i) => `<button data-a="sample" data-n="${i}">${cover({...s, id: s.f})}<span><b>${s.t}</b><small>${s.a}</small></span></button>`;
-const st8 = x => { if (x.away) return x.id in sync.st.down ? 'Downloading' : 'Not downloaded'; const p = Math.round(frac(x) * 100); return p >= 99 ? 'Finished' : p > 0 ? p + '% read' : 'Not started'; };
+const st8 = x => { if (x.away) return x.id in sync.st.down ? 'Downloading' : 'Not downloaded'; return meta.said(x, Math.round(frac(x) * 100)); };
 // The library with room: the book he is in beside its cover, the rest across the full width.
-function roomy(l) { const k = S.look, b = l[0], o = l.slice(1), have = new Set(l.map(x => x.art)), free = SAMPLES.map((s, i) => [s, i]).filter(([s]) => !have.has(s.art));
-  if (!b) return `<div class="hello"><div><h1>Read anything.<br>Understand it.</h1><p class="lead2">Hold any sentence and Gloss explains it, draws it, or links it to something you’ve already read. It never gives away what comes next.</p>${banner()}<button class="btn" data-a="pick">Add an EPUB</button></div><div class="cl"><h2>Or start with a classic</h2><div class="trio">${SAMPLES.map((s, i) => `<button data-a="sample" data-n="${i}">${cover({...s, id: s.f})}<b>${s.t}</b><small>${s.a}</small><span>${s.d}</span></button>`).join('')}</div></div></div>`;
+function roomy(l) { const k = S.look, b = l[0], o = PICK.shelf(l), have = new Set(l.map(x => x.art)), free = SAMPLES.map((s, i) => [s, i]).filter(([s]) => !have.has(s.art));
+  if (!b) return `<div class="hello"><div><h1>Read anything.<br>Understand it.</h1><p class="lead2">Hold any sentence and Gloss explains it, draws it, or links it to something you’ve already read. It never gives away what comes next.</p>${banner()}<button class="btn" data-a="pick">Add your own book</button></div><div class="cl"><h2>Or start with a classic</h2><div class="trio">${SAMPLES.map((s, i) => `<button data-a="sample" data-n="${i}">${cover({...s, id: s.f})}<b>${s.t}</b><small>${s.a}</small><span>${s.d}</span></button>`).join('')}</div></div></div>`;
   const f = Math.round(frac(b) * 100), c = b.pos ? chap(b, b.pos.s, b.pos.o) : '', T = esc(b.t), big = b.t.length > 34 ? ' class="sm"' : b.t.length > 17 ? ' class="md"' : '';
   const card = (a, cv, t, au, s) => `<button ${a}>${k === 'clear' ? `<span class="tile">${cv}</span>` : cv}<span><b>${esc(t)}</b><small>${k === 'ink' || k === 'slate' ? esc(au) + (k === 'ink' ? '. ' + s : '') : s}</small></span>${k === 'slate' ? `<small>${s}</small>` : ''}</button>`;
   const cards = o.map(x => card(`data-a="book" data-id="${x.id}"`, cover(x), x.t, x.a, st8(x))).join('') + (o.length < 5 && !(Who.user && l.some(x => x.away)) ? free.map(([s, i]) => card(`data-a="sample" data-n="${i}"`, cover({...s, id: s.f}), s.t, s.a, 'Free classic')).join('') : '');
-  return `<div class="stage"><button class="hero" data-a="open" data-id="${b.id}" aria-label="Open ${T}">${cover(b)}</button><div class="meta"><h1${big}>${T}</h1><p class="au">${esc(b.a)}</p>${b.d ? `<p class="ds">${esc(b.d)}</p>` : ''}<div class="prog"><i class="pg" style="--p:${f}%"></i><p><span>${esc(f > 0 && f < 99 && c.toLowerCase() !== b.t.toLowerCase() ? c : '')}</span><span>${st8(b)}</span></p></div><button class="btn" data-a="open" data-id="${b.id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button></div></div><div id="reviewSlot"></div>${LEARN.askLibrary()}${banner()}<h2>${o.length ? 'On the shelf' : 'Next on the shelf'}</h2><div class="${{clear: 'grid', ink: 'names', slate: 'rows', harbour: 'shelf'}[k]} rg">${cards}<button data-a="add" class="ad">${`<span class="tile plus">${I(IC.plus)}</span>`}<span><b>Add a book</b><small>EPUB, or a classic</small></span></button></div>`; }
+  return `<div class="stage"><button class="hero" data-a="open" data-id="${b.id}" aria-label="Open ${T}">${cover(b)}</button><div class="meta"><h1${big}>${T}</h1><p class="au">${esc(b.a)}</p>${b.d ? `<p class="ds">${esc(b.d)}</p>` : ''}<div class="prog"><i class="pg" style="--p:${f}%"></i><p><span>${esc(f > 0 && f < 99 && c.toLowerCase() !== b.t.toLowerCase() ? c : '')}</span><span>${st8(b)}</span></p></div><button class="btn" data-a="open" data-id="${b.id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button></div></div><div id="reviewSlot"></div>${LEARN.askLibrary()}${banner()}${cards ? `<h2>${o.length ? 'On the shelf' : 'Next on the shelf'}</h2><div class="${{clear: 'grid', ink: 'names', slate: 'rows', harbour: 'shelf'}[k]} rg">${cards}</div>` : ''}`; }
 let reviewVersion = 0, queue = [];
 async function refreshReview() {
   const version = ++reviewVersion;
@@ -156,6 +161,8 @@ async function saveMiss(id,x) {
   const key = id + '/review/' + await hashOf(new TextEncoder().encode(s + '/' + x.q).buffer);
   await putAns(key, schedule({s, a:x.a, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:x.quote}, false));
 }
+// One line in the history for all the cards of one sitting.
+let marks = []; function graded() { const l = marks; marks = []; if (!l.length) return; const one = l.every(x => x.b === l[0].b) && BOOKS[l[0].b]; past.log({y: 'review', ...(one ? {b: one.id, t: one.t} : {}), n: l.length, right: l.filter(x => x.ok).length, l: l.map(({q, ok}) => ({q, ok}))}); }
 function reviewCard(mode) {
   if (mode === 'loading') return put('',wait('Checking passages'));
   const [key,v,source,last] = queue[0], b = BOOKS[key.slice(0,16)];
@@ -184,31 +191,40 @@ function lib() {
   }
   ME.show();
   queueMicrotask(refreshReview);
-  const l = order(), el = $('#lib'), k = S.look, b = l[0], o = l.slice(1), lk = `<button class="ic lookb" data-a="look" aria-label="Change the look">${I(IC.look)}</button>`; dev.style.setProperty('--tint', b ? tintOf(b) : 'transparent'); dev.classList.toggle('lighttint', !!b && !darkTint(tintOf(b)));
-  if (ROOM) { el.innerHTML = roomy(l); el.className = 'view scroll' + (b ? '' : ' empty'); el.scrollTop = 0; el.onscroll = null; dev.classList.remove('past'); return; }
-  if (!b) { el.className = 'view scroll empty'; el.innerHTML = lk + `<h1>Read anything.<br>Understand it.</h1><p class="lead2">Hold any sentence and Gloss explains it, draws it, or links it to something you’ve already read. It never gives away what comes next.</p>${banner()}<button class="btn" data-a="pick">Add an EPUB</button><h2>Or start with a classic</h2><div class="rows">${SAMPLES.map(samp).join('')}</div>`; return; }
-  el.className = 'view scroll'; const f = Math.round(frac(b) * 100), c = b.pos ? chap(b, b.pos.s, b.pos.o) : '', where = b.away ? st8(b) : f >= 99 ? 'Finished' : f > 0 ? `${c && c.length < 34 && c.toLowerCase() !== b.t.toLowerCase() ? c + '. ' : ''}${f}% read` : 'Not started', T = esc(b.t), st = st8, ad = '<div id="reviewSlot"></div>' + LEARN.askLibrary() + banner();
+  const l = order(), el = $('#lib'), k = S.look, b = l[0], o = PICK.shelf(l), lk = ME.corner(); dev.style.setProperty('--tint', b ? tintOf(b) : 'transparent'); dev.classList.toggle('lighttint', !!b && !darkTint(tintOf(b)));
+  if (ROOM) { el.innerHTML = roomy(l); el.className = 'view scroll' + (b ? '' : ' empty'); SHELF.dress(el); el.scrollTop = 0; el.onscroll = null; dev.classList.remove('past'); return; }
+  if (!b) { el.className = 'view scroll empty'; el.innerHTML = lk + `<h1>Read anything.<br>Understand it.</h1><p class="lead2">Hold any sentence and Gloss explains it, draws it, or links it to something you’ve already read. It never gives away what comes next.</p>${banner()}<button class="btn" data-a="pick">Add your own book</button><h2>Or start with a classic</h2><div class="rows">${SAMPLES.map(samp).join('')}</div>`; return; }
+  el.className = 'view scroll'; const f = Math.round(frac(b) * 100), c = b.pos ? chap(b, b.pos.s, b.pos.o) : '', where = b.away ? st8(b) : f > 0 && f < 99 && meta.status(b, f) === 'read' ? `${c && c.length < 34 && c.toLowerCase() !== b.t.toLowerCase() ? c + '. ' : ''}${f}% read` : meta.said(b, f), T = esc(b.t), st = st8, ad = '<div id="reviewSlot"></div>' + LEARN.askLibrary() + banner();
   const hero = x => `<button class="hero" data-a="open" data-id="${b.id}" aria-label="Open ${T}">${x}</button>`, bt = `<button class="btn" data-a="open" data-id="${b.id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button>`, row = (x, h) => `<button data-a="book" data-id="${x.id}">${h}</button>`, big = b.t.length > 34 ? ' class="sm"' : b.t.length > 17 ? ' class="md"' : '';
-  const plus = `<button data-a="add"><span class="tile plus">${I(IC.plus)}</span><b>Add a book</b><small>EPUB, or a classic</small></button>`;
-  el.innerHTML = lk + (k === 'clear' ? hero(`<h1${big}>${T}</h1><p>${esc(b.a)}${b.a ? '. ' : ''}${esc(where)}</p><span class="tile">${cover(b)}</span>`) + bt + ad + `<h2>On the shelf</h2><div class="grid">${o.map(x => row(x, `<span class="tile">${cover(x)}</span><b>${esc(x.t)}</b><small>${st(x)}</small>`)).join('')}${plus}</div>`
-    : k === 'ink' ? hero(cover(b)) + `<div class="under"><p><b>${T}</b><span>${f > 0 ? f + '% read' : ''}</span></p>${bt}</div>${ad}<div class="names">${o.map(x => row(x, `<span><b>${esc(x.t)}</b><small>${esc(x.a)}. ${st(x)}</small></span>${cover(x)}`)).join('')}</div>`
+  el.innerHTML = lk + (k === 'clear' ? hero(`<h1${big}>${T}</h1><p>${esc(b.a)}${b.a ? '. ' : ''}${esc(where)}</p><span class="tile">${cover(b)}</span>`) + bt + ad + (o.length ? `<h2>On the shelf</h2><div class="grid">${o.map(x => row(x, `<span class="tile">${cover(x)}</span><b>${esc(x.t)}</b><small>${st(x)}</small>`)).join('')}</div>` : '')
+    : k === 'ink' ? hero(cover(b)) + `<div class="under"><p><b>${T}</b><span>${f > 0 || meta.status(b, f) !== 'new' ? meta.said(b, f) : ''}</span></p>${bt}</div>${ad}<div class="names">${o.map(x => row(x, `<span><b>${esc(x.t)}</b><small>${esc(x.a)}. ${st(x)}</small></span>${cover(x)}`)).join('')}</div>`
     : k === 'slate' ? `<h1 class="ttl">Library</h1><div class="now">${hero(cover(b) + `<span><h2>${T}</h2><p>${esc(b.a)}</p><i class="pg" style="--p:${f}%"></i><p>${esc(where)}</p></span>`)}${bt}</div>${ad}${o.length ? `<h2>All books</h2><div class="rows">${o.map(x => row(x, `${cover(x)}<span><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span><small>${st(x)}</small>`)).join('')}</div>` : ''}`
     : hero(cover(b) + `<h1${big}>${T}</h1><p>${esc(b.a)}${b.a ? '. ' : ''}${esc(where)}</p>`) + bt + ad + (o.length ? `<h2>On the shelf</h2><div class="shelf">${o.map((x, i) => `<button data-a="book" data-id="${x.id}" aria-label="${esc(x.t)}">${cover(x, `--h:${[148, 158, 140, 152][i % 4]}px`)}</button>`).join('')}</div>` : ''));
-  el.scrollTop = 0; dev.classList.remove('past'); el.onscroll = () => dev.classList.toggle('past', S.look === 'ink' && el.scrollTop > H * .5);
+  SHELF.dress(el); el.scrollTop = 0; dev.classList.remove('past'); el.onscroll = () => dev.classList.toggle('past', S.look === 'ink' && el.scrollTop > H * .5);
 }
-function look(k, th) { const nt = /dusk|night/.test(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; S.theme = dev.dataset.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; const bg = L_().t.find(x => x[0] === S.theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, /dusk|night/.test(S.theme)); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
-let graphState, graph;
+// `stored` says the theme comes from storage or another device. Without it, naming a theme is the reader's own choice, and ends Auto.
+function look(k, th, stored) { const nt = isDark(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; if (th && !stored) COMFORT.choose(k, th); if (!COMFORT.auto) S.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; else if (th) S.theme = th; paintTheme(); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
+// The theme on screen. With Auto it can differ from S.theme, which is the one that is saved and synced.
+function paintTheme() { const theme = dev.dataset.theme = COMFORT.theme(S.look, S.theme), bg = L_().t.find(x => x[0] === theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, isDark(theme), COMFORT.auto); COMFORT.painted(S.look, theme); }
+COMFORT.watch(() => { if (COMFORT.theme(S.look, S.theme) === dev.dataset.theme) return; paintTheme(); inks(); if (['type', 'look'].includes(S.kind)) repaint(); });
+let graphState, graph; const keptHead = () => `<div class="keptHead"><h1>Kept</h1><button class="quiet" data-a="past">${I(IC.past)}History</button></div>`;
+// The map first. The same as a list, one passage at a time, is one tap away.
+function showMap(s = {}) { graphState = {key:'',start:0,map:true,...s}; S.item = ''; kept(); $('#kept canvas')?.focus({preventScroll:true}); }
 function showGraph(key, start = 0) {
-  graphState = {key,start};
+  graphState = {key,start,from:graphState?.from};
   S.item = '';
   kept();
   $('#kept').scrollTop = 0;
   ($('.gPlot [role=heading]') || $('[data-a=graphList]')).focus({preventScroll:true});
 }
+let pastOn = false;
 function kept() {
+  if (pastOn) { MAP.stop(); $('#kept').classList.remove('mapped'); return PAST.show($('#kept')); }
   const toolbar = '<div class="gTools"><button class="quiet" data-a="' +
-    (graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
-    '</button>' + (KEPT.length ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+    (graphState && KEPT.length ? 'graphMap">'+I(IC.connect)+'Map</button><button class="quiet" data-a="graphList">Done' : graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
+    '</button>' + (KEPT.length && graphState ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+  if (!graphState?.map || !KEPT.length) MAP.stop(); $('#kept').classList.toggle('mapped',!!graphState?.map && !!KEPT.length);
+  if (graphState?.map && KEPT.length) { MAP.show($('#kept'),H > W); return; }
   if (graphState) {
     graph = network(KEPT,BOOKS);
     $('#kept').innerHTML = '<h1>Knowledge graph</h1>'+toolbar+graphHtml(graph,graphState,BOOKS);
@@ -218,17 +234,26 @@ function kept() {
   }
   const el = $('#kept');
   if (!KEPT.length) {
-    el.innerHTML = `<h1>Kept</h1>${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
+    el.innerHTML = `${keptHead()}${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p><button class="btn" data-a="importOpen" style="margin-top:22px">Bring in highlights</button>`;
     return;
   }
-  el.innerHTML = `<h1>Kept</h1>${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
+  el.innerHTML = `${keptHead()}${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
   $('.gTools',el).insertAdjacentHTML('afterbegin','<button class="quiet" data-a="askKept">'+I(IC.ask)+'Ask Kept</button>');
+  $('.gTools',el).insertAdjacentHTML('beforeend','<button class="quiet keptMore" aria-expanded="false">More</button>');
   organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
+  DAILY.line($('.gTools',el));
+}
+// What is under a highlight, at a glance: the first thought, the tags, and how much more there is.
+function holds(k) {
+  const l = notes.thread(k), t = l.find(x => x.y === 'say')?.txt, n = (y, a, b) => { const c = l.filter(x => x.y === y).length - (y === 'say' && t ? 1 : 0); return c > 0 && `${c} ${y === 'say' && t ? 'more ' : ''}${c === 1 ? a : b}`; };
+  const more = [n('say', 'thought', 'thoughts'), n('ask', 'question', 'questions'), n('pic', 'picture', 'pictures'), n('link', 'connection', 'connections')].filter(Boolean).join(' · ');
+  return (t ? `<b>${esc(t)}</b>` : '') + (notes.tags(k).length ? `<span class="tagl">${notes.tags(k).map(x => '#' + esc(x)).join(' ')}</span>` : '') + (more ? `<small class="holds">${more}</small>` : '');
 }
 function keptList(l) {
+  if (WIDE) queueMicrotask(CARD.after);
   const src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
-  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
-  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
+  const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${holds(k)}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
+  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${CARD.html(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
 }
 let practice;
 function startPractice(items) {
@@ -253,7 +278,7 @@ async function openBook(id, from, then) { if (S.play) stop(); closeSheet(); if (
   const b = BOOKS[id], since = b.opened, fresh = !b.pos; S.book = id; view('reader'); chrome(false); $('#tt').textContent = b.t; $('#pill').hidden = !S.ret; $('#reader').classList.toggle('away', !!S.ret); const p = then?.at || b.pos || {s: b.start || 0, o: 0}; S.far = null; S.at = b.pos && {b: id, ...b.pos}; await renderSec(p.s); layout(p.o);
   if (cl) cl.animate([{transform: `perspective(1500px) ${cl.full} rotateY(0)`}, {transform: `perspective(1500px) ${cl.full} rotateY(-96deg)`}], {duration: 480, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards'}).finished.then(() => cl.remove());
   if (then?.f) return then.f(); if (S.ret) return; const away = Date.now() - (since || 0); if (Who.user?.owner && (fresh || away > 432e5 && frac(b) > .01)) setTimeout(() => S.view === 'reader' && S.book === id && !S.kind && open('resume', 'compact', fresh ? 'intro' : {days: Math.floor(away / 864e5)}), calm ? 50 : 620); else hint(); }
-function leave() { stop(); closeSheet(); const f = () => { S.ret = null; view('lib'); }; calm ? f() : $('#reader').animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'scale(.95)'}], {duration: 200, easing: 'ease-in'}).finished.then(f); }
+function leave() { stop(); past.stopped(); closeSheet(); const f = () => { S.ret = null; view('lib'); }; calm ? f() : $('#reader').animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'scale(.95)'}], {duration: 200, easing: 'ease-in'}).finished.then(f); }
 function chrome(on) { S.chrome = on; $('#top').classList.toggle('off', !on); $('#bar').classList.toggle('off', !on || !!S.play); if (on) $('#hint').hidden = true; }
 function hint() { const h = $('#hint'); if (S.hinted >= 3) return; h.textContent = 'Hold a sentence to ask about it'; h.hidden = false; clearTimeout(S.ht); S.ht = setTimeout(() => h.hidden = true, 6500); }
 
@@ -274,10 +299,10 @@ drag(pager, {start(p) { turn = 0; S.lp = false; clearTimeout(lp); lp = setTimeou
   end(dx, dy, vx, vy, p) { clearTimeout(lp); flow.classList.remove('drag'); if (S.lp) { S.lp = false; const k = S.lens; S.lens = null; if (side() && S.kind === 'pass') { passage(); lens(k || 'explain'); } else open('pass', 'compact'); return; } if (turn === 1 && (!S.kind || side())) { const f = W * (WIDE ? .12 : .2), d = dx < -f || vx < -.3 ? 1 : dx > f || vx > .3 ? -1 : 0; d ? next(d) : go(S.page, true, S.anchor); return; } if (turn === -1 && !ROOM && S.kind === 'pass' && dy < -30) { snapTo('half'); return; } if (turn) return; tap(p); }});
 function tap(p) { const x = p.clientX - dev.getBoundingClientRect().left; if (S.kind) { closeSheet(); return; } if (S.chrome) { chrome(false); return; }
   const a = document.elementFromPoint(p.clientX, p.clientY)?.closest?.('#flow a'); if (a) { a.dataset.x ? window.open(a.dataset.x, '_blank', 'noopener') : follow(a); return; }
-  const o = at(p.clientX, p.clientY), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); light(...known); S.lens = null; open('pass', 'compact'); return; }
+  const o = at(p.clientX, p.clientY), k = o >= 0 && !S.play && keptHere().find(k => o >= k.a && o <= k.z), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); if (k) return CARD.openCard(k); light(...known); S.lens = null; open('pass', 'compact'); return; }
   const e = W * (ROOM ? .15 : .22); if (x < e) return next(-1); if (x > W - e) return next(1); if (S.play) { S.play.on ? pause() : resume(); return; } chrome(true); }
 async function follow(a) { const [p, f] = a.dataset.h.split(/#(?=[^#]*$)/), b = B(), s = b.idx[p]; if (s == null) return; const sc = await db.sec(b.id, s), o = f ? sc.ids[f] ?? 0 : 0, z = sc.text.indexOf('\n', o), t = sc.text.slice(o, z < 0 ? undefined : z).trim(); if (a.textContent.trim().length < 7 && f && t.length < 1600) open('note', 'half', {t: t.length > 6 ? t : sc.text.slice(o, o + 600).trim(), s, o}); else jump({b: b.id, s, o}); }
-async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg, open: state()}; if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; }
+async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg, open: state()}, was = ret ? null : FIND.origin(); if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; if (ret) FIND.show(); else FIND.went(was); }
 
 /* ---------- sheet ---------- */
 const px = n => parseFloat(getComputedStyle(dev).getPropertyValue(n)) || 0, st = () => px('--st'), sb = () => px('--sb');
@@ -288,10 +313,10 @@ const passH = () => { const r = onPage(); return r.length ? Math.max(...r.map(x 
 const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
-const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book'};
-function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+const NAMES = {live: 'Live conversation', pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', sleep: 'Sleep timer', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book', sorting: 'Sort and filter', me: 'Profile', other: 'Other ways to sign in', server: 'Use another address'};
+function open(kind, snap, arg) { COMFORT.spoil(); if (!K.on && ['ask','live','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); if (S.kind === 'live') LIVE.drop(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = S.ver = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['sleep', 'library', 'makeCard', 'review', 'book', 'sorting', 'add', 'out', 'locked', 'me', 'other', 'server'].includes(kind) || !!arg?.from && S.view !== 'reader' || kind === 'item' && S.view === 'kept'); chrome(false); $('#player').classList.toggle('off', !S.play || ['pass', 'ask', 'live'].includes(kind)); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
-const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
+const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; }, repaint = () => { const y = body.scrollTop; KINDS[S.kind](S.arg); body.scrollTop = y; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
 function bar() { const on = ROOM && S.kind === 'pass' && S.snap === 'compact'; act.classList.toggle('off', !on); if (!on) { act.innerHTML = ''; return; } if (!act.firstChild) passage();
   const rs = onPage(), w = act.offsetWidth, h = act.offsetHeight, hi = H - sb() - 4 - h, col = r => Math.floor((r.left + 2) / P); if (!rs.length) return; let c = col(rs.at(-1)), l = rs.filter(r => col(r) === c), a = Math.min(...l.map(r => r.top)), z = Math.max(...l.map(r => r.bottom)), m = (Math.min(...l.map(r => r.left)) + Math.max(...l.map(r => r.right))) / 2, y = z + 22 <= hi ? z + 22 : a - 22 - h >= st() ? a - 22 - h : -1;
@@ -310,7 +335,7 @@ function snapTo(s) { if (!S.kind) return; if (WIDE && s === 'full') s = 'half'; 
   let v = vis(s); const kb = S.kb > 80 ? S.kb : 0; dev.style.setProperty('--kb', kb + 'px'); if (kb && !side()) v = Math.min(H - (b ? 0 : st() + 8), Math.max(v, kb + Math.min(340, H - kb - st() - 12))); S.vis = v; sheet.classList.remove('drag'); lift.classList.remove('drag'); lay(v); clearTimeout(shrink); const fit = () => body.style.height = Math.max(0, v - g - head.offsetHeight - (kb ? kb - 8 : 0)) + 'px'; v >= was || b || kb || WIDE ? fit() : shrink = setTimeout(fit, 430); body.inert = s === 'compact'; liftFor(); if (S.sel) handles(); }
 let gr; const grow = () => { if (gr) return; gr = setTimeout(() => { gr = 0; if (S.kind && S.snap !== 'compact' && !sheet.classList.contains('drag')) { const y = body.scrollTop; snapTo(S.snap); body.scrollTop = y; } }, 130); };
 function liftFor(v = S.vis) { let y = 0; if (WIDE) v = S.kb && S.kb + 8; if (S.sel && v && S.kind) { const cur = new DOMMatrix(getComputedStyle(lift).transform).m42, d = dev.getBoundingClientRect(), rs = onPage(); if (rs.length) { const bot = Math.max(...rs.map(r => r.bottom)) - d.top - cur, top = Math.min(...rs.map(r => r.top)) - d.top - cur; y = clamp(bot + 26 - (H - v), 0, Math.max(0, top - st() - clamp(H - v - st() - 64, 8, 76))); } } lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); }
-function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'review') { practice = null; queue = []; } if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = S.conView = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
+function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'review') { practice = null; queue = []; graded(); } if (k === 'ask') dropRec(); if (k === 'live') LIVE.drop(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = S.conView = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
 let sd;
 drag(sheet, {start(p, e) { sd = {in: body.contains(e.target), st: body.scrollTop, on: 0, v: S.vis, sc: body.scrollHeight > body.clientHeight + 2, s: S.snap}; return !S.kb && !e.target.closest('input,textarea,select,pre'); },
   move(dx, dy) { if (side()) { if (!sd.on && Math.hypot(dx, dy) > 9) { sd.on = !big() && dx > Math.abs(dy) * 1.5 ? 2 : -1; if (sd.on > 0) sheet.classList.add('drag'); } if (sd.on !== 2) return false; sheet.style.transform = `translateX(${Math.max(0, dx)}px)`; return true; }
@@ -326,7 +351,7 @@ $('#scrim').onclick = closeSheet;
 /* ---------- the companion ---------- */
 const wait = t => `<div class="wait" role="status" aria-label="${t || 'Thinking'}">${t ? `<p class="muted">${t}</p>` : ''}<i></i><i></i><i></i></div>`;
 const rich = (t, cite) => esc(t.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(\S[^*]*?)\*/g, '$1<em>$2</em>').replace(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g, (m, n) => cite ? n.split(',').map(x => cite[+x - 1] ? `<button class="ref" data-a="ref" data-n="${+x - 1}" aria-label="Show where the book says this">${+x}</button>` : '').join('') : '').split(/\n{2,}/).map(p => `<p class="say">${p.replace(/\n/g, '<br>')}</p>`).join('');
-const fail = (e, act = 'retry') => `<p class="say">${esc(e.message)}</p>${['limit','reconnect'].includes(e.code) ? '<button class="quiet wide" data-a="me">Account</button>' : e.code === 'out' ? '<button class="quiet wide" data-a="me">Sign in</button>' : e.code === 'none' ? '' : e.code === 'key' ? '<button class="quiet wide" data-a="me">Sign in</button>' : e.code === 'owner' ? '' : e.code === 'daily' ? '' : `<button class="quiet wide" data-a="${act}">Try again</button>`}`;
+const fail = (e, act = 'retry') => `<p class="say">${esc(e.message)}</p>${['limit','reconnect'].includes(e.code) ? '<button class="quiet wide" data-a="pd" data-k="answers">Open Answers</button>' : e.code === 'out' ? '<button class="quiet wide" data-a="me">Sign in</button>' : e.code === 'none' ? '' : e.code === 'key' ? '<button class="quiet wide" data-a="me">Sign in</button>' : e.code === 'owner' ? '' : e.code === 'daily' ? '' : `<button class="quiet wide" data-a="${act}">Try again</button>`}`;
 const quote = () => text.slice(...S.sel).replace(/\n/g, ' '), bigq = () => `<p class="bigq serif"><span>${esc(quote())}</span></p>`;
 const answerLang = () => LANGS[S.mine ? S.lang : 'en'] || 'English', blk = o => blocks.findLast(b => b.a <= o) || {a: 0, z: 0, t: ''};
 const ctx = () => { const b = B(), [a, z] = S.sel || [endOfPage(), endOfPage()], e = blk(Math.max(a, z - 1)).z; return {title: b.t, author: b.a, chapter: chap(b, S.s, a), passage: S.sel ? quote() : '', word: !!S.sel && quote().split(/\s+/).length <= 3, before: text.slice(Math.max(0, a - 5000), a), after: S.sel ? text.slice(z, e) : '', soFar: soFar(b, S.s), answerLang: answerLang()}; };
@@ -349,10 +374,11 @@ function draws(t) { if (S.t !== t) return; if (S.kind === 'pass' && S.lens === '
 
 function passage() { const L = [['explain', 'Explain'], ['highlight', 'Highlight'], ['translate', 'Translate'], ['visualize', 'Visualize'], ['connect', 'Connect']], w = S.tapw && text.slice(...S.tapw), one = w && S.sel && w.length > 4 && w.length < 24 && toks(w).length && S.sel[1] - S.sel[0] > w.length + 1 && S.tapw[0] >= S.sel[0] && S.tapw[1] <= S.sel[1];
   const row = `<div class="lenses">${L.map(([k, n]) => `<button class="lens${k === 'highlight' ? ' h' : ''}" data-a="lens" data-k="${k}" aria-pressed="${k === 'highlight' ? !!isKept() : S.lens === k}">${I(IC[k])}${n}</button>`).join('')}</div>`, just = one ? `<button data-a="word">Just “${esc(w)}”</button>` : '', far = w && S.sel && w.length > 2 && w.length < 24 && toks(w).length && S.tapw[0] >= S.sel[0] && S.tapw[1] <= S.sel[1] ? `<button data-a="term">“${esc(w)}” so far</button>` : ''; head.innerHTML = `${row}<p class="tip">${just + far || 'Swipe up for an explanation'}</p>`; if (ROOM) act.innerHTML = row + (just + far && `<div class="words">${just + far}</div>`); if (!S.lens) body.innerHTML = ''; }
+const linkTo = (k, c) => k && notes.links(k).find(l => l.b === c.b && l.s === c.s && l.a < c.z && l.z > c.a);
 const isKept = () => S.sel && keptHere().find(k => k.a <= S.sel[1] - 1 && k.z >= S.sel[0] + 1);
-async function keep(extra = {}) { let k = isKept(); if (k) Object.assign(k, extra); else { k = {id: crypto.randomUUID(), b: S.book, t: B().t, au: B().a, ch: chap(B(), S.s, S.sel[0]), s: S.s, a: S.sel[0], z: S.sel[1], text: quote(), when: Date.now(), ...extra}; KEPT.push(k); } await putKept(k); mark('hl', keptHere().map(k => [k.a, k.z])); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', true)); return k; }
-async function unkeep(k) { KEPT = KEPT.filter(x => x.id !== k.id); await db.many([['kept', k.id], ...sync.row('kept', k.id, {del: 1})]); if (S.view === 'reader') mark('hl', keptHere().map(k => [k.a, k.z])); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', false)); }
-async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); x ? await unkeep(x) : await keep(); $('.tip').textContent = x ? 'Highlight removed' : 'Kept. You’ll find it in Kept.'; if (S.snap !== 'compact' || ROOM) toast(x ? 'Highlight removed' : 'Kept'); return; }
+async function keep(extra = {}) { let k = isKept(); if (k) Object.assign(k, extra); else { k = {id: crypto.randomUUID(), b: S.book, t: B().t, au: B().a, ch: chap(B(), S.s, S.sel[0]), s: S.s, a: S.sel[0], z: S.sel[1], text: quote(), when: Date.now(), ...extra}; KEPT.push(k); } await putKept(k); paint(); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', true)); return k; }
+async function unkeep(k) { KEPT = KEPT.filter(x => x.id !== k.id); await db.many([['kept', k.id], ...sync.row('kept', k.id, {del: 1}), ...notes.dropAll(k.id)]); if (S.view === 'reader') paint(); $$('.lens.h').forEach(e => e.setAttribute('aria-pressed', false)); }
+async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); if (x && notes.under(x)) return CARD.openCard(x); const n = x ? await unkeep(x) : await keep(), more = n ? CARD.offer(n) : ''; $('.tip').innerHTML = more || 'Highlight removed'; if (S.snap === 'compact') { if (ROOM) { $('.words,.cnew', act)?.remove(); act.insertAdjacentHTML('beforeend', more); } snapTo('compact'); } if (S.snap !== 'compact' || ROOM) toast(x ? 'Highlight removed' : 'Kept'); return; }
   if (!K.on) {
     S.lens = k;
     body.innerHTML = '<div id="out">' + locked() + '</div>';
@@ -362,17 +388,32 @@ async function lens(k, stay) { if (k === 'highlight') { const x = isKept(); x ? 
   if (!stay) { S.conView = null; reset(); }
   S.lens = sheet.dataset.lens = k; const b = B(), l = (b.asked ??= {})[S.s] ??= []; if (!l.some(r => r[0] === S.sel[0] && r[1] === S.sel[1])) { l.push([...S.sel]); saveBook(b); } $$('.lens:not(.h)').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); body.classList.toggle('scr', big()); body.innerHTML = big() && k !== 'translate' ? bigq() + '<div id="out"></div>' : '<div id="out"></div>'; body.scrollTop = 0; (k === 'connect' && stay && S.conView === 'ai' ? LENS.explainLink : LENS[k])(); if (!stay && !big()) snapTo(S.snap === 'compact' || !S.snap ? ['half', 'full', 'screen'][S.openIn] : S.snap); }
 const out = () => $('#out', body), here = (t, k) => S.t === t && S.kind === 'pass' && S.lens === k && out();
+const pickRow = (kind, again) => `<div class="chips pick"><button class="chip" data-a="redraw" data-k="${kind === 'scene' ? kind : ''}">${again}</button>${SCENE.offer(kind, LEARN.picker(kind, ''))}</div>`;
+// The drawn scene of a passage. `have` is the one kept on this device; without it a new one is asked for.
+let sceneFailed = ''; // The passage whose drawing just failed, so that “Try again” asks for the scene again. Tapping Visualize goes back to the picture there was.
+async function scene(t, have) {
+  let v = have; if (!here(t, 'visualize')) return;
+  if (!v) { out().innerHTML = wait('Drawing the scene'); try { v = await SCENE.ask(ctx()); if (!v.none && BOOKS[t.k.split('/')[0]]) await SCENE.keep(t.k, v); } catch (e) { if (here(t, 'visualize')) { if (e.code !== 'task') sceneFailed = t.k; out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; }
+  const nothing = 'There isn’t a scene to see here.';
+  if (v.none && (t.pic || t.viz)) { toast(v.caption || nothing); return LENS.visualize(); }
+  out().innerHTML = (v.none ? `<p class="say">${esc(v.caption || nothing)}</p>` : `<div class="scn"></div>${v.caption ? `<p class="muted vcap">${esc(v.caption)}</p>` : ''}`) + pickRow('scene', 'Try another picture');
+  if (!v.none) SCENE.put($('.scn', out()), v); grow();
+}
 const LENS = {
   async explain() { out().innerHTML = wait(); const t = S.t = await thread(); if (!t.ex) { t.ex = {}; await runEx(t); } else if (t.ex.err) runEx(t); else draws(t); },
   async translate() { out().innerHTML = wait(); const t = S.t = await thread(), whole = big(), sel = S.sel, ss = sents().filter(s => whole ? s.p === sents()[sentAt(sel[0])].p : s.z > sel[0] && s.a < sel[1]), exact = !whole && ss.length === 1 && (sel[0] > ss[0].a || sel[1] < ss[0].z), src = exact ? [{a: sel[0], z: sel[1]}] : ss, key = (whole ? 'W' : 'S') + S.lang, sel2 = `<label class="lsel">${whole ? 'The whole paragraph, in ' : 'In '}<select data-c="lang" aria-label="Translate into">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`; t.tr ??= {};
     const show = (raw, end) => { if (!here(t, 'translate') || big() !== whole) return; const m = {}; for (const l of raw.split('\n')) { const x = l.match(/^\s*(\d+)\s*[|.)]\s*(.+)/); if (x) m[x[1]] = x[2]; else if (src.length === 1 && l.trim() && !/^\s*\d+\s*\|?\s*$/.test(l)) m[1] = l; } out().innerHTML = whole ? `${sel2}${src.map((s, i) => { const on = s.z > sel[0] && s.a < sel[1]; return `<button class="par${on ? ' on' : ''}" data-a="psel" data-n="${s.a}" aria-pressed="${on}"><span class="serif" lang="${S.lang}"><i>${esc(m[i + 1] || '…')}</i></span><small>${esc(text.slice(s.a, s.z))}</small></button>`; }).join('')}` : `<p class="say serif" lang="${S.lang}" style="font-size:19.5px">${src.map((_, i) => esc(m[i + 1] || '')).join(' ')}</p>${sel2}`; if (end) grow(); };
     if (t.tr[key]) return show(t.tr[key], 1); try { const r = await call('translate', {...ctx(), to: LANGS[S.lang], sents: src.map(s => text.slice(s.a, s.z))}, s => { show(s); grow(); }); t.tr[key] = r; keepT(t); show(r, 1); } catch (e) { if (here(t, 'translate')) { out().innerHTML = fail(e); grow(); } } },
-  async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(), want = S.kindOf || ''; let v = want ? null : t.pic || t.viz; S.kindOf = ''; if (!v) try { const p = {...ctx(), again: S.again || '', want}; S.again = '';
+  async visualize() { out().innerHTML = wait('Finding the picture in this'); const t = S.t = await thread(), want = S.kindOf || '', drawn = await SCENE.kept(t.k); S.kindOf = sceneFailed = '';
+    // A drawn scene stays in front until another kind of picture takes its place.
+    if (want === 'scene' || drawn && !want && !S.again) { S.again = ''; S.redrawn = null; return scene(t, want ? null : drawn); }
+    let v = want ? null : t.pic || t.viz; const was = S.redrawn || (want && (t.pic || t.viz)); S.redrawn = null; if (!v) try { const book = B(), at = {s: S.s, a: S.sel?.[0], z: S.sel?.[1]}, about = quote(); const p = {...ctx(), again: S.again || '', want}; S.again = '';
       // A server from before these pictures knows only the older request.
       v = await call('draw', p).catch(e => { if (e.code !== 'task') throw e; return call('visualize', p); });
+      if (drawn && v?.kind === 'none') { toast(v.caption || 'This passage can’t honestly be drawn that way.'); return scene(t, drawn); }
       if (want && v?.kind === 'none' && (t.pic || t.viz)) { toast(v.caption || 'This passage can’t honestly be drawn that way.'); v = t.pic || t.viz; }
       // Older versions of the app draw what is in `viz` and don't know the new kinds, so those have a place of their own.
-      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); } } catch (e) { if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + `<div class="chips pick"><button class="chip" data-a="redraw">${none ? 'Draw it anyway' : 'Try another picture'}</button>${LEARN.picker(none ? '' : v.kind, '')}</div>`; bind(out(), v);
+      else { if (/^(tree|argument)$/.test(v?.kind)) t.pic = tidy(v); else { t.viz = v; delete t.pic; } keepT(t); SCENE.drop(t.k); if (v?.kind !== 'none') { if (was) await past.keep(t.k, 'pic', was); await past.log({y: 'pic', b: book.id, t: book.t, ...at, about, v}); S.ver = null; } } } catch (e) { if (was && !t.pic && !t.viz) t[/^(tree|argument)$/.test(was.kind) ? 'pic' : 'viz'] = was; if (here(t, 'visualize')) { out().innerHTML = fail(e); grow(); } return; } if (!here(t, 'visualize')) return; const vers = shownOf(t.k, 'pic', v); v = vers.v; const none = v.kind === 'none'; out().innerHTML = (none ? draw(v) : levels('v', {glance: v.caption || v.title, points: []}, {pic: sketch(v), full: draw(v)})) + vers.bar + pickRow(none ?  '' : v.kind, none ? 'Draw it anyway' : 'Try another picture'); bind(out(), v);
     const task = S.sel && S.sel[0] >= 0 && S.sel[0] < S.sel[1] && S.sel[1] <= endOfPage() && labelTask(v,quote());
     if (task) {
       const button = document.createElement('button');
@@ -380,7 +421,7 @@ const LENS = {
       button.textContent = 'Practice a label';
       const source = quote();
       button.onclick = () => drill(dev,task.html,'<h3>' + esc(task.answer) + '</h3><blockquote class="serif">' + esc(source) + '</blockquote>');
-      ($('.lo', out()) || out()).prepend(button);
+      ($('[data-id="v.whole"]+.pd', out()) || out()).prepend(button);
     }
     grow(); },
   async connect() {
@@ -390,51 +431,54 @@ const LENS = {
     out().innerHTML = wait('Finding nearby ideas');
     const me = B(), [a,z] = S.sel, section = S.s, phrase = quote();
     const query = toks(phrase);
-    const notes = [], other = [], mine = [];
+    const saved = [], other = [], mine = [];
     for (const book of Object.values(BOOKS)) {
       if (book.away || (book !== me && !book.pos)) continue;
       const edge = book === me ? {s:section,o:a} : book.pos;
       const before = x => x.b === book.id && (x.s < edge.s || x.s === edge.s && x.z <= edge.o);
       for (const k of KEPT.filter(before)) {
-        const q = toks(k.text + ' ' + (k.note || ''));
-        notes.push({...k,q,set:new Set(q)});
+        const q = toks(notes.words(k));
+        saved.push({...k,q,set:new Set(q)});
       }
       const list = await paras(book,edge);
       const target = book === me ? mine : other;
       target.push(...rank(list,query,3));
     }
     if (!here(t,'connect')) return;
-    const link = t.con?.b ? t.con : isKept()?.link;
-    const nearby = [link,...rank(notes,query,1),...rank(mine,query,1),...rank(other,query,1),...rank(mine,query,3)]
+    const link = t.con?.b ? t.con : isKept() && notes.links(isKept())[0];
+    const nearby = [link,...rank(saved,query,1),...rank(mine,query,1),...rank(other,query,1),...rank(mine,query,3)]
       .filter(x => x && BOOKS[x.b]).filter((x,i,l) => l.findIndex(y=>y.b===x.b && y.s===x.s && Math.abs(y.a-x.a)<55)===i).slice(0,4);
     S.nearby = nearby;
     out().innerHTML = '<div class="branches"><b class="serif">' + esc(phrase.length > 95 ? phrase.slice(0,95).replace(/\s+\S*$/, '') + '…' : phrase) + '</b>' +
       nearby.map((x,i) => {
         const shared = x.text.split(/\s+/).filter(w=>toks(w).some(k=>query.includes(k))).slice(0,2).map(w=>w.replace(/[,.:;!?]+$/, '')).join(' · ');
-        return '<button data-a="nearby" data-n="'+i+'"><small>'+esc(x === link ? 'Connected' : x.id ? 'Kept' : x.b===me.id ? shared || 'Earlier' : BOOKS[x.b].t)+'</small><span class="serif">'+esc(x.note || x.text)+'</span></button>';
+        return '<button data-a="nearby" data-n="'+i+'"><small>'+esc(x === link ? 'Connected' : x.id ? 'Kept' : x.b===me.id ? shared || 'Earlier' : BOOKS[x.b].t)+'</small><span class="serif">'+esc(x.id && notes.thoughts(x)[0]?.txt || x.text)+'</span></button>';
       }).join('') + '</div><button class="next" data-a="explainLink">' + (t.con?.b ? 'Show saved connection' : 'Find a connection with AI') + chev + '</button>';
     grow();
   },
-  async explainLink() { S.conView = 'ai'; out().innerHTML = wait('Looking through what you’ve read'); const t = S.t = await thread(); if (!t.con) try { const c = ctx(), lim = limit(), me = B(), mine = (await paras(me, lim)).filter(p => p.s < S.s || p.z < S.sel[0] - 1200), other = []; for (const b of Object.values(BOOKS)) if (b.id !== me.id && b.pos && !b.away) other.push(...await paras(b, {s: b.pos.s, o: b.pos.o + 1500})); const notes = KEPT.filter(k => k.text.length > 30 && !(k.b === S.book && k.s === S.s && Math.abs(k.a - S.sel[0]) < 1200)).map(k => { const q = toks(k.text); return {b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}; });
-      if (!mine.length && !other.length && !notes.length) t.con = {none: 1, first: 1}; else { const {terms} = await call('terms', c), q = [...toks(c.passage), ...toks(terms.join(' '))], f = [...rank(notes, q, 4), ...rank(other, q, 7, 2), ...rank(mine, q, 6, 2)].filter((x, i, l) => l.findIndex(y => y.b === x.b && y.s === x.s && Math.abs(y.a - x.a) < 40) === i); if (!f.length) t.con = {none: 1}; else { const r = await call('connect', {...c, found: f.map(p => `${p.kept ? '(the reader highlighted this) ' : ''}From "${BOOKS[p.b]?.t || 'a kept note'}"${p.b === me.id ? ', earlier in this same book' : ''}: ${p.text}`)}), p = f[r.pick - 1]; t.con = p ? {b: p.b, s: p.s, a: p.a, z: p.z, text: p.text, why: r.why, differ: r.differ, kept: p.kept} : {none: 1}; } } if (!t.con.none) keepT(t); } catch (e) { if (here(t, 'connect')) { out().innerHTML = fail(e); grow(); } return; }
+  async explainLink() { S.conView = 'ai'; out().innerHTML = wait('Looking through what you’ve read'); const t = S.t = await thread(); if (!t.con) try { const c = ctx(), lim = limit(), me = B(), mine = (await paras(me, lim)).filter(p => p.s < S.s || p.z < S.sel[0] - 1200), other = []; for (const b of Object.values(BOOKS)) if (b.id !== me.id && b.pos && !b.away) other.push(...await paras(b, {s: b.pos.s, o: b.pos.o + 1500})); const saved = KEPT.filter(k => k.text.length > 30 && !(k.b === S.book && k.s === S.s && Math.abs(k.a - S.sel[0]) < 1200)).map(k => { const q = toks(k.text); return {b: k.b, s: k.s, a: k.a, z: k.z, text: k.text, q, set: new Set(q), kept: 1}; });
+      if (!mine.length && !other.length && !saved.length) t.con = {none: 1, first: 1}; else { const {terms} = await call('terms', c), q = [...toks(c.passage), ...toks(terms.join(' '))], f = [...rank(saved, q, 4), ...rank(other, q, 7, 2), ...rank(mine, q, 6, 2)].filter((x, i, l) => l.findIndex(y => y.b === x.b && y.s === x.s && Math.abs(y.a - x.a) < 40) === i); if (!f.length) t.con = {none: 1}; else { const r = await call('connect', {...c, found: f.map(p => `${p.kept ? '(the reader highlighted this) ' : ''}From "${BOOKS[p.b]?.t || 'a kept note'}"${p.b === me.id ? ', earlier in this same book' : ''}: ${p.text}`)}), p = f[r.pick - 1]; t.con = p ? {b: p.b, s: p.s, a: p.a, z: p.z, text: p.text, why: r.why, differ: r.differ, kept: p.kept} : {none: 1}; } } if (!t.con.none) keepT(t); } catch (e) { if (here(t, 'connect')) { out().innerHTML = fail(e); grow(); } return; }
     if (!here(t, 'connect')) return; const c = t.con, k = isKept(); if (c.none) { const f = c.first; delete t.con; out().innerHTML = `<p class="say">${f ? 'Connect links this to things you’ve already read here. Read a little more, or open a second book, and it has something to work with.' : 'Nothing you’ve read here is close enough to this to be worth interrupting you.'}</p>`; grow(); return; }
-    const b = BOOKS[c.b], ch = b ? chap(b, c.s, c.a) : ''; out().innerHTML = `<p class="say">${esc(c.why)}</p><button class="cite" data-a="source">${b ? cover(b) : ''}<span><span class="quote serif"><span>${esc(c.text)}</span></span><span class="src">${c.b === S.book ? 'Earlier in this book' : esc(b?.t || '')}${ch ? ', ' + esc(ch) : ''}</span></span></button><p class="muted">${esc(c.differ)}</p><div class="row-a">${b ? '<button class="quiet" data-a="source">Open that page</button>' : ''}<button class="quiet" data-a="keeplink">${k?.link ? 'Link kept' : 'Keep the link'}</button></div>`; grow(); }
+    const b = BOOKS[c.b], ch = b ? chap(b, c.s, c.a) : ''; out().innerHTML = `<p class="say">${esc(c.why)}</p><button class="cite" data-a="source">${b ? cover(b) : ''}<span><span class="quote serif"><span>${esc(c.text)}</span></span><span class="src">${c.b === S.book ? 'Earlier in this book' : esc(b?.t || '')}${ch ? ', ' + esc(ch) : ''}</span></span></button><p class="muted">${esc(c.differ)}</p><div class="row-a">${b ? '<button class="quiet" data-a="source">Open that page</button>' : ''}<button class="quiet" data-a="keeplink">${linkTo(k, c) ? 'Link kept' : 'Keep the link'}</button></div>`; grow(); }
 };
 const parts = s => { const [a, q = ''] = s.split(/\n\s*-{3,}\s*(?:\n|$)/); return {a: a.replace(/\n-{1,3}$/, '').trim(), q: q.split('\n').map(x => x.replace(/^[\s\-•*\d.)]+/, '').trim()).filter(x => x.length > 5).slice(0, 2)}; };
-const askForm = ph => `<form class="askf" data-f="ask"><input type="text" name="q" enterkeyhint="send" autocomplete="off" aria-label="${ph}" placeholder="${ph}"><button type="button" class="mic" data-a="mic" aria-label="Ask by voice">${I(IC.mic)}</button><button class="send" aria-label="Send">${I(IC.up)}</button></form>`;
+const askForm = ph => `<form class="askf" data-f="ask"><input type="text" name="q" enterkeyhint="send" autocomplete="off" aria-label="${ph}" placeholder="${ph}"><button type="button" class="mic" data-a="mic" aria-label="Ask by voice">${I(IC.mic)}</button>${Who.user?.owner ? `<button type="button" class="mic" data-a="live" aria-label="Talk about it live">${I(IC.live)}</button>` : ''}<button class="send" aria-label="Send">${I(IC.up)}</button></form>`;
 function shell(id, html) { const o = out(); let e = $('#' + id, o); if (!e) { o.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`); e = $('#' + id, o); } if (e.h !== html) { e.h = html; e.innerHTML = html; } }
-const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done}) : wait()}</div>`;
-function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, v = levelsOf(e), used = t.qa.map(x => x.q), k = isKept(), has = n => t.qa.some(x => x.k === n);
-  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${!!k?.note}">${k?.note ? 'Kept' : 'Keep this answer'}</button>` : ''}) : wait());
+const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done, deeper: x === t.qa.at(-1)}) : wait()}</div>`;
+function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, vers = e.done ? shownOf(t.k, 'ex', e) : {v: e, bar: ''}, v = levelsOf(vers.v), used = t.qa.map(x => x.q), k = isKept(), has = n => t.qa.some(x => x.k === n);
+  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, deeper: !vers.old && !used.includes('Go deeper'), beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${CARD.same(k, answer(t))}">${CARD.same(k, answer(t)) ? 'Kept' : 'Keep this answer'}</button>` : ''}) + vers.bar : wait());
   shell('x2', t.qa.map((x, i) => qaHtml(t, x, i)).join('')); const busy = t.qa.some(x => !x.done && !x.err);
-  shell('x3', e.done && !busy ? `<ul class="pts">${fold('x.more', 'Other ways to look at this', `<div class="chips">${has('simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${has('example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${(v?.next || []).filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}`)}</ul>` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
+  shell('x3', e.done && !busy ? `<ul class="pts">${fold('x.more', 'Other ways to look at this', `<div class="chips">${has('simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${has('example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button><button class="chip" data-a="exagain">Explain it again</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${(v?.next || []).filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}`)}</ul>` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
+const answer = t => parts(t.ex?.txt || '').a;
 const said = t => [t.ex?.txt && 'You: ' + parts(t.ex.txt).a, ...t.qa.filter(x => x.done).map(x => (x.k ? '' : 'Reader: ' + x.q + '\n') + 'You: ' + x.txt)].filter(Boolean).join('\n');
-async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q, said: before, found: found.map(p => p.text)}); return x; }
+// The last step, after every point was opened: one answer more, about what was not said yet.
+const DEEPER = 'Go one level deeper than what you said so far: what lies underneath it, and why. Say only what is new.';
+async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, under = S.sel && isKept(), book = B(), where = S.sel ? {from: 'pass', s: S.s, a: S.sel[0], z: S.sel[1], about: quote()} : {from: 'book', s: S.s, a: S.anchor}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q === 'Go deeper' ? before.slice(-800) : q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q: q === 'Go deeper' ? DEEPER : q, said: before, found: found.map(p => p.text)}); if (x.done) past.log({y: 'q', b: book.id, t: book.t, ...where, q, txt: x.txt, found: x.found}); if (x.done && under && KEPT.includes(under)) { await notes.add(under.id, 'ask', {q, txt: x.txt, found: x.found}); if (S.view === 'reader') paint(); } return x; }
 const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if (q) body.scrollTo({top: q.offsetTop - 12, behavior: calm ? 'auto' : 'smooth'}); }, 180);
 
 /* ---------- other sheets ---------- */
-const themes = () => S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}" style="background:${t[2]};color:${t[3]}">${t[1]}</button>`).join('')}</div>` : `<div class="seg">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}">${t[1]}</button>`).join('')}</div>`;
-const voices = () => window.speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
+const themes = () => { const on = COMFORT.auto ? 'auto' : S.theme, b = ([k, n], style = '') => `<button data-a="theme" data-k="${k}" aria-pressed="${on === k}"${style}>${n}</button>`, auto = ['auto', 'Auto']; return S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => b(t, ` style="background:${t[2]};color:${t[3]}"`)).join('')}${b(auto, ' style="background:var(--now)"')}</div>` : `<div class="seg">${[...L_().t, auto].map(t => b(t)).join('')}</div>`; };
+const voices = () => (LISTEN?.voices() || window.speechSynthesis?.getVoices?.() || []).filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2));
 // A recap, or the words before a book: made in levels, saved, and opened again as it was. `old` is the row an earlier version of the app kept it in, as plain text.
 async function levelsInto(el, kind, key, old, task, older, p, prove) {
   const id = S.book, ok = () => el.isConnected, show = (v, busy) => { if (!ok()) return; LEARN.fresh(); el.v = v; el.innerHTML = levels('r', v, {busy, link: x => LEARN.link(x, id), beside: (synth || window.AudioContext || window.webkitAudioContext) && !busy ? '<button class="quiet sm" data-a="hear">Listen</button>' : ''}); grow(); };
@@ -462,7 +506,6 @@ async function compareSources(k) {
   }
   return sources.join('');
 }
-const itemHtml = k => `<p class="say serif item-q">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note or #topic">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
   study() {
@@ -517,35 +560,33 @@ const KINDS = {
   },
   own() { put('', `<h3>In your own words</h3><p class="muted" style="margin-bottom:12px">Explain what you just read as if to a friend. You’ll hear what you got and what’s missing.</p><form data-f="own"><textarea name="q" rows="5" aria-label="Your explanation" placeholder="It’s about…"></textarea><div class="row-a"><button type="button" class="quiet" data-a="mic">${I(IC.mic, ' class="sm"')}Say it</button><button class="btn">Check it</button></div></form><div id="ow"></div>`); },
   ask(a) { S.sel || S.play || dark(); put('', `<div id="out">${wait()}</div>`); thread().then(t => { S.t = t; if (S.kind === 'ask') { askView(t); if (a?.voice) startRec(); } }); },
-  type() { const o = (k, l, v) => `<div class="seg">${l.map((n, i) => `<button data-a="set" data-k="${k}" data-n="${i}" aria-pressed="${v === i}"${k === 'face' ? ` style="font-family:${FACES[L_().f[i]][1].replace(/'/g, '&#39;')}"` : ''}>${n[0]}</button>`).join('')}</div>`, vs = voices(), sel = (l, c, op) => `<label class="li"><span><b>${l}</b></span><select data-c="${c}">${op}</select></label>`; put('', `<button class="li go" style="border:0;margin:-6px 0 8px" data-a="look"><span><b>Look</b></span><i>${L_().n}${chev}</i></button>${themes()}<div class="rng"><button data-a="size" data-n="-1" style="font-size:16px" aria-label="Smaller text">A</button><input type="range" min="15" max="29" value="${S.fs}" aria-label="Text size"><button data-a="size" data-n="1" style="font-size:26px" aria-label="Larger text">A</button></div>${o('face', L_().f.map(i => FACES[i]), S.face)}<p class="lbl">Line spacing</p>${o('lh', LHS, S.lh)}<p class="lbl">Open answers in</p>${WIDE ? `<div class="seg">${[[0, 'Panel'], [2, 'Full screen']].map(([i, n]) => `<button data-a="set" data-k="openIn" data-n="${i}" aria-pressed="${(S.openIn === 2) === (i === 2)}">${n}</button>`).join('')}</div>` : o('openIn', [['Sheet'], ['Tall sheet'], ['Full screen']], S.openIn)}<p class="lbl">Pause at the end of a chapter</p>${o('pauseEnd', [['No'], ['Yes']], S.pauseEnd)}${sel('My language', 'lang', Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join(''))}${S.lang !== 'en' ? `<p class="lbl" style="margin-top:14px">Explain things in</p>${o('mine', [['English'], [LANGS[S.lang]]], S.mine)}` : ''}${`<button class="li" data-a="prompts"><span><b>Saved prompts</b></span>${chev}</button>`}${sel('Reading voice', 'voice', '<option value="">Automatic</option>' + `<option value="device"${S.voice === 'device' ? ' selected' : ''}>Device voice</option>` + (/^(en|es)(-|$)/i.test(B()?.lang || 'en') || S.voice === 'kokoro' ? `<option value="kokoro"${S.voice === 'kokoro' ? ' selected' : ''}>Kokoro (English and Spanish)</option>` : '') + vs.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === S.voice ? ' selected' : ''}>${esc(v.name.replace(/\s*\(.*/, ''))}</option>`).join(''))}${!__APP__ && /^(en|es)(-|$)/i.test(B()?.lang || 'en') ? '<p class="muted">Automatic prepares English and Spanish offline voices during playback (about 130 MB).</p>' : ''}${Who.user?.owner ? '<p class="muted">Automatic sends short passages to Gemini when connected.</p>' : ''}`); $('input', body).oninput = e => { S.fs = +e.target.value; layout(); saveSet(); }; },
-  look() { put('', `<div class="lks">${Object.entries(LOOKS).map(([k, l]) => { const t = l.t.find(x => x[0] === S.theme) || l.t[/dusk|night/.test(S.theme) ? l.t.length - 1 : 0], f = FACES[l.f[0]][1].replace(/'/g, '&#39;'); return `<button data-a="setlook" data-k="${k}" aria-pressed="${S.look === k}"><span class="lk" style="background:${t[2]};color:${t[3]};font-family:${f}">Read it, then <i style="background:${k === 'ink' ? t[3] : l.mk};color:${k === 'ink' ? t[2] : '#1d1d1f'}">understand</i> it<u style="background:${k === 'ink' ? '#0a0a0a' : t[0] === 'night' ? '#24272b' : l.sh[0]}"></u></span><b>${l.n}</b><small>${l.d}</small></button>`; }).join('')}</div>${themes()}`); },
-  toc() { const b = B(), cur = chapIx(b, S.s, S.anchor), m = b.marks || []; put('', `<h3>${esc(b.t)}</h3><button class="next" data-a="study">Quiz or flashcards${chev}</button><button class="next" style="border:0" data-a="recapnow">What’s happened so far${chev}</button><button class="next" data-a="map">Book map${chev}</button>${m.map((k, i) => `<button class="li" data-a="bmark" data-n="${i}"><span><b>Bookmark</b><small class="serif">${esc(k.t)}…</small></span><i>${Math.round(frac(b, k) * 100)}%</i></button>`).join('')}${b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(c.d, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span><i>${Math.round(frac(b, c) * 100)}%</i></button>${LEARN.bulb(b, i)}</div>`).join('')}`); setTimeout(() => { const e = $('.li.sel', body); if (e && S.kind === 'toc') body.scrollTop = e.offsetTop - body.offsetTop + e.offsetHeight < body.clientHeight - 24 ? 0 : Math.max(0, e.offsetTop - body.offsetTop - Math.round(body.clientHeight * .35)); }, 60); },
+  type() { const o = (k, l, v) => `<div class="seg">${l.map((n, i) => `<button data-a="set" data-k="${k}" data-n="${i}" aria-pressed="${v === i}"${k === 'face' ? ` style="font-family:${FACES[L_().f[i]][1].replace(/'/g, '&#39;')}"` : ''}>${n[0]}</button>`).join('')}</div>`; put('', `<button class="li go" style="border:0;margin:-6px 0 8px" data-a="look"><span><b>Look</b></span><i>${L_().n}${chev}</i></button>${themes()}<div class="rng"><button data-a="size" data-n="-1" style="font-size:16px" aria-label="Smaller text">A</button><input type="range" min="15" max="29" value="${S.fs}" aria-label="Text size"><button data-a="size" data-n="1" style="font-size:26px" aria-label="Larger text">A</button></div>${o('face', L_().f.map(i => FACES[i]), S.face)}<p class="lbl">Line spacing</p>${o('lh', LHS, S.lh)}<button class="li go" data-a="pd" data-k="reading"><span><b>More settings</b></span><i>${chev}</i></button>`); $('input', body).oninput = e => { S.fs = +e.target.value; layout(); saveSet(); }; },
+  look() { put('', ME.back() + `<div class="lks">${Object.entries(LOOKS).map(([k, l]) => { const want = COMFORT.theme(k, S.theme), t = l.t.find(x => x[0] === want) || l.t[isDark(want) ? l.t.length - 1 : 0], f = FACES[l.f[0]][1].replace(/'/g, '&#39;'); return `<button data-a="setlook" data-k="${k}" aria-pressed="${S.look === k}"><span class="lk" style="background:${t[2]};color:${t[3]};font-family:${f}">Read it, then <i style="background:${k === 'ink' ? t[3] : l.mk};color:${k === 'ink' ? t[2] : '#1d1d1f'}">understand</i> it<u style="background:${k === 'ink' ? '#0a0a0a' : t[0] === 'night' ? '#24272b' : l.sh[0]}"></u></span><b>${l.n}</b><small>${l.d}</small></button>`; }).join('')}</div>${themes()}`); },
   note(a) { put('', `<h3>Note</h3><p class="say serif">${esc(a.t)}</p><div class="actions"><button class="quiet wide" data-a="tonote">Go to it in the book</button></div>`); },
-  book(id) { const b = BOOKS[id], f = Math.round(frac(b) * 100); put('', `<div class="bk">${cover(b, 'width:112px;flex:none')}<div><h3>${esc(b.t)}</h3><p class="muted">${esc(b.a)}<br>${f >= 99 ? 'Finished' : f > 0 ? f + '% read' : 'Not started'}${b.away ? '. Not on this device yet. It downloads when you open it.' : ''}</p></div></div>${b.d ? `<p class="say" style="font-size:17px">${esc(b.d)}</p>` : ''}<button class="btn" style="margin-top:20px" data-a="open" data-id="${id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button>${!Who.user || b.file && !b.away ? `<button class="quiet wide rm" data-a="rm" data-id="${id}">Remove from this device</button>` : ''}${Who.user ? `<button class="quiet wide rm" data-a="rm" data-id="${id}" data-all="1">Remove from all devices</button>` : ''}`); },
-  add() { const have = new Set(Object.values(BOOKS).map(b => b.art)); put('', `<h3>Add a book</h3><p class="muted" style="margin-bottom:14px">Any EPUB without copy protection. ${Who.user ? 'It goes to your other devices too.' : 'It stays on this device.'}</p><button class="btn" data-a="pick">Choose a file</button>${SAMPLES.some(s => !have.has(s.art)) ? `<h2 style="margin:26px 0 4px">Or a classic</h2><div class="rows">${SAMPLES.map((s, i) => have.has(s.art) ? '' : samp(s, i)).join('')}</div>` : ''}<p class="muted" style="margin-top:18px">Free ones: <a href="https://standardebooks.org" target="_blank" rel="noopener">Standard Ebooks</a> and <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a>.</p>`); },
-  item(id) { put('', itemHtml(KEPT.find(x => x.id === id))); },
-  out() { const bs = [...new Set(KEPT.map(k => k.b))]; S.scope = bs.includes(S.scope) ? S.scope : 'all'; put('', `<h3>Take these with you</h3><p class="muted" style="margin-bottom:12px">Plain Markdown, so it opens in Obsidian, Notion, NotebookLM or any assistant.</p><label class="lsel">Include <select data-c="scope"><option value="all">everything</option>${bs.map(b => `<option value="${b}"${b === S.scope ? ' selected' : ''}>${esc(BOOKS[b]?.t || KEPT.find(k => k.b === b).t)}</option>`).join('')}</select></label><pre tabindex="0"></pre><div class="row-a">${navigator.share ? '<button class="btn" data-a="share">Share</button>' : ''}<button class="quiet" data-a="copy">Copy</button>${__APP__ ? '' : '<button class="quiet" data-a="save">Save file</button>'}</div>`); $('pre', body).textContent = md(); },
+  add() { const have = new Set(Object.values(BOOKS).map(b => b.art)); put('', `<h3>Add a book</h3><p class="muted" style="margin-bottom:14px">Any ebook file (EPUB) or PDF with real text. ${Who.user ? 'It goes to your other devices too.' : 'It stays on this device.'}</p><button class="btn" data-a="pick">Choose a file</button>${SAMPLES.some(s => !have.has(s.art)) ? `<h2 style="margin:26px 0 4px">Or a classic</h2><div class="rows">${SAMPLES.map((s, i) => have.has(s.art) ? '' : samp(s, i)).join('')}</div>` : ''}<p class="muted" style="margin-top:18px">Free ones: <a href="https://standardebooks.org" target="_blank" rel="noopener">Standard Ebooks</a> and <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a>.</p>`); },
+  
   locked() { put('', locked()); }
 };
 function askView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x2', o)) o.innerHTML = ''; const q = t.qa, busy = q.some(x => !x.done && !x.err); shell('x1', q.length ? '' : `<h3>${S.sel ? 'Ask about this sentence' : 'Ask about the book so far'}</h3>`); shell('x2', q.map((x, i) => qaHtml(t, x, i)).join('')); shell('x3', S.rec ? '' : q.length ? (S.play && !busy ? `<button class="btn" style="margin-top:18px" data-a="onward">${I(IC.play, ' width="18" height="18" fill="currentColor"')}Keep listening</button>` : '') : ['What just happened here?', 'Who’s who so far?', 'Why does this part matter?'].map(x => `<button class="next" data-a="qq">${x}${chev}</button>`).join('')); if (!$('#x4', o)) shell('x4', askForm(S.sel ? 'Ask about this' : 'Ask anything so far')); grow(); }
-function quizAt() { const {q, i, right, cards} = S.quiz, el = $('#qz'), h = $('#qzh'), x = q[i]; if (!el) return; if (h) h.textContent = (cards ? 'Flashcards' : 'Check yourself') + (x ? ` · ${i + 1} of ${q.length}` : ''); if (!x) { el.innerHTML = `<div class="practice"><p class="say">${right === q.length ? 'All of them. You’ve got this chapter.' : right ? `${right} of ${q.length}. The ones you missed are worth another look.` : 'None this time. Try the recap, then read the chapter’s last pages again.'}</p><div class="actions">${S.quiz.misses.length ? '<button class="btn" data-a="saveMisses">Review tomorrow (' + S.quiz.misses.length + ')</button>' : ''}<button class="next" data-a="own">Say it in my own words${chev}</button><button class="btn" data-a="close">Back to the book</button></div></div>`; grow(); return; }
+function quizAt() { const {q, i, right, cards} = S.quiz, el = $('#qz'), h = $('#qzh'), x = q[i]; if (!el) return; if (h) h.textContent = (cards ? 'Flashcards' : 'Check yourself') + (x ? ` · ${i + 1} of ${q.length}` : ''); if (!x && !S.quiz.done) { S.quiz.done = 1; const b = BOOKS[S.quiz.book]; past.log({y: 'review', b: b?.id, t: b?.t, n: q.length, right, l: q.map(x => ({q: x.q, ok: S.quiz.misses.some(m => m.q === x.q) ? 0 : 1}))}); } if (!x) { el.innerHTML = `<div class="practice"><p class="say">${right === q.length ? 'All of them. You’ve got this chapter.' : right ? `${right} of ${q.length}. The ones you missed are worth another look.` : 'None this time. Try the recap, then read the chapter’s last pages again.'}</p><div class="actions">${S.quiz.misses.length ? '<button class="btn" data-a="saveMisses">Review tomorrow (' + S.quiz.misses.length + ')</button>' : ''}<button class="next" data-a="own">Say it in my own words${chev}</button><button class="btn" data-a="close">Back to the book</button></div></div>`; grow(); return; }
   if (cards) {
     el.innerHTML = '<div class="practice"><h3 class="serif">' + esc(x.q) + '</h3><p class="muted">Try saying it aloud first.</p><div class="actions"><button class="btn" data-a="flip">Show answer</button></div></div>';
     body.scrollTop=0; grow(); return;
   }
   el.innerHTML = `<div class="practice"><h3 class="serif">${esc(x.q)}</h3><div class="opts">${x.options.map((o, n) => `<button data-a="ans" data-n="${n}">${esc(o)}</button>`).join('')}</div><div id="fb" aria-live="polite"></div></div>`; body.scrollTop = 0; grow(); }
-const md = () => markdown(KEPT.filter(k => S.scope === 'all' || k.b === S.scope), BOOKS);
 
 /* ---------- listening ---------- */
+const LISTEN = __APP__ && N?.listen ? listening(N.listen, {S, book: () => B(), books: () => BOOKS, sec: (id, n) => db.sec(id, n), text: () => text, chapIx, cover: b => cover(b), cloud: () => Who.user?.owner === true, toast: t => toast(t),
+  sentence: () => sents()[S.play?.i], at: listenAt, word: (s, a, n) => { if (S.s === s) mark('say', [[a, a + n]]); }, on: on => { if (S.play && S.play.on !== on) { S.play.on = on; btnPlay(); } }, timer: () => SLEEP.choice, told: t => SLEEP.told(t), moved: listenMoved, reopen: listenAgain}) : null;
 const synth = window.speechSynthesis; let lock, tok = 0; synth?.getVoices(); if (synth) synth.onvoiceschanged = () => {};
 const voice = () => { const v = voices(); return v.find(x => x.voiceURI === S.voice) || v.find(x => /premium|enhanced|natural|neural/i.test(x.name)) || v.find(x => /google|siri|samantha|daniel/i.test(x.name)) || v.find(x => x.default) || v[0]; };
-function listen() { hush(); if (!synth && !window.AudioContext && !window.webkitAudioContext) return toast('This browser can’t read aloud.'); if (!sents().length) return; if (S.play) stop(); chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); const play = S.play; navigator.wakeLock?.request('screen').then(l => S.play === play ? lock = l : l.release()).catch(() => {}); }
+function listen() { COMFORT.spoil(); hush(); if (!synth && !window.AudioContext && !window.webkitAudioContext) return toast('This browser can’t read aloud.'); if (!sents().length) return; if (S.play) stop(); chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); const play = S.play; navigator.wakeLock?.request('screen').then(l => S.play === play ? lock = l : l.release()).catch(() => {}); }
 function follow2() { const s = sents()[S.play.i]; mark('now', [[s.a, s.z]]); const pg = pageOf(s.a); if (!seen(pg)) go(pg); if (!S.kind) { const D = dev.getBoundingClientRect(), cur = new DOMMatrix(getComputedStyle(lift).transform).m42, bs = rects(s.a, s.z).filter(r => r.left >= D.left && r.left < D.right).map(r => r.bottom - D.top - cur), y = Math.max(0, Math.max(0, ...bs) + 26 - (H - $('#player').offsetHeight)); lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); } }
 function narrationChunk(first, list) {
   const start = list[first];
   if (!start || start.z - start.a > 500) return null;
-  let last = first;
-  while (list[last + 1] && list[last + 1].z - start.a <= 500) last++;
+  let last = first; const chapter = B().toc.find(c => c.s === S.s && c.o > start.a + 2)?.o ?? Infinity;
+  while (list[last + 1] && list[last + 1].z - start.a <= 500 && list[last + 1].a + 2 < chapter) last++;
   return {first, last, text: text.slice(start.a, list[last].z)};
 }
 
@@ -559,6 +600,12 @@ function prepareNarration(play, chunk) {
   }, play.abort.signal);
 }
 
+// The phone reads on: the page goes to where it is.
+async function listenAt(s, a) { const p = S.play; if (!p || S.view !== 'reader') return; if (S.s !== s) { p.turning = true; try { if (!await renderSec(s)) return; layout(0); } finally { p.turning = false; } } if (S.play !== p) return; p.i = sentAt(a); mark('say', []); follow2(); }
+// The place it reached after the page was gone. It is dated when it was read, so a later move on another device still wins.
+async function listenMoved(b, p, at) { if (S.view === 'reader' && S.book === b.id) { if (S.play || S.ret) return; await renderSec(p.s); layout(p.o); return; } b.pos = p; b.opened = at; saveBook(b, 'pos', b.id, {t: at}); if (S.view === 'lib') lib(); }
+async function listenAgain(id, s, a) { await openBook(id, null, {at: {s, o: a}, f() {}}); if (S.book !== id || S.view !== 'reader') return false; chrome(false); S.play = {i: sentAt(a), on: true}; $('#player').classList.remove('off'); btnPlay(); follow2(); return true; }
+
 async function speakS() {
   const play = S.play, current = ++tok;
   if (!play?.on) return;
@@ -566,6 +613,7 @@ async function speakS() {
   if (!list[play.i]) return nextSecPlay();
   mark('say', []);
   follow2();
+  if (SLEEP.ends(list[play.i].a)) return pause();
   if (!play.audio || !play.abort) return speakDevice(current);
   const saved = play.saved;
   play.saved = null;
@@ -590,7 +638,8 @@ async function speakS() {
   play.clip = {chunk, buffer, section, voice:S.voice, rate, started};
   source.buffer = buffer;
   source.playbackRate.value = rate;
-  source.connect(play.audio.destination);
+  if (!play.gain) (play.gain = play.audio.createGain()).connect(play.audio.destination);
+  source.connect(play.gain);
   play.source = source;
   source.onended = () => {
     cancelAnimationFrame(play.frame);
@@ -628,7 +677,7 @@ async function speakS() {
 
 function speakDevice(my) { const p = S.play, s = sents()[p.i]; if (!synth) { pause(); return toast('No reading voice is available.'); } const u = new SpeechSynthesisUtterance(text.slice(s.a, s.z)); const v = voice(); if (v) u.voice = v; u.lang = v?.lang || B().lang; u.rate = S.rate; u.onboundary = e => { if (my !== tok || e.name === 'sentence') return; const o = s.a + e.charIndex, w = word(o); mark('say', [w]); const pg = pageOf(o); if (!seen(pg)) go(pg); }; const t0 = Date.now(); u.onend = () => { if (my !== tok || !S.play?.on) return; if (Date.now() - t0 < 60 && s.z - s.a > 12) { if ((p.fast = (p.fast || 0) + 1) > 3) { pause(); toast('This device has no voice for this book’s language.'); return; } } else p.fast = 0; p.i++; speakS(); }; u.onerror = e => { if (my !== tok || /cancel|interrupt/.test(e.error)) return; pause(); toast('Reading aloud stopped. Tap play to go on.'); }; S.u = u; synth.speak(u); }
 async function nextSecPlay() { const p = S.play; for (let n = S.s + 1; n < B().lens.length; n++) { if (B().lens[n] < 3) continue; p.turning = true; try { await goSec(n); } finally { p.turning = false; } if (S.play !== p) return; p.i = 0; if (sents().length) return speakS(); } pause(); }
-function btnPlay() { const b = $('#pp'), on = S.play?.on; b.innerHTML = I(on ? IC.pause : IC.play); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function btnPlay() { const b = $('#pp'), on = S.play?.on; b.innerHTML = I(on ? IC.pause : IC.play); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); SLEEP.playing(!!on); }
 function cancelNarration(play) {
   play.abort?.abort();
   play.prefetch = null;
@@ -645,10 +694,12 @@ function cancelNarration(play) {
   }
   synth?.cancel();
 }
-function pause() { tok++; if (S.play) { S.play.on = false; cancelNarration(S.play); } btnPlay(); }
+function pause() { tok++; if (S.play) { S.play.on = false; LISTEN ? LISTEN.pause() : cancelNarration(S.play); } btnPlay(); }
 function resume() {
   const play = S.play;
   if (!play) return;
+  hush();
+  if (LISTEN) { play.on = true; btnPlay(); return LISTEN.play(); }
   ++tok;
   cancelNarration(play);
   play.audio = !S.voice || S.voice === 'kokoro' ? unlockNarration() : null;
@@ -657,10 +708,11 @@ function resume() {
   btnPlay();
   speakS();
 }
-function stop() { pause(); lock?.release?.().catch?.(() => {}); lock = null; if (S.play && !S.kind) { lift.style.transform = ''; pager.classList.remove('up'); } S.play = null; mark('now', []); mark('say', []); $('#player').classList.add('off'); }
+function stop() { pause(); LISTEN?.stop(); lock?.release?.().catch?.(() => {}); lock = null; if (S.play && !S.kind) { lift.style.transform = ''; pager.classList.remove('up'); } S.play = null; SLEEP.off(); mark('now', []); mark('say', []); $('#player').classList.add('off'); }
 let saying;
 function hush() {
   saying?.abort();
+  OVER.hush();
 }
 async function say(value, reset = () => {}) {
   hush();
@@ -763,15 +815,22 @@ async function stopRec() {
 }
 
 /* ---------- adding and removing books ---------- */
-async function addFiles(fs, extra) { let last; for (const f of fs) { toast(`Opening ${extra?.t || f.name.replace(/\.epub$/i, '')}…`); await new Promise(r => setTimeout(r, 30)); try { const buf = await f.arrayBuffer(), id = await hashOf(buf); const b = BOOKS[id]; if (b && !b.away) { last = id; continue; } const p = await parseEpub(buf); if (b) { await sync.fill(b, {start: p.book.start, toc: p.book.toc, idx: p.book.idx, lens: p.book.lens}, p); last = id; continue; } Object.assign(p.book, {id, added: Date.now(), cover: p.cover}, p.cover ? await measure(p.cover) : {}, extra || {}); BOOKS[id] = p.book; try { await db.addBook(id, p, sync.row('book', id, {add: 1})); } catch (e) { delete BOOKS[id]; throw e; } sync.added(id); last = id; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.message || 'That file didn’t open.'); console.warn(e); return; } } if (last) { navigator.storage?.persist?.(); $('#toast').hidden = true; closeSheet(); if (S.view !== 'reader') { BOOKS[last].opened ??= Date.now(); saveBook(BOOKS[last]); view('lib'); openBook(last, $('.hero .cover')); } } }
+async function addFiles(fs, extra) { let last; for (const f of fs) { toast(`Opening ${extra?.t || f.name.replace(/\.(epub|pdf)$/i, '')}…`); await new Promise(r => setTimeout(r, 30)); try { const buf = await f.arrayBuffer(), id = await hashOf(buf); const b = BOOKS[id]; if (b && !b.away) { last = id; continue; } const p = isPdf(buf) ? await parsePdf(buf, f.name, at => toast(`Opening ${f.name.replace(/\.pdf$/i, '')}, ${at}…`)) : await parseEpub(buf); if (b) { await sync.fill(b, {start: p.book.start, toc: p.book.toc, idx: p.book.idx, lens: p.book.lens}, p); last = id; continue; } Object.assign(p.book, {id, added: Date.now(), cover: p.cover}, p.cover ? await measure(p.cover) : {}, extra || {}); BOOKS[id] = p.book; try { await db.addBook(id, p, [...meta.forget(id), ...sync.row('book', id, {add: 1})]); } catch (e) { delete BOOKS[id]; throw e; } sync.added(id); last = id; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.message || 'That file didn’t open.'); console.warn(e); return; } } if (last) { navigator.storage?.persist?.(); $('#toast').hidden = true; closeSheet(); if (S.view !== 'reader') { BOOKS[last].opened ??= Date.now(); saveBook(BOOKS[last]); view('lib'); openBook(last, $('.hero .cover')); } } }
 $('#file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
-dev.addEventListener('dragover', e => e.preventDefault()); dev.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].filter(f => /\.epub$/i.test(f.name)); if (f.length) addFiles(f); });
+dev.addEventListener('dragover', e => e.preventDefault()); dev.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].filter(f => /\.(epub|pdf)$/i.test(f.name)); if (f.length) addFiles(f); });
 window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await Promise.all(p.files.map(f => f.getFile()))); });
 
 /* ---------- actions ---------- */
+// What was made before this one stays, one step back.
+const shownOf = (of, part, cur) => { const l = past.versions(of, part), n = l.length + 1, at = S.ver?.k === of + part ? clamp(S.ver.at, 0, n - 1) : n - 1; return {v: at < n - 1 ? l[at].v : cur, old: at < n - 1, bar: past.verBar(n, at).replace('<div', `<div data-k="${esc(of + part)}" data-at="${at}"`)}; };
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
-  graphShow() { showGraph(); },
+  ver(b) { const e = b.closest('.ver'); S.ver = {k: e.dataset.k, at: +e.dataset.at + +b.dataset.n}; const y = body.scrollTop; S.kind === 'guide' ? LEARN.repaint() : LENS[S.lens](); body.scrollTop = y; $(`.ver [data-n="${b.dataset.n}"]:not(:disabled),.ver button:not(:disabled)`, body)?.focus({preventScroll: true}); },
+  async exagain() { const t = S.t; await past.keep(t.k, 'ex', {txt: t.ex.txt, ...(t.ex.lv ? {lv: t.ex.lv} : {})}); S.ver = null; reask(t); },
+  graphShow() { showMap(); }, graphMap() { showMap({key:graphState?.key?.startsWith('p-') ? graphState.key : '',go:true,from:graphState?.from}); },
+  graphWords() { const k = graphState.key; showGraph(k.startsWith('tag-') ? undefined : k); },
+  graphAt(b) { const k = KEPT.find(k => k.id === b.dataset.id), from = S.view === 'reader' ? S.book : ''; if (!k) return; graphState = {key:keyOf(k),start:0,map:true,go:true,from}; S.item = ''; const was = S.view; closeSheet(); if (was === 'reader') { if (S.play) stop(); view('kept'); } },
+  mapBack() { const id = graphState.from; graphState = graph = null; if (BOOKS[id]) openBook(id); else kept(); },
   graphList() {
     graphState = graph = null;
     kept();
@@ -781,10 +840,11 @@ const A = {
   graphNext() { showGraph(graphState.key,graphState.start+4); },
   graphPrev() { showGraph(graphState.key,graphState.start-4); },
   async graphSource() {
-    const x = graph.nodes.get(graphState.key)?.source;
+    // The graph may be drawn again while the book comes down, so the place is held, not the object.
+    const key = graphState.key, x = graph.nodes.get(key)?.source;
     if (!x || !BOOKS[x.b] || (BOOKS[x.b].away && !await bring(x.b))) return;
     const section = (await db.sec(x.b,x.s))?.text;
-    if (graph?.nodes.get(graphState.key)?.source !== x || S.kind || S.view !== 'kept' || !BOOKS[x.b]) return;
+    if (graphState?.key !== key || S.kind || S.view !== 'kept' || !BOOKS[x.b]) return;
     if (!section || x.a < 0 || x.a >= x.z || x.z > section.length ||
         section.slice(x.a,x.z).replace(/\n/g,' ') !== x.text) return toast('Couldn’t locate this passage in the book');
     S.ret = null;
@@ -797,10 +857,10 @@ const A = {
     b.textContent = 'Stop';
     say(allText($('#rc').v), reset);
   },
-  explainLink() { LENS.explainLink(); }, deeper(b) { toggle(b, body); grow(); setTimeout(() => reveal(b, body), 190); }, point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
+  explainLink() { LENS.explainLink(); }, deeper: () => askQ('Go deeper'), point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
   async contrast(button) {
-    const k = KEPT.find(x => x.id === button.dataset.id);
+    const own = KEPT.find(x => x.id === button.dataset.id), k = {...own, link: notes.links(own).find(x => x.id === button.dataset.n) || own.link};
     const sources = await compareSources(k);
     if (!button.isConnected) return;
     if (!sources) return toast('Couldn’t verify both passages in what you’ve read');
@@ -844,20 +904,21 @@ const A = {
       await putAns(id, {...schedule(v, !!b.dataset.got), seen:true, retired:!!b.dataset.retire});
       refreshReview();
       if (current !== queue || S.kind !== 'review') return;
+      if (!b.dataset.retire) marks.push({b: id.slice(0,16), q: v.q, ok: b.dataset.got ? 1 : 0});
       current.shift();
       if (current.length) reviewCard(); else closeSheet();
     } catch { toast('Couldn’t save. Try again.'); $$('.practice button').forEach(el => el.disabled = false); }
   },
-  v: b => view(b.dataset.v), open: b => openBook(b.dataset.id, b), book: b => open('book', 'half', b.dataset.id), add: () => open('add', 'half'), pick: () => $('#file').click(),
+  v: b => { pastOn = false; view(b.dataset.v); }, open: b => openBook(b.dataset.id, b), book: b => open('book', 'half', b.dataset.id), add: () => open('add', 'half'), pick: () => $('#file').click(),
   async sample(b) { const s = SAMPLES[+b.dataset.n], have = Object.values(BOOKS).find(x => x.art === s.art); if (have) return openBook(have.id); toast(`Opening ${s.t}…`); try { const r = await fetch(`/samples/${s.f}.epub`); if (!r.ok) throw 0; const buf = await r.arrayBuffer(); await addFiles([{name: s.f + '.epub', arrayBuffer: async () => buf}], {art: s.art, t: s.t, a: s.a, d: s.d}); } catch (e) { console.warn(e); toast('You need a connection to get this one.'); } },
   async rm(b) { if (!b.sure) { b.sure = 1; b.textContent = b.dataset.all ? 'Tap again to remove it everywhere. Your notes stay.' : Who.user ? 'Tap again. You can download it later.' : 'Tap again to remove. Your notes stay.'; return; } const id = b.dataset.id; clearTimeout(pend[id]); delete pend[id]; delete moved[id]; await sync.remove(id, b.dataset.all || !BOOKS[id].file); freeCover(id); forget(id); closeSheet(); view('lib'); },
   async install() { installer.prompt(); await installer.userChoice; installer = null; lib(); },
-  close: closeSheet, leave, recap: () => snapTo('half'), recapnow: () => open('recap', 'half', {}), lens: b => lens(b.dataset.k), retry: () => S.kind === 'pass' ? S.lens === 'explain' ? reask(S.t) : LENS[S.lens]() : 0, redo: () => S.redo?.(),
+  close: closeSheet, leave, recap: () => snapTo('half'), recapnow: () => open('recap', 'half', {}), lens: b => lens(b.dataset.k), retry: () => S.kind === 'pass' ? (S.lens === 'visualize' && sceneFailed === S.t?.k && (S.kindOf = 'scene'), S.lens === 'explain' ? reask(S.t) : LENS[S.lens]()) : 0, redo: () => S.redo?.(),
   word() { light(...S.tapw); S.lens = null; passage(); lens('explain'); }, more(b) { const t = S.t, x = {k: b.dataset.k, q: b.textContent}, p = {...ctx(), said: parts(t.ex.txt).a}; t.qa.push(x); run(t, x, b.dataset.k, p); scrollEnd(); }, qq: b => askQ(b.textContent), reqa(b) { const t = S.t, x = t.qa.splice(+b.dataset.n, 1)[0]; x.k ? (t.qa.push(x), run(t, x, x.k, {...ctx(), said: parts(t.ex.txt).a})) : x.p ? (t.qa.push(x), run(t, x, 'custom', {...ctx(), name: x.q, instruction: x.p})) : askQ(x.q, t); },
   ref(b) { const t = S.t, i = $$('.qa', out()).indexOf(b.closest('.qa')), f = t.qa[i]?.found?.[+b.dataset.n]; if (f) { stop(); jump({b: S.book, s: f.s, o: f.a, z: f.z}); } },
-  async keepans(b) { const t = S.t, k = isKept(); if (k?.note) { delete k.note; await putKept(k); } else await keep({note: parts(t.ex.txt).a}); draws(t); },
-  redraw() { const t = S.t; S.again = (t.pic || t.viz)?.kind || ''; delete t.pic; t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
-  async keeplink(b) { const c = S.t.con, k = isKept(); if (k?.link) { delete k.link; await putKept(k); b.textContent = 'Keep the link'; } else { await keep({link: {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}}); b.textContent = 'Link kept'; } },
+  async keepans() { const t = S.t; await CARD.keepAnswer(isKept() || await keep(), {q: 'Explain this', txt: answer(t), lv: t.ex.lv || null}); paint(); draws(t); },
+  redraw(b) { const t = S.t; S.redrawn = t.pic || t.viz; S.again = b?.dataset.k || (t.pic || t.viz)?.kind || ''; delete t.pic; t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
+  async keeplink(b) { const c = S.t.con, k = isKept() || await keep(), l = linkTo(k, c); if (!l) await notes.add(k.id, 'link', {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}); else if (l.id === 'link') { delete k.link; await putKept(k); } else await notes.drop(l.id); paint(); b.textContent = l ? 'Keep the link' : 'Link kept'; },
   askKept() {
     selected(dev,()=>KEPT,()=>BOOKS,answerLang(),async(k,restore)=>{
       const scroll = $('#kept').scrollTop;
@@ -866,7 +927,7 @@ const A = {
         light(k.a,k.z);
         $('#pill').textContent = 'Back to answer';
       }});
-    });
+    }, (q,rows) => past.log({y:'q', from:'kept', q, lv:{glance:rows[0].claim, points:rows.map(({claim,quote,k}) => ({t:claim, d:'', q:quote, b:k.b, s:k.s, a:k.a+k.text.indexOf(quote), z:k.a+k.text.indexOf(quote)+quote.length}))}}));
   },
   async back() {
     if (S.ret?.restore) {
@@ -875,7 +936,7 @@ const A = {
       $('#reader').classList.remove('away');
       return restore();
     }
-    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); hold(r.open); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term|recap)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } hold(null); if (!r.sel && r.kind !== 'ask') dark(); },
+    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); hold(r.open); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term|recap|item)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } hold(null); if (!r.sel && r.kind !== 'ask') dark(); },
   tonote() { const a = S.arg; jump({b: S.book, s: a.s, o: a.o}); }, nextsec() { closeSheet(); goSec(S.s + 1); }, quiz: () => open('quiz', 'full'), study: () => open('study','half'),
   practice(b) { open('quiz','full',{cards:!!b.dataset.cards,whole:!!b.dataset.whole}); },
   flip() {
@@ -887,37 +948,63 @@ const A = {
   rateCard(b) { if (b.dataset.got) S.quiz.right++; else missed(S.quiz.q[S.quiz.i]); A.nextq(); }, own: () => open('own', 'full'),
   ans(b) { const z = S.quiz, x = z.q[z.i], n = +b.dataset.n, ok = n === x.answer; if (!z.tried) { z.tried = 1; if (ok) z.right++; else missed(x); } b.classList.add(ok ? 'y' : 'n'); if (!ok) { b.disabled = true; $('#fb').innerHTML = '<p class="say">Not that one. Have another go.</p>'; grow(); return; } $$('.opts button', body).forEach(o => o.disabled = true); $('#fb').innerHTML = `<p class="card-why">${esc(x.why)}</p><button class="qsrc serif" data-a="proof">“${esc(x.quote)}”<small class="go">Open in the book ›</small></button><div class="actions"><button class="btn" data-a="nextq">${z.i < z.q.length - 1 ? 'Next question' : 'Finish'}</button></div>`; grow(); setTimeout(() => $('#fb')?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'nearest'}), 300); },
   nextq() { S.quiz.i++; S.quiz.tried = 0; quizAt(); }, proof() { const x = S.quiz.q[S.quiz.i]; jump({b:S.book,s:x.source,o:x.a,z:x.z}); },
-  theme: b => { S.theme = b.dataset.k; look(S.look, S.theme); KINDS[S.kind](); saveSet(); }, look: () => open('look', 'half'), setlook: b => { look(b.dataset.k); saveSet(); }, expand: () => snapTo(big() ? S.prev || 'half' : 'screen'),
+  theme: b => { const k = b.dataset.k; if (k === 'auto') { COMFORT.follow(S.look, dev.dataset.theme); look(S.look); } else look(S.look, k); KINDS[S.kind](); saveSet(); }, setlook: b => { look(b.dataset.k); saveSet(); }, expand: () => snapTo(big() ? S.prev || 'half' : 'screen'),
   psel(b) { const s = sents()[sentAt(+b.dataset.n)]; light(s.a, s.z); if (!onPage().length) go(pageOf(s.a), false); const y = body.scrollTop; $$('.par', body).forEach(p => { p.classList.toggle('on', p === b); p.setAttribute('aria-pressed', p === b); }); body.scrollTop = y; },
-  size: b => { S.fs = clamp(S.fs + +b.dataset.n, 15, 29); $('input', body).value = S.fs; layout(); saveSet(); }, set: b => { S[b.dataset.k] = +b.dataset.n; const y = body.scrollTop; KINDS.type(); body.scrollTop = y; layout(); saveSet(); },
+  size: b => { S.fs = clamp(S.fs + +b.dataset.n, 15, 29); $('input', body).value = S.fs; layout(); saveSet(); }, set: b => { S[b.dataset.k] = +b.dataset.n; repaint(); layout(); saveSet(); },
   type: () => open('type', 'half'), toc: () => open('toc', 'half'), ask: () => open('ask', 'half'), listen, voice() { pause(); const s = sents()[S.play.i]; if (s) light(s.a, s.z); open('ask', 'half', {voice: 1}); }, mic: b => { const f = b.closest('[data-f=own]') || S.rec?.target; startRec(f || undefined); }, onward() { closeSheet(); setTimeout(() => { if (S.play) resume(); }, 320); },
-  chap(b) { const c = B().toc[+b.dataset.n]; stop(); jump({b: S.book, s: c.s, o: c.o}, false); }, bmark(b) { const k = B().marks[+b.dataset.n]; jump({b: S.book, s: k.s, o: k.o}, false); },
-  pp: () => S.play.on ? pause() : resume(), rew() { const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
+  pp: () => S.play.on ? pause() : resume(), rew() { if (LISTEN) return LISTEN.back(); const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
   mark() { const b = B(), l = b.marks ??= [], i = l.findIndex(k => k.s === S.s && seen(pageOf(k.o))), k = i >= 0 ? l.splice(i, 1)[0] : {s: S.s, o: S.anchor, t: text.slice(S.anchor, S.anchor + 60).replace(/\s+\S*$/, '').replace(/\n/g, ' ')}; if (i < 0) l.push(k); saveBook(b, 'mark', `${b.id}/${k.s}.${k.o}`, i < 0 ? {} : {del: 1}); foot(); },
-  item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { await unkeep(KEPT.find(x => x.id === b.dataset.id)); closeSheet(); kept(); },
-  out: () => open('out', 'full'), async copy(b) { await navigator.clipboard.writeText(md()); b.textContent = 'Copied'; }, async share() { const f = new File([md()], 'gloss-notes.md', {type: 'text/markdown'}); try { await navigator.share(navigator.canShare?.({files: [f]}) ? {files: [f]} : {text: md()}); } catch {} }, save() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md()], {type: 'text/markdown'})); a.download = 'gloss-notes.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { const k = KEPT.find(x => x.id === b.dataset.id), n = CARD.sure(k); if (n !== true) { b.textContent = `Tap again. ${n === 1 ? 'What you added to it goes' : `The ${n} things you added go`} too.`; return; } await unkeep(k); closeSheet(); if (S.view === 'kept') kept(); },
 };
-const ME = setup({S, $, N, open, toast, body, put, grow, closeSheet, view, flush, books: () => Object.values(BOOKS)}); Object.assign(KINDS, ME.KINDS); Object.assign(A, ME.A, {far() { const f = S.far; S.far = null; $('#toast').hidden = true; if (f && S.view === 'reader') jump({b: S.book, s: f.s, o: f.o}, false); }});
-const LEARN = learn({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, calm, locked: () => locked(), saveSettings: k => db.many([...setRows(), ...sync.row('set', k)])});
+const ME = setup({S, $, N, I, IC, chev, prefs: () => ({LANGS, look: L_().n, voices: voices(), lang: B()?.lang || 'en', wide: WIDE, books: Object.values(BOOKS), margins: COMFORT.marginRow()}), open, toast, body, put, grow, closeSheet, view, flush, books: () => Object.values(BOOKS)}); Object.assign(KINDS, ME.KINDS); Object.assign(A, ME.A, {far() { const f = S.far; S.far = null; $('#toast').hidden = true; if (f && S.view === 'reader') jump({b: S.book, s: f.s, o: f.o}, false); }});
+const CARD = cards({made: (k, y, o) => { const at = {b: k.b, t: k.t, s: k.s, a: k.a, z: k.z, about: k.text}; if (y === 'ask') past.log({y: 'q', from: 'pass', ...at, ...o}); if (y === 'pic') past.log({y: 'pic', ...at, v: o.v}); }, S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked: () => locked(), books: () => BOOKS, kept: () => KEPT, keptAgain: () => again(kept, $('#kept')), unkeep, putKept, place: placeIn, soFar, chap, cover, answerLang, lang: () => mine(), calm});
+Object.assign(KINDS, CARD.KINDS); Object.assign(A, CARD.A);
+const MAP = graphs({$, IC, I, calm, kept: () => KEPT, books: () => BOOKS, state: () => graphState, openItem: id => open('item', 'half', id), openSource: x => { graph = network(KEPT,BOOKS); A.graphSource(); }, onlyTag: t => { onlyTag(t); A.graphList(); }}); Object.assign(A, MAP.A);
+// From the history the way back leads to it, and to the entry that was open.
+const pastBack = () => { const id = S.kind === 'past' ? S.arg : '', y = $('#kept').scrollTop; S.ret = {restore() { pastOn = true; view('kept'); $('#kept').scrollTop = y; if (id) open('past', 'half', id); }}; };
+const PAST = past.setup({S, $, IC, I, body, put, grow, open, toast, books: () => BOOKS, rich, lang: () => mine(), again: () => again(kept, $('#kept')), showAll(on) { pastOn = on; graphState = graph = null; closeSheet(); kept(); $('#kept').scrollTop = 0; $(on ? '#kept .pdone' : '#kept [data-a=past]')?.focus({preventScroll: true}); },
+  openGuide(x) { pastBack(); openBook(x.b, null, {f() { $('#pill').textContent = 'Back to History'; open('guide', 'half', {k: x.k}); }}); },
+  openAt(x) { if (!BOOKS[x.b]) return toast('This book isn’t on this device any more.'); pastBack(); openBook(x.b, null, {at: {s: x.s, o: x.a}, f() { if (x.z > x.a) light(x.a, x.z); $('#pill').textContent = 'Back to History'; }}); }}); Object.assign(A, PAST.A); Object.assign(KINDS, PAST.KINDS);
+const LEARN = learn({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, calm, locked: () => locked(), saveSettings: k => db.many([...setRows(), ...sync.row('set', k)])});
+const PICK = picker({S, $, $$, books: () => BOOKS, frac, open, put, grow, redraw: () => again(lib, $('#lib'))}); Object.assign(KINDS, PICK.KINDS); Object.assign(A, PICK.A);
+const SHELF = shelf({S, $, $$, I, IC, chev, dev, books: () => BOOKS, frac, open, put, grow, toast, find: PICK}); Object.assign(KINDS, SHELF.KINDS); Object.assign(A, SHELF.A);
 Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
   term() { const [a] = S.tapw, w = text.slice(...S.tapw); open('term', 'half', {w, exact: name(a, w)}); }, termsel() { const w = quote(); open('term', 'half', {w, exact: name(S.sel[0], w)}); },
   ask4p() { S.asking = !S.asking; draws(S.t); }, own4p(b) { const p = LEARN.byKey(b.dataset.k), t = S.t, x = {q: p?.n, p: p?.t}; if (!p) return; S.asking = 0; t.qa.push(x); run(t, x, 'custom', {...ctx(), name: p.n, instruction: p.t}); scrollEnd(); }
 });
+const SLEEP = sleeper({S, $, put, open, closeSheet, toc: () => B().toc, sentence: () => sents()[S.play?.i], pause: () => pause(), resumed: () => S.play && follow2(), engine: LISTEN});
+Object.assign(KINDS, SLEEP.KINDS); Object.assign(A, SLEEP.A);
+A.units = () => { COMFORT.units(); foot(); }; Object.assign(A, COMFORT.A);
+// Contents, search in the book, and the way back after a jump.
+const FIND = finder({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, frac, chapIx, bulb: LEARN.bulb, seen, pageOf});
+Object.assign(KINDS, FIND.KINDS); Object.assign(A, FIND.A);
 // A capital in the middle of a sentence makes it a name, so "Will" is not looked for as "will".
 const name = (a, w) => /^\p{Lu}/u.test(w) && /[\p{L}\p{N},;]\s+$/u.test(text.slice(Math.max(0, a - 4), a));
-const locked = () => N ? '<p class="say">Connect ChatGPT to use your own plan. No Gloss subscription required.</p><button class="quiet wide" data-a="me">Connect ChatGPT</button>' : '<p class="say">Use the Gloss app or your own copy for ChatGPT answers.</p>';
+const LIVE = calls({S, $, I, put, open, toast, calm, thread: () => S.sel || S.play ? thread() : (dark(), thread()), ask: () => open('ask', 'half'), start: () => call('talk', ctx()), save: t => keepT(t),
+  look: async q => rank(await paras(B(), limit()), toks(q), 6).map(p => p.text.slice(0, 900)),
+  hint: () => `(The reader has just called. Greet them in one short sentence that shows you know ${S.sel ? 'which sentence they marked' : 'where they are in the book'}, and ask what is on their mind.)`}); Object.assign(KINDS, LIVE.KINDS); Object.assign(A, LIVE.A, {live() { if (S.play) pause(); open('live', 'half'); }}); addEventListener('pagehide', LIVE.drop);
+const locked = () => N ? '<p class="say">Sign in to ChatGPT to get answers.</p><button class="quiet wide" data-a="pd" data-k="answers">Sign in to ChatGPT</button>' : '<p class="say">Sign in to ChatGPT in the Gloss app on your iPhone or iPad.</p>';
 const FORMS = {ask(f) { const i = f.elements.q, q = i.value; i.value = ''; i.blur(); askQ(q); }, async own(f) { const q = f.elements.q.value.trim(); if (!q) return; document.activeElement?.blur(); const el = $('#ow'), b = B(); el.innerHTML = '<div class="gap"></div>' + wait(); grow(); try { const t = await readText(); await call('check', {title: b.t, author: b.a, chapter: chap(b, S.s, S.anchor), text: t, q, answerLang: answerLang()}, s => { if (el.isConnected) { el.innerHTML = '<div class="gap"></div>' + rich(s); grow(); } }); } catch (e) { el.innerHTML = '<div class="gap"></div>' + fail(e, 'x'); } setTimeout(() => el.scrollIntoView?.({behavior: 'smooth', block: 'nearest'}), 200); },
 };
-Object.assign(FORMS, ME.FORMS, LEARN.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
-const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } }, voice(v) { S.voiceChosen = true; S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, async note(v, e) { const k = KEPT.find(x => x.id === e.dataset.id); if (!k) return; k.note = v.trim(); const i = WIDE && S.view === 'kept' && $('.item.sel'); if (i) { $(':scope>b', i)?.remove(); if (k.note) $('q', i).insertAdjacentHTML('afterend', `<b>${esc(k.note)}</b>`); } await putKept(k); }};
+Object.assign(FORMS, ME.FORMS, LEARN.FORMS, SHELF.FORMS, FIND.FORMS, CARD.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
+const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else repaint(); }, voice(v) { S.voiceChosen = true; S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { OUT.pick(v); }, note: (v, e) => CARD.type(v, e)};
+Object.assign(CH, SHELF.CH);
 dev.addEventListener('change', e => CH[e.target.dataset.c]?.(e.target.value, e.target)); dev.addEventListener('input', e => { if (e.target.dataset.c === 'note') CH.note(e.target.value, e.target); if (e.target.closest('.askf')) e.target.closest('.askf').classList.toggle('has', !!e.target.value.trim()); });
 async function fade(f) { const r = $('#reader'); if (!calm) await r.animate([{opacity: 1}, {opacity: 0}], {duration: 130, fill: 'forwards'}).finished; await f(); r.getAnimations().forEach(a => a.cancel()); if (!calm) r.animate([{opacity: 0}, {opacity: 1}], {duration: 210}); }
 dev.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, e); }); dev.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,pre')) e.preventDefault(); });
-const scrubTo = p => { const r = $('#scrub').getBoundingClientRect(); const n = shown(); go(Math.round(clamp((p.clientX - r.left) / r.width, 0, 1) * (Math.ceil(S.pages / n) - 1)) * n); }; drag($('#scrub'), {start(p) { scrubTo(p); }, move(a, b, p) { scrubTo(p); return true; }});
+import {setup as takeOut} from './export.js';
+const OUT = takeOut({S, $, open, put, grow, toast, body, kept: () => KEPT, books: () => BOOKS}); Object.assign(KINDS, OUT.KINDS); Object.assign(A, OUT.A);
+drag($('#scrub'), {start(p) { COMFORT.aim(p.clientX); }, move(a, b, p) { COMFORT.aim(p.clientX); return true; }, end(dx, dy, vx, vy, p, e) { COMFORT.release(e.type === 'touchcancel'); }});
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.kb) document.activeElement?.blur(); else if (big()) snapTo(S.prev || 'half'); else if (S.kind) closeSheet(); else if (S.play) stop(); else if (S.view === 'reader') leave(); return; } if (S.view !== 'reader' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const d = {ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1}[e.key], u = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (d && (!S.kind || side() && !big())) next(d); if (e.key === 'Enter' && !S.kind && e.target === pager) pickSent(S.anchor); if (u && S.kind === 'pass' && S.snap === 'compact') { e.preventDefault(); const s = sents(), n = s[clamp(sentAt(S.sel[u > 0 ? 1 : 0] - (u > 0 ? 1 : 0)) + u, 0, s.length - 1)]; pickSent(n.a); if (!seen(pageOf(n.a))) { go(pageOf(n.a)); bar(); } } });
+import {setup as overview} from './overview.js';
+const OVER = overview({S, $, $$, B, books: () => BOOKS, chev, body, open, put, grow, toast, wait, fail, locked: () => locked(), place: placeIn, passed: LEARN.passed, pageOf, answerLang, putAns, quiet: () => { if (S.play?.on) pause(); saying?.abort(); }, room: () => ROOM, calm});
+Object.assign(KINDS, OVER.KINDS); Object.assign(A, OVER.A); EXP.push('overview'); NAMES.overview = 'Overview';
 // A trackpad turns pages with two fingers. One push is one turn.
 let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind && !side()) return; const n = Date.now(); if (n - wt > 260) wx = 0; wt = n; if (wx === null) return; wx += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0; if (Math.abs(wx) > 50) { next(Math.sign(wx)); wx = null; } }, {passive: true});
 
+import {setup as importer} from './import.js';
+const IMPORT = importer({S, $, dev, open, put, grow, closeSheet, toast, wait, books: () => BOOKS, kept: () => KEPT, chapter: chap, shown() { graphState = graph = null; S.item = ''; clearFilters(); }});
+Object.assign(KINDS, IMPORT.KINDS); Object.assign(A, IMPORT.A); EXP.push('import'); NAMES.import = 'Bring in highlights';
 /* ---------- what the other devices did ---------- */
 // Opens a book that is only on the shelf here. It comes from the account, and he can go on with something else meanwhile.
 async function bring(id) { const b = BOOKS[id]; S.want = id; const say = () => S.want === id && toast(`Getting ${b.t}${sync.st.down[id] > .02 ? `, ${Math.round(sync.st.down[id] * 100)}%` : '…'}`); say(); const t = setInterval(say, 700); try { await sync.fetchBook(id); } catch (e) { if (S.want === id) toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.code === 'none' ? 'This book is still on its way from your other device. Open Gloss there for a moment.' : e.code === 'net' ? 'You need a connection to get this book.' : e.message.length > 20 ? e.message : 'This book didn’t arrive. Try again in a moment.'); return false; } finally { clearInterval(t); } if (S.want !== id) return false; S.want = ''; $('#toast').hidden = true; return !BOOKS[id]?.away; }
@@ -926,11 +1013,14 @@ let libraryAccount = Who.user?.acct;
 const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() {
     if (libraryAccount !== Who.user?.acct) {
       libraryAccount = Who.user?.acct;
-      graphState = graph = null;
+      if (S.play && LISTEN) stop();
+      graphState = graph = null; pastOn = false;
       clearFilters();
       for (const dialog of $$('dialog.drill[open]')) dialog.close();
       if (practice) closeSheet();
       LEARN.forget();
+      FIND.forget();
+      DAILY.forget();
       if (S.ret?.restore) { S.ret = null; $('#pill').hidden = true; }
       S.item = '';
       plan.bound = null;
@@ -939,7 +1029,7 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
       else $('#kept').replaceChildren();
     }
     if (N) plan.run('status').then(() => ME.show()).catch(() => {}); if (S.view === 'lib') again(lib, $('#lib')); ME.show(); }, answer(id) { if (id.includes('/review/') && S.view === 'lib') setTimeout(refreshReview, 0); if (S.t?.k !== id) TH.delete(id); }, filled(id) { forget(id); },
-  changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib') again(lib, $('#lib')); if ((x.kept || graphState && (x.lib || x.gone?.length)) && S.view === 'kept' && !S.kind) {
+  changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib' && !PICK.wait()) again(lib, $('#lib')); if ((x.kept || graphState && (x.lib || x.gone?.length)) && S.view === 'kept' && !S.kind) {
       const field = $('.gSearch input');
       if (field && field === document.activeElement) {
         const {value,selectionStart,selectionEnd} = field;
@@ -952,42 +1042,45 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
           next.setSelectionRange(selectionStart,selectionEnd);
         }
       } else if (!typing()) again(kept, $('#kept'));
-    } if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } ME.show(); },
+    } if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } if (x.meta) SHELF.refresh(); if (x.kept && S.kind === 'item' && !typing()) CARD.again(); ME.show(); },
   // A newer place for the book that is open. The page stays where it is, and he can go there with one tap.
   place(b, p) { if (S.view !== 'reader' || S.book !== b.id || S.at?.s === p.s && S.at.o === p.o) return; const d = frac(b, p); S.far = p; if (S.ret || Math.abs(d - frac(b, {s: S.s, o: S.anchor})) < .002) return; toast(`Your other device is at ${Math.round(d * 100)}%`, '<button data-a="far">Go there</button>'); },
-  gone(id) { clearTimeout(pend[id]); delete pend[id]; delete moved[id]; forget(id); if (S.ret?.book === id) { S.ret = null; $('#pill').hidden = true; } if (S.view === 'reader' && S.book === id) { stop(); closeSheet(); S.ret = null; S.book = null; view('lib'); toast('This book was removed on another device. Your notes stay.'); } else if (S.kind === 'book' && S.arg === id) closeSheet(); },
+  gone(id) { clearTimeout(pend[id]); delete pend[id]; delete moved[id]; forget(id); if (S.ret?.book === id) { S.ret = null; $('#pill').hidden = true; } if (S.view === 'reader' && S.book === id) { stop(); closeSheet(); S.ret = null; S.book = null; view('lib'); toast('This book was removed on another device. Your notes stay.'); } else if (S.kind === 'book' && (S.arg?.id || S.arg) === id) closeSheet(); },
   set: {get: k => S[k], own: () => [...(S.fresh ? [] : SHARED.filter(k => S[k] !== {look: 'clear', theme: 'paper', face: 0, lh: 1, rate: 1, pauseEnd: 1, mine: 0}[k])), ...promptKeys()],
     ok: (k, v) => isPrompt(k) ? okPrompt(v) : ({look: () => Object.hasOwn(LOOKS, v), theme: () => /^(paper|white|dusk|night)$/.test(v), lang: () => Object.hasOwn(LANGS, v), rate: () => [.8, 1, 1.2, 1.5, 1.8].includes(v), face: () => [0, 1, 2].includes(v), lh: () => [0, 1, 2].includes(v), pauseEnd: () => v === 0 || v === 1, mine: () => v === 0 || v === 1})[k]?.() === true,
-    put(o) { const {look: l, theme: t, ...r} = o; if (l || t) look(l || S.look, t); Object.assign(S, r); noted(); $('[data-a=rate]').textContent = S.rate + '×'; layout(); if (S.kind === 'type') KINDS.type(); if (S.kind === 'prompts' && S.arg?.edit === undefined && Object.keys(r).some(isPrompt)) KINDS.prompts(S.arg); return setRows(); }}};
+    put(o) { const {look: l, theme: t, ...r} = o; if (l || t) look(l || S.look, t, true); Object.assign(S, r); noted(); $('[data-a=rate]').textContent = S.rate + '×'; layout(); if (['type', 'look', 'me'].includes(S.kind)) repaint(); if (S.kind === 'prompts' && S.arg?.edit === undefined && Object.keys(r).some(isPrompt)) KINDS.prompts(S.arg); return setRows(); }}};
 
+import {setup as daily} from './themes.js';
+const DAILY = daily({S, $, open, put, grow, closeSheet, toast, chev, books: () => BOOKS, kept: () => KEPT, putAns}); Object.assign(KINDS, DAILY.KINDS); Object.assign(A, DAILY.A); EXP.push('today'); NAMES.today = 'Today’s review';
 /* ---------- size, start ---------- */
 // In the app iOS takes the keyboard off innerHeight too. A turn while typing needs the whole height.
 const tall = () => { const h = document.documentElement.clientHeight; return innerWidth >= 700 && h >= 600 && typing() ? Math.max(innerHeight, h) : innerHeight; };
 function size() { const p = document.createElement('div'); p.style.cssText = 'position:fixed;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.append(p); const c = getComputedStyle(p), t = parseFloat(c.paddingTop) || 0, bt = parseFloat(c.paddingBottom) || 0; p.remove(); const was = [W, ROOM, WIDE].join(); W = innerWidth; H = tall(); ROOM = W >= 700 && H >= 600; WIDE = ROOM && W >= 1000 && W > H * 1.05; P = WIDE ? W / 2 : W; Z = !ROOM ? 1 : WIDE ? clamp(P / 590, 1, 1.12) : clamp(W / 760, 1.04, 1.22); const same = was === [W, ROOM, WIDE].join();
   // A page is about 30 letters m wide, which is 60 to 68 characters.
   const m = !ROOM ? W > 700 ? Math.round((W - 620) / 2) : W < 380 ? 24 : W > 420 ? 32 : 27 : Math.round(Math.max(WIDE ? P * .072 : 56, (P - 31 * Math.max(19, S.fs) * Z) / 2)), pad = ROOM ? Math.round(Math.max(W * .05, (W - 1200) / 2)) : W > 760 ? Math.round((W - 700) / 2) : 24;
-  const v = {'--W': W, '--H': H, '--P': P, '--hero': ROOM ? clamp(H * (WIDE ? .35 : .33), 240, 400) : clamp(H * .37, 208, 330), '--m': m, '--pad': pad, '--st': Math.max(12, t), '--t': t, '--sb': Math.max(10, bt - 8)}; for (const k in v) dev.style.setProperty(k, v[k] + 'px'); dev.classList.toggle('room', ROOM); dev.classList.toggle('duo', WIDE);
+  const v = {'--W': W, '--H': H, '--P': P, '--mn': m, '--hero': ROOM ? clamp(H * (WIDE ? .35 : .33), 240, 400) : clamp(H * .37, 208, 330), '--m': COMFORT.margin(m, P), '--pad': pad, '--st': Math.max(12, t), '--t': t, '--sb': Math.max(10, bt - 8)}; for (const k in v) dev.style.setProperty(k, v[k] + 'px'); dev.classList.toggle('room', ROOM); dev.classList.toggle('duo', WIDE);
   if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!graphState && !WIDE && S.item && !S.kind) open('item', 'half', S.item); } } }
-  if (!same && S.kind === 'pass') passage(); if (!same && S.kind === 'type') { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } layout(); if (S.kind) snapTo(S.snap); }
+  if (!same && S.kind === 'pass') passage(); if (!same && ['type', 'me'].includes(S.kind)) repaint(); layout(); if (S.kind) snapTo(S.snap); }
 let rz; const typing = () => S.kb || /INPUT|TEXTAREA/.test(document.activeElement?.tagName); 
 // The keyboard changes the height and must not move the text. Turning the iPad changes the width and always counts.
 const resized = () => { if (!typing() || innerWidth !== W) size(); }; let rn = 0; addEventListener('resize', () => { clearTimeout(rz); if (innerWidth !== W && Date.now() - rn > 200) { rn = Date.now(); resized(); } rz = setTimeout(() => { if (innerWidth !== W || innerHeight !== H) resized(); }, 120); });
 addEventListener('focusout', () => setTimeout(() => { if (!typing() && (innerWidth !== W || innerHeight !== H)) size(); }, 350));
 let told = false; const keys = k => { if (Math.abs(k - S.kb) < 20) return; S.kb = k > 80 ? k : 0; scrollTo(0, 0); if (S.kind) { snapTo(S.snap); if (S.kb) setTimeout(() => document.activeElement?.scrollIntoView?.({block: 'nearest'}), 60); } };
 visualViewport?.addEventListener('resize', () => { if (!told) keys(Math.max(0, (ROOM && typing() && innerWidth === W ? H : innerHeight) - visualViewport.height)); }); visualViewport?.addEventListener('scroll', () => S.kb && scrollTo(0, 0));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S.play?.on) pause(); } });
-$('#cl').innerHTML = I(IC.x); $('.lookt').innerHTML = I(IC.look);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { past.stopped(false); if (S.play?.on && !LISTEN) pause(); } });
+$('#cl').innerHTML = I(IC.x); $('#tabs .corner').outerHTML = ME.corner();
 $('#bar .row').innerHTML = [['toc', 'list', 'Contents'], ['type', 'type', 'Text'], ['listen', 'listen', 'Listen'], ['ask', 'ask', 'Ask']].map(b => `<button class="ic" data-a="${b[0]}">${I(IC[b[1]])}${b[2]}</button>`).join('');
 $('#top').innerHTML = `<button class="ic" data-a="leave" aria-label="Library">${I(IC.back)}</button><span id="tt"></span><button class="ic" id="bm" data-a="mark" aria-label="Bookmark this page">${I(IC.mark)}</button>`;
-$('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one sentence">${I(IC.rew)}</button><button class="pb" id="pp" data-a="pp"></button><button class="pb" data-a="rate" aria-label="Speed">1×</button><button class="pb" data-a="stop">Done</button><button class="pb ask" data-a="voice">${I(IC.mic)}Ask</button>`;
+$('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one sentence">${I(IC.rew)}</button><button class="pb" id="pp" data-a="pp"></button><button class="pb" data-a="rate" aria-label="Speed">1×</button><button class="pb" data-a="sleep"></button><button class="pb" data-a="stop">Done</button><button class="pb ask" data-a="voice">${I(IC.mic)}Ask</button>`;
+SLEEP.paint();
 (async () => {
   const q = new URLSearchParams(location.search), si = q.get('signin'); if (q.has('signedin')) sync.stay(); if (location.search) history.replaceState(null, '', '/');
-  try { const [set, own, bs, ks, h] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted')]); Object.assign(S, set, own);
+  try { const [set, own, bs, ks, h, facts] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted'), db.under('kv', 'meta:'), notes.load()]); Object.assign(S, set, own);
     // The old picker could only choose system voices. Keep the old setting on
     // disk until the reader chooses a voice or saves new preferences.
     if (!set?.voiceChosen && !['device','kokoro'].includes(S.voice)) S.voice = '';
-    S.fresh = !set; BOOKS = Object.fromEntries(bs.map(b => [b.id, b])); KEPT = ks; S.hinted = h || 0; if (!set && matchMedia('(prefers-color-scheme:dark)').matches) S.theme = 'night'; } catch { toast('This browser is blocking storage, so books can’t be saved. Private windows do this.'); }
-  if (!S.lang) { const l = (navigator.languages || ['en']).map(x => x.slice(0, 2)).find(x => x !== 'en' && LANGS[x]); S.lang = l || 'es'; } $('[data-a=rate]').textContent = S.rate + '×'; look(LOOKS[S.look] ? S.look : 'clear', S.theme); noted(); view('lib'); size();
+    S.fresh = !set; BOOKS = Object.fromEntries(bs.map(b => [b.id, b])); KEPT = ks; S.hinted = h || 0; COMFORT.start(set); const stale = meta.load(facts, BOOKS); if (stale.length) db.many(stale.map(id => ['kv', 'meta:' + id, undefined])).catch(() => {}); } catch { toast('This browser is blocking storage, so books can’t be saved. Private windows do this.'); }
+  if (!S.lang) { const l = (navigator.languages || ['en']).map(x => x.slice(0, 2)).find(x => x !== 'en' && LANGS[x]); S.lang = l || 'es'; } $('[data-a=rate]').textContent = S.rate + '×'; look(LOOKS[S.look] ? S.look : 'clear', S.theme, true); noted(); view('lib'); size();
   // A signed-in reader can have the resume prompt open when the book font arrives.
   // Refresh the count without moving a selection behind an action sheet.
   document.fonts?.addEventListener('loadingdone', () => {
@@ -998,8 +1091,8 @@ $('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one s
   sync.start(LIB).catch(e => {
     console.warn(e);
     if (!sync.st.info && !sync.st.ready) { sync.st.storageBlocked = true; LIB.who(); }
-  });
+  }).finally(() => LISTEN?.boot());
   if (!__APP__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (N) { N.keyboard(k => { told = true; keys(k); for (const t of [60, 250, 500]) setTimeout(() => S.kb && scrollTo(0, 0), t); }); await Promise.race([Promise.all([document.fonts.ready, N.edges(resized)]), new Promise(r => setTimeout(r, 900))]); requestAnimationFrame(() => requestAnimationFrame(N.ready)); N.arrivals(async f => { if (!f) return toast('That file didn’t open.'); if (S.view === 'reader') { stop(); closeSheet(); S.ret = null; view('lib'); } await addFiles([f]); }); }
 })();
-if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH});
+if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, COMFORT, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH, meta, MAP, past, notes});

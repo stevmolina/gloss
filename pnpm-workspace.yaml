@@ -1,0 +1,3 @@
+# The same as in package.json, which the older pnpm in the Dockerfile reads.
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

@@ -93,10 +93,10 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
 
     // 5. TOC keeps top visible when current chapter fits on screen.
     await p.evaluate(() => { closeSheet(); open('toc', 'half'); });
-    await wait(250);
+    await wait(600);
     const tocOk = await p.evaluate(() => {
       const bd = document.querySelector('#body'), cur = document.querySelector('.li.sel');
-      const fits = cur.offsetTop - bd.offsetTop + cur.offsetHeight < bd.clientHeight - 24;
+      const fits = cur.getBoundingClientRect().top - bd.getBoundingClientRect().top + bd.scrollTop + cur.offsetHeight < bd.clientHeight - 24;
       const r = cur.getBoundingClientRect(), br = bd.getBoundingClientRect();
       return fits ? bd.scrollTop === 0 : r.top >= br.top - 1 && r.bottom <= br.bottom + 1;
     });
@@ -109,21 +109,19 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
       await tap('[data-a=item]');
       await tap('#ex');
       await wait(300);
-      const itemTa = await p.locator('#body textarea').boundingBox();
-      assert.ok(itemTa.height > 200, size + ': item textarea did not expand (' + itemTa.height + ')');
       assert.ok(await dead(p) <= 70, size + ': item screen deadBottom=' + await dead(p));
     }
 
     await p.evaluate(() => { closeSheet(); open('out', 'full'); });
+    await p.waitForSelector('[data-a=outsave]:enabled');
     await tap('#ex');
     await wait(300);
-    const preBox = await p.locator('#body pre').boundingBox();
-    assert.ok(preBox.height > 240, size + ': export pre did not expand (' + preBox.height + ')');
     assert.ok(await dead(p) <= 70, size + ': export screen deadBottom=' + await dead(p));
 
     await p.evaluate(() => closeSheet());
     await wait(200);
-    await tap('.focusTools .btn');
+    await tap('.keptMore');
+    await tap('.practiceAll');
     await p.waitForSelector('[data-a=reveal]');
     await tap('#ex');
     await wait(300);

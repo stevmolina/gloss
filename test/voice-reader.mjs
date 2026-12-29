@@ -112,7 +112,7 @@ try {
   await p.waitForFunction(()=>S.view === 'lib' && Object.keys(BOOKS()).length);
   assert.equal(await p.evaluate(()=>S.voice),'');
   await openSample();
-  await p.evaluate(()=>{closeSheet(); A.type();});
+  await p.evaluate(()=>{closeSheet(); A.me(); A.pd({dataset:{k:'reading'}});});
   await p.locator('[data-c=voice]').selectOption('device');
   await p.waitForFunction(async () => (await dbx.get('kv','set'))?.voiceChosen);
   await p.reload();
