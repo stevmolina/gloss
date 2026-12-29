@@ -76,6 +76,10 @@ try {
   // Looking ahead has its own pill, and the two never show together.
   await contents(); await p.locator(`[data-a=chap][data-n="${ch[3].i}"]`).tap(); await wait(400); assert.equal(await shown('#was'), true);
   await contents(); await search('Weena'); await p.locator('.fr').first().tap(); if (!await ev(() => !S.kind)) await p.locator('.fr mark').first().tap(); await p.waitForFunction(() => !S.kind); await wait(300); assert.equal(await shown('#pill'), true); assert.equal(await shown('#was'), false); await tap('#pill'); await wait(300); assert.equal(await shown('#was'), true); ok('the two pills never show together');
+  // A jump from Contents or from the search ends reading aloud, as a chapter tap always has.
+  const aloud = () => ev(() => { speechSynthesis.speak = () => {}; speechSynthesis.cancel = () => {}; A.listen(); return !!S.play; });
+  assert.ok(await aloud()); await contents(); await tap('[data-a=fclear]'); await p.locator(`[data-a=chap][data-n="${ch[4].i}"]`).tap(); await p.waitForFunction(s => S.s === s && !S.kind, ch[4].s); assert.equal(await ev(() => S.play), null);
+  assert.ok(await aloud()); await contents(); await search('Weena'); await p.locator('.fr').first().tap(); if (await ev(() => !!S.kind)) await p.locator('.fr mark').first().tap(); await p.waitForFunction(() => !S.kind); await wait(300); assert.equal(await ev(() => S.play), null); ok('a jump from contents or search stops reading aloud');
   await ev(() => A.leave()); await wait(200); assert.equal(await ev(() => S.from), null); await ev(async () => { await A.open({dataset: {id: Object.keys(BOOKS())[0]}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet(); }); await wait(300); assert.equal(await shown('#was'), false);
   await contents(); assert.equal(await p.inputValue('.fsearch input'), ''); ok('closing the book forgets the search and the way back');
 
