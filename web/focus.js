@@ -4,7 +4,7 @@ import {sourceHtml} from './drill.js';
 import {get,sec} from './store.js';
 
 const fold = s => s.normalize('NFC').toLowerCase();
-const topics = k => Array.from(fold(k.note || '').matchAll(/(?:^|[^\p{L}\p{M}\p{N}_])#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)/gu), m => m[1]);
+export const topics = k => Array.from(fold(k.note || '').matchAll(/(?:^|[^\p{L}\p{M}\p{N}_])#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)/gu), m => m[1]);
 const filters = {query:'',book:'',topic:''};
 export function clearFilters() { filters.query = filters.book = filters.topic = ''; }
 

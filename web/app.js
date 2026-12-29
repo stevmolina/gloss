@@ -6,6 +6,7 @@ import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
+import {setup as daily} from './themes.js';
 import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 if (N) await plan.run('status').catch(() => {});
@@ -224,6 +225,7 @@ function kept() {
   el.innerHTML = `<h1>Kept</h1>${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
   $('.gTools',el).insertAdjacentHTML('afterbegin','<button class="quiet" data-a="askKept">'+I(IC.ask)+'Ask Kept</button>');
   organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
+  DAILY.line($('.gTools',el));
 }
 function keptList(l) {
   const src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
@@ -281,15 +283,15 @@ async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)
 
 /* ---------- sheet ---------- */
 const px = n => parseFloat(getComputedStyle(dev).getPropertyValue(n)) || 0, st = () => px('--st'), sb = () => px('--sb');
-const EXP = ['guide', 'map', 'term', 'library', 'prompts', 'pass', 'recap', 'toc', 'quiz', 'review', 'makeCard', 'out', 'ask', 'end', 'type', 'item', 'note', 'own'], big = () => S.snap === 'screen', gh = () => side() ? st() + 46 : big() ? st() + 50 : S.snap !== 'compact' && EXP.includes(S.kind) ? 44 : 24;
+const EXP = ['today', 'guide', 'map', 'term', 'library', 'prompts', 'pass', 'recap', 'toc', 'quiz', 'review', 'makeCard', 'out', 'ask', 'end', 'type', 'item', 'note', 'own'], big = () => S.snap === 'screen', gh = () => side() ? st() + 46 : big() ? st() + 50 : S.snap !== 'compact' && EXP.includes(S.kind) ? 44 : 24;
 const natural = () => { const h = body.style.height, y = body.scrollTop; body.style.height = 'auto'; const n = body.scrollHeight; body.style.height = h; body.scrollTop = y; return gh() + head.offsetHeight + n; };
 const passH = () => { const r = onPage(); return r.length ? Math.max(...r.map(x => x.bottom)) - Math.min(...r.map(x => x.top)) : 0; };
 // He can leave the sheet at any height. S.tall is that height as a share of the screen; from FULL up it becomes a page of its own.
 const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
-const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book'};
-function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book', today: 'Today’s review'};
+function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'today', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -906,6 +908,7 @@ Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
 // A capital in the middle of a sentence makes it a name, so "Will" is not looked for as "will".
 const name = (a, w) => /^\p{Lu}/u.test(w) && /[\p{L}\p{N},;]\s+$/u.test(text.slice(Math.max(0, a - 4), a));
 const locked = () => N ? '<p class="say">Connect ChatGPT to use your own plan. No Gloss subscription required.</p><button class="quiet wide" data-a="me">Connect ChatGPT</button>' : '<p class="say">Use the Gloss app or your own copy for ChatGPT answers.</p>';
+const DAILY = daily({S, $, open, put, grow, closeSheet, toast, chev, books: () => BOOKS, kept: () => KEPT, putAns}); Object.assign(KINDS, DAILY.KINDS); Object.assign(A, DAILY.A);
 const FORMS = {ask(f) { const i = f.elements.q, q = i.value; i.value = ''; i.blur(); askQ(q); }, async own(f) { const q = f.elements.q.value.trim(); if (!q) return; document.activeElement?.blur(); const el = $('#ow'), b = B(); el.innerHTML = '<div class="gap"></div>' + wait(); grow(); try { const t = await readText(); await call('check', {title: b.t, author: b.a, chapter: chap(b, S.s, S.anchor), text: t, q, answerLang: answerLang()}, s => { if (el.isConnected) { el.innerHTML = '<div class="gap"></div>' + rich(s); grow(); } }); } catch (e) { el.innerHTML = '<div class="gap"></div>' + fail(e, 'x'); } setTimeout(() => el.scrollIntoView?.({behavior: 'smooth', block: 'nearest'}), 200); },
 };
 Object.assign(FORMS, ME.FORMS, LEARN.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
@@ -931,6 +934,7 @@ const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, wh
       for (const dialog of $$('dialog.drill[open]')) dialog.close();
       if (practice) closeSheet();
       LEARN.forget();
+      DAILY.forget();
       if (S.ret?.restore) { S.ret = null; $('#pill').hidden = true; }
       S.item = '';
       plan.bound = null;
