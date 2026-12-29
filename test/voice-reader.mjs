@@ -18,8 +18,16 @@ try {
   const errors = [];
   p.on('pageerror',error=>errors.push(error));
   await p.goto(url + '/');
-  await p.locator('[data-a=sample][data-n="0"], .hero[data-a=open][aria-label*="Time Machine"]').first().click();
-  await p.waitForFunction(()=>S.view === 'reader' && text().length > 1000);
+  async function openSample() {
+    await p.setInputFiles('#file', new URL('../samples/time-machine.epub',import.meta.url).pathname);
+    await p.waitForFunction(()=>S.view === 'reader' && S.pages > 0);
+    await p.evaluate(async () => {
+      const sections = await dbx.secsOf(S.book, BOOKS()[S.book].lens.length);
+      await goSec(sections.findIndex(s => s.text.includes('Had Filby shown')));
+      go(0, false);
+    });
+  }
+  await openSample();
   assert.equal(await p.evaluate(()=>S.voice),'');
   await p.evaluate(()=>{closeSheet(); go(0,false); A.listen()});
   await p.waitForFunction(()=>S.play?.source);
@@ -103,8 +111,7 @@ try {
   await p.reload();
   await p.waitForFunction(()=>S.view === 'lib' && Object.keys(BOOKS()).length);
   assert.equal(await p.evaluate(()=>S.voice),'');
-  await p.locator('.hero[data-a=open]').first().click();
-  await p.waitForFunction(()=>S.view === 'reader' && text().length > 1000);
+  await openSample();
   await p.evaluate(()=>{closeSheet(); A.type();});
   await p.locator('[data-c=voice]').selectOption('device');
   await p.waitForFunction(async () => (await dbx.get('kv','set'))?.voiceChosen);
