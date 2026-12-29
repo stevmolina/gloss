@@ -196,6 +196,22 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
       if (dashed) x.setLineDash([]);
       if (full && why && (on || !sel)) said.push([(ax+2*mx+bx)/4,(ay+2*my+by)/4,why]);
     }
+    // Book circles sit below every link and never intercept a pan. In the
+    // two-column layout the passages are below the title, not around it.
+    for (const b of m.books) {
+      let left=b.x, right=b.x, top=b.y, bottom=b.y;
+      for (const p of b.list) {
+        // A passage dragged across the map must not stretch its whole group.
+        if (hyp(p.x-b.x,p.y-b.y)>Math.max(460,b.r*2)) continue;
+        left=Math.min(left,p.x); right=Math.max(right,p.x);
+        top=Math.min(top,p.y); bottom=Math.max(bottom,p.y);
+      }
+      const r=Math.min(b.r+72,hyp(right-left,bottom-top)/2+52);
+      disc(sx((left+right)/2),sy((top+bottom)/2),r*k);
+      x.globalAlpha=dim(b); x.fillStyle=col.now; x.fill();
+      x.strokeStyle=b===sel ? col.acc : col.bg;
+      x.lineWidth=b===sel ? 2 : 5; x.stroke();
+    }
     if (afar) {
       for (const {a,b,n} of m.roads) edge(a,b,n);
     } else {
@@ -252,11 +268,22 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
         const lines=wrap(n.label,f,Math.min(184,Math.max(118,190*k)),book ? 2 : 1);
         x.font=f;
         const w=Math.max(42,...lines.map(s=>x.measureText(s).width))+22, h=lines.length*19+18;
-        if (reserve(px,py,w,h)) {
-          hits.push({n,px,py,w,h});
-          panel(px,py,w,h,n);
+        const r=Math.max(Math.min(n.r*k,56),hyp(w-12,h-14)/2+4);
+        // Keep the compact label if a larger circle would hide a passage.
+        const round=!book && !obstacles.some(p=>p.kind==='passage' &&
+          Math.abs(sx(p.x)-px)<r+Math.max(69,CW*k/2)+4 &&
+          Math.abs(sy(p.y)-py)<r+(full ? CH : 124)*k/2+3) && reserve(px,py,r*2,r*2);
+        if (round || reserve(px,py,w,h)) {
+          hits.push(round ? {n,px,py,r} : {n,px,py,w,h});
+          if (book) panel(px,py,w,h,n);
+          else {
+            if (round) disc(px,py,r);
+            else slab(px-w/2,py-h/2,w,h,h/2);
+            x.globalAlpha=dim(n); x.fillStyle=col.mark; x.fill();
+            if (n===sel || n===drag?.node) { x.strokeStyle=col.acc; x.lineWidth=2; x.stroke(); }
+          }
           x.textAlign='center';
-          text(lines,f,book ? color(n) : col.acc,px,py+5-(lines.length-1)*9.5,19);
+          text(lines,f,book ? color(n) : col.markink,px,py+5-(lines.length-1)*9.5,19);
           x.textAlign='start'; return;
         }
       }
@@ -289,8 +316,8 @@ export function mount(canvas, m, {cam, key = '', calm = false, pick = () => {}, 
     let best=null, nearest=Infinity;
     for (const hit of hits) {
       const dx=Math.abs(px-hit.px), dy=Math.abs(py-hit.py);
-      if (dx<=hit.w/2 && dy<=hit.h/2) return hit.n;
       const d=hyp(dx,dy);
+      if (hit.r ? d<=hit.r : dx<=hit.w/2 && dy<=hit.h/2) return hit.n;
       if (d<21 && d<nearest) { best=hit.n; nearest=d; }
     }
     return best;

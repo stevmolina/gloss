@@ -68,6 +68,10 @@ async function check(w,h) {
   }
   await tap('[data-a=graphShow]'); await shot('graph');
   if (old) { await c.close(); return; }
+  assert.ok(await ev(()=>MAP.plan.passages.every(n=>{
+    const [x,y]=MAP.map.where(n.key);
+    return MAP.map.at(x+35,y)===n;
+  })), 'each sample passage still has a card, not just a dot');
   const state = () => ev(()=>MAP.plan.ordered.map(n=>[n.key,n.x,n.y]));
   const spot = key => ev(k=>{
     const r=document.querySelector('#kept canvas').getBoundingClientRect();
