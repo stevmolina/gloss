@@ -51,6 +51,24 @@ const head = (n, ...items) => page(line(n % 2 ? 'THE MADE UP BOOK' : 'NOBODY REA
   assert.equal(flowPdf(raw([page(...Array.from({length: 30}, (_, i) => line(`Oaths of office ............ ${i}`, 60 + i * 14)))]), 'x.pdf').bad, 'shapes');
   ok('pictures of pages, damaged letters, formulas and tables are turned away');
 }
+{
+  // Code in a font that does not say it is one: every letter is as wide as the next. It keeps its lines and its steps.
+  const even = (str, y, x = 60) => ({str, x, y, w: str.length * 6, size: 10, font: 'plain'});
+  const r = flowPdf(raw([page(...filled(60, 10), even('open the-', 220), even('gate {', 234), even('walk();', 248, 82), even('rest();', 262, 82), even('}', 276), ...filled(310, 8)), page(...filled(60, 20), ...['open {', 'look();', 'wait();', 'close();', 'done'].map((c, i) => even(c, 360 + i * 14)))]), 'x.pdf');
+  assert.match(r.sections[0], /<pre>open the-\ngate \{\n {4}walk\(\);\n {4}rest\(\);\n\}<\/pre>/);
+  // The note number stands on a line of its own height, a little above its note.
+  const n = flowPdf(raw([page(...filled(60, 10), line('and the claim went', 200), line('1', 540, {x: 60, w: 3, size: 6.6}), line('A small note at the foot of the page.', 544.5, {x: 90, size: 8, w: 200})), page(line('on to the next page as one sentence.', 60), ...filled(74, 10))]), 'x.pdf');
+  assert.match(text(n), /and the claim went on to the next page/);
+  const h = flowPdf(raw([page(...filled(60, 10), line('They sat a long time after the good dinner and in that after-', 200), line('dinner quiet they spoke of the dinner.', 214, {w: 180}), ...filled(240, 10))]), 'x.pdf');
+  assert.match(text(h), /after-dinner quiet/);
+  assert.equal(flowPdf(raw([page(...filled(60, 20))], {meta: {title: 'A Made Up Book', author: 'nreal'}}), 'x.pdf').a, '', 'a login name is not an author');
+  ok('code keeps its lines, a note number above its note belongs to it, and two whole words keep their hyphen');
+}
+{
+  const cut = 'the claim that was made in the first of the long reports was that the';
+  const torn = Array.from({length: 6}, () => page(...Array.from({length: 12}, (_, i) => line(cut, 60 + i * 40, {w: 300}))));
+  assert.equal(flowPdf(raw(torn), 'x.pdf').bad, 'shapes'); ok('a file whose paragraphs all break off is turned away');
+}
 
 /* ---------- PDFs to add to the real app ---------- */
 

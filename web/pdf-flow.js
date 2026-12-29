@@ -30,7 +30,7 @@ function rows(items) {
     let row = null;
     for (const r of out) {
       const o = Math.min(low, r.low) - Math.max(top, r.top);
-      if (o > Math.min(low - top, r.low - r.top) * .35) { row = r; break; }
+      if (o > Math.min(low - top, r.low - r.top) * .25) { row = r; break; }
     }
     if (row) row.items.push(it); else out.push({items: [it], top, low, y: it.y, size: it.size});
   }
@@ -253,7 +253,7 @@ function hyphenStays(a, b, words) {
   if (head.includes('-')) return pair && !words.has(last + tail); // "man-ser-" and "vant" is one word cut inside a longer one.
   if (/^(self|half|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/.test(head) || (/^(well|ill|ex|all)$/.test(head) && words.has(tail)) || SUFFIX.test(tail)) return true;
   // Two whole words the book uses elsewhere, never seen written as one: "weather-worn".
-  return pair && head.length >= 4 && tail.length >= 4 && words.get(tail) > 1 && !/^(over|under|some|with|into|after|fore|back|down|every|other|there|where|when|what)$/.test(head) && !/^(ever|thing|where|body|self|ward|wards)$/.test(tail) && !['s', 'ed', 'ing', 'ly'].some(e => words.has(joined + e));
+  return pair && head.length >= 4 && tail.length >= 4 && words.get(tail) > 1 && !/^(over|under|some|with|into|fore|back|down|every|other|there|where|when|what)$/.test(head) && !/^(ever|thing|where|body|self|ward|wards|noon|math|thought)$/.test(tail) && !['s', 'ed', 'ing', 'ly'].some(e => words.has(joined + e));
 }
 
 /* ---------- lines to blocks ---------- */
@@ -317,16 +317,17 @@ function join(lines, words) {
   const runs = [];
   for (const l of lines) {
     const next = l.runs.map(r => ({...r}));
-    next[0].t = next[0].t.replace(/^\s+/, '');
+    if (!l.mono) next[0].t = next[0].t.replace(/^\s+/, '');
     const last = runs[runs.length - 1];
     if (last) {
       last.t = last.t.replace(/\s+$/, '');
+      if (l.mono) { last.t += '\n'; runs.push(...next); continue; }
       const before = runs.slice(-4).map(r => r.t).join(''), after = next.slice(0, 3).map(r => r.t).join('');
       if (/\u00ad$/.test(last.t)) last.t = last.t.slice(0, -1);
       else if (/\p{L}[-\u2010]$/u.test(before) && /^\p{L}/u.test(after)) {
         const stem = before.slice(-3, -1), cut = /^\p{Ll}/u.test(after) || (stem === stem.toUpperCase() && /^\p{Lu}{2}/u.test(after));
         if (cut && !hyphenStays(before.slice(0, -1), after, words)) { last.t = last.t.slice(0, -1); if (!last.t) runs.pop(); }
-      } else if (!DASH_END.test(last.t) && !DASH_START.test(after)) last.t += l.mono ? '\n' : ' ';
+      } else if (!DASH_END.test(last.t) && !DASH_START.test(after)) last.t += ' ';
     }
     runs.push(...next);
   }
@@ -347,8 +348,13 @@ function blocks(flow, m, words, contents, forced) {
     prev = l;
   });
   for (const b of out) {
+    const [first] = b.lines;
+    if (first.mono && !b.level) { // Code keeps the steps at the start of its lines.
+      const left = Math.min(...b.lines.map(l => l.x));
+      for (const l of b.lines) l.runs[0] = {...l.runs[0], t: ' '.repeat(Math.min(40, Math.round((l.x - left) / (l.size * .55)))) + l.runs[0].t.trimStart()};
+    }
     b.runs = join(b.lines, words);
-    const [first] = b.lines, inset = Math.min(...b.lines.map(l => l.x - l.L));
+    const inset = Math.min(...b.lines.map(l => l.x - l.L));
     const quoted = b.lines.length > 1 && inset > first.size && b.lines.some(l => l.R - l.x2 > l.size * .8);
     b.k = b.level ? 'h' + b.level : first.mono ? 'pre' : b.listed || b.li ? 'li' : quoted || (inset > first.size * 3.2 && !b.centre) ? 'bq' : first.size < m.body * .9 ? 'small' : 'p';
   }
@@ -467,7 +473,7 @@ function names(meta, lines, body, file) {
   }
   // "by H. G. Wells" on the title page, when the file does not say.
   if (!a) a = (lines.find(ls => ls.length) || []).map(l => /^(?:by|por) (\p{Lu}[^\d,(]{2,50}?)(?: \(\d{4}\))?$/u.exec(l.text)?.[1]).find(Boolean) || '';
-  if (junk.test(a) || /^(admin(istrator)?|user|owner|unknown|author)$/i.test(a) || !/\p{L}{2}/u.test(a)) a = '';
+  if (junk.test(a) || /^(admin(istrator)?|user|owner|unknown|author)$/i.test(a) || /^[a-z\d._-]+$/.test(a) || !/\p{L}{2}/u.test(a)) a = '';
   return {t: t.slice(0, 200), a: a.slice(0, 200)};
 }
 
@@ -502,10 +508,29 @@ export function judge(raw, flow) {
   return prose < ink * .6 ? 'shapes' : '';
 }
 
+// Broken paragraphs are what makes a page tiring: one stops in the middle of a sentence and the next goes on with something else.
+export function broken(list) {
+  const prose = list.filter(b => b.k === 'p' && length(b) > 60);
+  const cut = prose.filter(b => /[\p{Ll},]$/u.test(plain(b)) && !/\b(said|says|cried|asked|replied|added|wrote),$/.test(plain(b)));
+  return prose.length > 40 && cut.length > prose.length * .06;
+}
+
 /* ---------- the whole way ---------- */
+
+// Letters that are all as wide as each other are how code is printed, whatever the font is called.
+function evenFonts(pages) {
+  const seen = new Map();
+  for (const p of pages) for (const i of p.items) {
+    const n = i.str.length; if (n < 4 || /[^\x20-\x7e]/.test(i.str)) continue;
+    const e = seen.get(i.font) || seen.set(i.font, {text: new Set(), min: 9, max: 0}).get(i.font), w = i.w / n / i.size;
+    e.text.add(i.str); e.min = Math.min(e.min, w); e.max = Math.max(e.max, w);
+  }
+  return new Set([...seen].filter(([, e]) => e.text.size >= 8 && e.min > .3 && e.max - e.min < .02).map(([f]) => f));
+}
 
 export function flowPdf(raw, file) {
   const body = common(raw.pages.flatMap(p => p.items.map(i => [half(i.size), i.str.trim().length])), 10);
+  const even = evenFonts(raw.pages); for (const p of raw.pages) for (const i of p.items) if (even.has(i.font)) i.mono = true;
   const known = new Set();
   for (const p of raw.pages) for (const i of p.items) for (const w of i.str.match(/\p{L}+/gu) || []) known.add(w.toLowerCase());
   let pages = raw.pages.map((page, p) => { const d = dropCaps(page, body), lines = pageLines(d.page, p); joinCaps(lines, d.caps, known); return lines; });
@@ -523,6 +548,7 @@ export function flowPdf(raw, file) {
   const forced = new Map(), top = Math.min(...entries.map(e => e.depth));
   for (const e of entries) forced.set(e.line, e.exact && !contents.has(e.line.p) ? e.depth - top < 2 ? 2 : 3 : undefined);
   const list = blocks(flow, m, words, contents, forced);
+  if (broken(list)) return {bad: 'shapes'};
   raiseMarks(list); spaceStops(list);
   const blockOf = new Map(); list.forEach((b, i) => b.lines.forEach(l => blockOf.set(l, i)));
   const {toc, parts} = chapters(list, entries, blockOf);
