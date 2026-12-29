@@ -6,7 +6,6 @@ import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
-import {setup as overview} from './overview.js';
 import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 if (N) await plan.run('status').catch(() => {});
@@ -906,8 +905,6 @@ Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
   term() { const [a] = S.tapw, w = text.slice(...S.tapw); open('term', 'half', {w, exact: name(a, w)}); }, termsel() { const w = quote(); open('term', 'half', {w, exact: name(S.sel[0], w)}); },
   ask4p() { S.asking = !S.asking; draws(S.t); }, own4p(b) { const p = LEARN.byKey(b.dataset.k), t = S.t, x = {q: p?.n, p: p?.t}; if (!p) return; S.asking = 0; t.qa.push(x); run(t, x, 'custom', {...ctx(), name: p.n, instruction: p.t}); scrollEnd(); }
 });
-const OVER = overview({S, $, $$, B, books: () => BOOKS, chev, body, open, put, grow, toast, wait, fail, locked: () => locked(), place: placeIn, passed: LEARN.passed, pageOf, answerLang, putAns, quiet: () => { if (S.play?.on) pause(); saying?.abort(); }, room: () => ROOM, calm});
-Object.assign(KINDS, OVER.KINDS); Object.assign(A, OVER.A); EXP.push('overview'); NAMES.overview = 'Overview';
 // A capital in the middle of a sentence makes it a name, so "Will" is not looked for as "will".
 const name = (a, w) => /^\p{Lu}/u.test(w) && /[\p{L}\p{N},;]\s+$/u.test(text.slice(Math.max(0, a - 4), a));
 const locked = () => N ? '<p class="say">Connect ChatGPT to use your own plan. No Gloss subscription required.</p><button class="quiet wide" data-a="me">Connect ChatGPT</button>' : '<p class="say">Use the Gloss app or your own copy for ChatGPT answers.</p>';
@@ -920,6 +917,9 @@ async function fade(f) { const r = $('#reader'); if (!calm) await r.animate([{op
 dev.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, e); }); dev.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,pre')) e.preventDefault(); });
 const scrubTo = p => { const r = $('#scrub').getBoundingClientRect(); const n = shown(); go(Math.round(clamp((p.clientX - r.left) / r.width, 0, 1) * (Math.ceil(S.pages / n) - 1)) * n); }; drag($('#scrub'), {start(p) { scrubTo(p); }, move(a, b, p) { scrubTo(p); return true; }});
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.kb) document.activeElement?.blur(); else if (big()) snapTo(S.prev || 'half'); else if (S.kind) closeSheet(); else if (S.play) stop(); else if (S.view === 'reader') leave(); return; } if (S.view !== 'reader' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const d = {ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1}[e.key], u = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (d && (!S.kind || side() && !big())) next(d); if (e.key === 'Enter' && !S.kind && e.target === pager) pickSent(S.anchor); if (u && S.kind === 'pass' && S.snap === 'compact') { e.preventDefault(); const s = sents(), n = s[clamp(sentAt(S.sel[u > 0 ? 1 : 0] - (u > 0 ? 1 : 0)) + u, 0, s.length - 1)]; pickSent(n.a); if (!seen(pageOf(n.a))) { go(pageOf(n.a)); bar(); } } });
+import {setup as overview} from './overview.js';
+const OVER = overview({S, $, $$, B, books: () => BOOKS, chev, body, open, put, grow, toast, wait, fail, locked: () => locked(), place: placeIn, passed: LEARN.passed, pageOf, answerLang, putAns, quiet: () => { if (S.play?.on) pause(); saying?.abort(); }, room: () => ROOM, calm});
+Object.assign(KINDS, OVER.KINDS); Object.assign(A, OVER.A); EXP.push('overview'); NAMES.overview = 'Overview';
 // A trackpad turns pages with two fingers. One push is one turn.
 let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind && !side()) return; const n = Date.now(); if (n - wt > 260) wx = 0; wt = n; if (wx === null) return; wx += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0; if (Math.abs(wx) > 50) { next(Math.sign(wx)); wx = null; } }, {passive: true});
 
