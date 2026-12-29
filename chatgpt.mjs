@@ -50,7 +50,7 @@ export async function exchange(fields) {
   return response.json();
 }
 
-let renewal, retryAt = 0;
+let renewal, retryAt = 0, slowAt = 0;
 async function credentials() {
   const current = read();
   if (!current.refresh_token) throw Error();
@@ -106,9 +106,13 @@ async function complete(body) {
   throw Error();
 }
 
+// A task with `wait` is a long one, such as a guide to a whole chapter. When it runs out of time, only long ones pause: that says nothing about short answers.
 export async function planAnswer(user, task, params, gone) {
-  if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST !== '1') || Date.now() < retryAt) return;
-  const signal = AbortSignal.any([gone, AbortSignal.timeout(task.fast ? 2500 : 5500)]);
+  const now = Date.now();
+  if (!allowed(user) || task.audio || (task.fast && process.env.CHATGPT_FAST !== '1') || now < retryAt || (task.wait && now < slowAt)) return;
+  const limit = AbortSignal.timeout(task.wait || (task.fast ? 2500 : 5500));
+  const signal = AbortSignal.any([gone, limit]);
+  let accepted = false;
   try {
     const saved = await credentials();
     if (!saved.scope.split(' ').includes(permission)) return;
@@ -127,10 +131,13 @@ export async function planAnswer(user, task, params, gone) {
       });
       throw Error();
     }
+    accepted = true;
     const text = await complete(response.body);
     return task.schema ? JSON.parse(text) : text;
   } catch {
-    if (!gone.aborted) retryAt = Date.now() + 60000;
+    if (gone.aborted) return;
+    if (task.wait && (accepted || limit.aborted)) slowAt = Date.now() + 60000;
+    else retryAt = Date.now() + 60000;
   }
 }
 

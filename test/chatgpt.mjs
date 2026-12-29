@@ -43,6 +43,8 @@ mock.on('request', async (req, res) => {
   assert.deepEqual(Object.keys(data).sort(), ['input','instructions','model','store','stream']);
   assert.equal(data.store, false);
   assert.equal(data.stream, true);
+  // A long task that gets no answer, and a short one next to it.
+  if (mode === 'slow' && /whole chapter in short/.test(JSON.stringify(data.input))) { event({type: 'response.output_text.delta', delta: 'Half'}); return; }
   if (mode === 'limit') return res.writeHead(429).end();
   if (mode === 'unauthorized') return res.writeHead(401).end();
   event({type: 'response.output_text.delta', delta: 'ChatGPT'});
@@ -87,4 +89,23 @@ try {
       console.log('ok', mode);
     } finally { if (child.exitCode === null) { child.kill(); await once(child, 'exit'); } }
   }
+  // One slow chapter guide says nothing about short answers: only long tasks pause. A refusal still pauses everything.
+  atomic(file, {access_token: 'active', refresh_token: 'original', expires: Date.now()+3600000, client_id: 'example', scope: 'chatgpt.tokens.use.direct', model: 'test'});
+  const {TASKS} = await import('../prompts.mjs'), gone = new AbortController().signal, real = global.fetch;
+  process.env.DATA = tmp; process.env.CHATGPT_FAST = '1';
+  global.fetch = (url, opts) => real(base + new URL(url).pathname, opts);
+  const plan = (await import('../chatgpt.mjs?long')).planAnswer, owner = {owner: true, id: 1}, short = {task: 'explain', passage: 'A little learning'}, long = {task: 'digest', text: 'A chapter'};
+  try {
+    for (const [name, t] of Object.entries(TASKS)) if (t.wait) assert.ok(t.wait >= 20000 && t.wait <= 45000, name);
+    for (const name of ['explain','ask','visualize','quiz','summary']) assert.equal(TASKS[name].wait, undefined, name + ' keeps its limit');
+    mode = 'success'; calls = renewals = 0;
+    assert.equal(await plan(owner, TASKS.digest, long, gone), 'ChatGPT');
+    mode = 'slow'; const t0 = Date.now();
+    assert.equal(await plan(owner, {...TASKS.digest, wait: 300}, long, gone), undefined); assert.ok(Date.now() - t0 < 2000);
+    assert.equal(await plan(owner, TASKS.explain, short, gone), 'ChatGPT', 'a short answer still comes from ChatGPT');
+    const n = calls; assert.equal(await plan(owner, TASKS.digest, long, gone), undefined); assert.equal(calls, n, 'another long one goes straight to the other model');
+    mode = 'limit'; assert.equal(await plan(owner, TASKS.explain, short, gone), undefined);
+    const m = calls; mode = 'success'; assert.equal(await plan(owner, TASKS.explain, short, gone), undefined); assert.equal(calls, m, 'a refusal pauses all of them');
+    console.log('ok slow long task');
+  } finally { global.fetch = real; }
 } finally { mock.close(); fs.rmSync(tmp, {recursive: true, force: true}); }
