@@ -1,24 +1,30 @@
 import {plan, planMessage} from './plan.js';
 import * as db from './store.js'; import {partial} from './levels.js';
 import {api, K, Who} from './where.js'; export {K};
-export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', owner: 'AI is only available to the server owner. You can still read and sync.', key: 'Sign in as the server owner to use AI.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'This server has no key for answers yet.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.', task: 'Your server needs an update for this.', odd: 'That answer didn’t come out right.'}[code] || 'That didn’t work.'); this.code = code; } }
+export class AiError extends Error { constructor(code) { super({offline: 'You’re offline. You can keep reading; answers need a connection.', owner: 'Answers aren’t available for this account. You can still read and sync.', key: 'Sign in to get answers.', out: 'You’ve been signed out. Sign in again and answers work.', none: 'Answers aren’t available right now.', daily: 'That’s today’s limit for answers. It starts again tomorrow.', slow: 'Too many tries. Wait a few minutes.', busy: 'The companion is busy right now.', task: 'This isn’t available right now.', odd: 'That answer didn’t come out right.'}[code] || 'That didn’t work.'); this.code = code; } }
 export async function call(task, p = {}, onText, signal) {
   if (!K.on) throw new AiError(Who.user ? 'owner' : 'key'); if (navigator.onLine === false) throw new AiError('offline'); let r;
-  if (__APP__ && !Who.user?.owner) {
+  // In the app, the ChatGPT on this device answers: always for a reader, and for the owner while it is signed in.
+  const owner = Who.user?.owner === true;
+  if (__APP__ && (!owner || plan.connected)) {
     const {TASKS} = await import('../prompts.mjs');
     const t = TASKS[task];
-    if (t.audio) throw new Error(planMessage('audio'));
-    const [instructions, input] = t.make(p);
-    signal?.throwIfAborted();
-    try {
-      const {text} = await plan.run('answer', {instructions, input, schema:t.schema});
+    if (!owner && t.audio) throw new Error(planMessage('audio'));
+    // Sound, to be written down or read aloud, stays with the owner's server.
+    if (!owner || t && !t.audio) {
+      const [instructions, input] = t.make(p);
       signal?.throwIfAborted();
-      if (t.schema) return JSON.parse(text);
-      onText?.(text);
-      return text;
-    } catch (e) {
-      signal?.throwIfAborted();
-      throw Object.assign(new Error(planMessage(e.code)), {code:e.code});
+      try {
+        const {text} = await plan.run('answer', {instructions, input, schema:t.schema});
+        signal?.throwIfAborted();
+        if (t.schema) return JSON.parse(text);
+        onText?.(text);
+        return text;
+      } catch (e) {
+        signal?.throwIfAborted();
+        // The owner has somewhere else to ask, so it is asked without a word.
+        if (!owner || !['limit', 'reconnect', 'unsupported', 'unavailable'].includes(e.code || 'unavailable')) throw Object.assign(new Error(planMessage(e.code)), {code:e.code});
+      }
     }
   }
   try { r = await api('/api/ai', {method: 'POST', signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({task, ...p})}); } catch (e) { if (signal?.aborted) throw e; throw new AiError('offline'); }

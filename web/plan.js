@@ -22,13 +22,13 @@ export const plan = {
   }
 };
 export const planMessage = code => ({
-  declined:'Permission declined. Connect again to allow answers.',
-  invalid:'Couldn’t verify this sign-in. Please try again.',
-  limit:'ChatGPT usage limit reached. Manage usage in Answers or wait for your limit to reset.',
-  reconnect:'Reconnect ChatGPT in Answers to get answers.',
-  unsupported:'ChatGPT access is unavailable for this account.',
-  storage:'Couldn’t save access on this device. Unlock it and try again.',
-  busy:'An account change is in progress. Try again shortly.',
+  declined:'You didn’t allow it. Sign in again to get answers from ChatGPT.',
+  invalid:'Couldn’t check that sign-in. Please try again.',
+  limit:'You’ve reached your ChatGPT limit. See Usage in Answers, or try again later.',
+  reconnect:'Sign in to ChatGPT again in Answers.',
+  unsupported:'Your ChatGPT account can’t be used here.',
+  storage:'Couldn’t save your sign-in on this device. Unlock it and try again.',
+  busy:'Another sign-in is still going. Try again shortly.',
   cancelled:'Sign-in cancelled.',
   audio:'Type your question to use ChatGPT.'
-}[code] || 'ChatGPT is unavailable. Try again in a moment.');
+}[code] || 'ChatGPT isn’t answering. Try again in a moment.');

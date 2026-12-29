@@ -60,19 +60,19 @@ cp .env.example .env      # then write a PASSWORD in it
 docker compose up -d
 ```
 
-Open `http://localhost:8080`, tap **Use server password** and sign in. Every setting is explained in `.env.example`.
+Open `http://localhost:8080`, tap **Other ways to sign in** and enter the password. Every setting is explained in `.env.example`.
 
 - **Phones and other computers** need an `https` address: browsers only store books on a secure page. Put any proxy with a certificate in front, for example `caddy reverse-proxy --from gloss.example.com --to localhost:8080`, and set `PUBLIC_URL=https://gloss.example.com`.
-- **The iPhone and iPad app:** tap **Use your own server**, and write that address.
+- **The iPhone and iPad app:** tap **Other ways to sign in**, then **Use another address**, and write that address.
 - **Google instead of a password:** fill in the Google lines and `OWNERS` in `.env`. The redirect address is `PUBLIC_URL/auth/google/callback`.
 - **Server answers** need your own `AI_KEY` (Google's Gemini), or `AI_BASE` and model names for any other OpenAI-compatible service.
 - **After a change in `.env`, or to update:** `git pull`, then `docker compose up -d --build`.
 
 ### Personal ChatGPT on iPhone and iPad
 
-Choose **Read without an account** or open your own synced library. Tap the avatar, then **Answers**, then **Continue with ChatGPT**. Review the permission request. Hosting and sync are optional and include no AI credits. The server owner keeps the configured server provider.
+Choose **Read without an account** or open your own synced library. Tap the avatar, then **Answers**, then **Sign in**. Review the permission request. Hosting and sync are optional and include no AI credits. For the server owner, the ChatGPT on the device answers while it is signed in, and the server steps in when it can’t.
 
-The system browser returns to a temporary listener on this device. Gloss stores access in the device Keychain and sends questions and relevant passages directly to OpenAI. Saved answers may sync with your library. Use **Manage usage** for limits or **Disconnect** in the same library to remove access. On shared devices, disconnect before handing the device to someone else. The local library is shared by anyone who can unlock the device. Voice input needs the server owner’s provider.
+The system browser returns to a temporary listener on this device. Gloss stores access in the device Keychain and sends questions and relevant passages directly to OpenAI. Saved answers may sync with your library. Use **Usage** for limits or **Sign out** in the same library to remove access. On shared devices, sign out before handing the device to someone else. The local library is shared by anyone who can unlock the device. Voice input needs the server owner’s provider.
 
 For local verification run `node test/device-routing.mjs`, `node test/probe-contract.mjs` and on a Mac `bash scripts/ios.sh check`. Only debug simulator tests with GLOSS_PLAN_TEST=1 use the stand-in and temporary memory storage.
 
