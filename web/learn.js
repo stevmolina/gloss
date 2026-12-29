@@ -1,10 +1,10 @@
 // The sheets that prepare and connect: a guide to a chapter, the book map, a word through the book, the whole library, and the reader's own instructions.
 // Everything made here is saved like the other answers, so it opens again without a connection. Nothing is made without a tap.
-import * as db from './store.js'; import * as sync from './sync.js'; import {esc} from './covers.js'; import {draw, sketch, bind, tidy, PICTURES} from './viz.js'; import {levels, fold, fromText, state, hold, isOpen, openTo, shut} from './levels.js';
+import * as db from './store.js'; import * as sync from './sync.js'; import {esc} from './covers.js'; import {draw, sketch, bind, tidy, PICTURES} from './viz.js'; import {levels, fold, fromText, okLevels, state, hold, isOpen, openTo, shut} from './levels.js';
 import {call, inLevels, K, AiError, paras, rank, toks} from './ai.js'; import {hashOf} from './epub.js';
 import {before, bare, chapters, chapterAt, chapterText, readGuide, readChapter, fromGuide, joinGuide, readClaims, readProven, fromClaims, readMap, readOver, partsOf, uses, promptsOf, newPrompt, okPrompt, saved} from './guide.js';
 
-export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books, kept, place, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, saveSettings, locked, calm}) {
+export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books, kept, place, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, saveSettings, locked, calm}) {
   const lang = () => S.mine ? S.lang : 'en', again = f => { S.redo = f; }, on = el => el?.isConnected;
   const row = (a, label, small = '', data = '') => `<button class="next" data-a="${a}"${data}><span>${label}${small ? `<small>${small}</small>` : ''}</span>${chev}</button>`;
   const section = async (id, s) => (await db.sec(id, s))?.text || '';
@@ -38,7 +38,7 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
   const once = (k, f) => { if (!making.has(k)) making.set(k, f().finally(() => { making.delete(k); half.delete(k); })); return making.get(k); };
   const makeGuide = (b, c, k) => once(k, async () => {
     const m = await material(b, c), l = lang(), g = await inLevels('chapter', m.p, {read: r => readChapter(r, m.pieces, l), on: v => { half.set(k, v); paintHalf(k); }, older: 'guide', old: r => fromGuide(readGuide(r, m.pieces), l)});
-    if (!g?.points.length) throw new AiError('odd'); const v = {qa: [], ch: {...g, part: m.part}}; if (books()[b.id]) await putAns(k, v); return v;
+    if (!g?.points.length) throw new AiError('odd'); const v = {qa: [], ch: {...g, part: m.part}}; if (books()[b.id]) { await putAns(k, v); await past.log({y: 'guide', b: b.id, t: b.t, k: c.k, name: c.t}, `h-g-${b.id}-${c.k.replace(/\W/g, '_')}`); } return v;
   });
   const paintHalf = k => { const el = $('#gd'), v = half.get(k); if (!v || el?.dataset.k !== k) return; spots = []; el.innerHTML = levels('g', v, {pic: sketch(v.pic), busy: 1}); grow(); };
   // Each finished result goes into what is saved now, one after the other, so a slow one never puts back an older guide. What is still being written is kept apart.
@@ -59,14 +59,21 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     } catch (e) { if (on(el)) { el.innerHTML = fail(e, 'redo'); again(() => guide(a)); grow(); } }
   }
   function paintGuide() {
-    const {b, v, el} = G, g = v.ch; spots = [];
+    const {b, v, el, k} = G, vers = shownOf(k, 'ch', v.ch), g = vers.v; spots = [];
+    if (vers.old) { const l = okLevels(g); el.innerHTML = levels('g', {...l, points: l.points.map(({q, ...p}) => p)}, {pic: sketch(g.pic), full: g.pic && g.pic.kind !== 'none' ? draw(g.pic) : ''}) + vers.bar; if (g.pic) bind(el, g.pic); return grow(); }
     const more = [(g.why || g.question) && fold('g.why', 'Why it is here', `${g.why ? `<p class="say">${esc(g.why)}</p>` : ''}${g.question ? `<p class="say"><b>Keep in mind.</b> ${esc(g.question)}</p>` : ''}`),
       g.terms.length && fold('g.terms', 'Words to know', `<dl class="gt">${g.terms.map(x => `<div><dt>${esc(x.t)}</dt><dd>${esc(x.m)}</dd></div>`).join('')}</dl>`),
       fold('g.pic', 'The picture in full', '<div id="gp"></div>'),
       (K.on || v.digest) && fold('g.digest', 'The whole chapter in short', '<div id="gdig"></div>', g.fiction ? 'Contains spoilers' : ''),
       (K.on || v.own?.length) && fold('g.own', 'Saved prompts', '<div id="gown"></div>')].filter(Boolean).join('');
-    el.innerHTML = levels('g', g, {link: x => link(x, b.id), pic: `<div id="gs">${sketch(g.pic)}</div>`, more: fold('g.more', 'More about this chapter', `<ul class="pts">${more}</ul>${g.part < 100 ? `<p class="muted gnote">This chapter is long. The guide uses about ${g.part}% of it: the beginning and the end.</p>` : ''}`)});
+    el.innerHTML = levels('g', g, {link: x => link(x, b.id), pic: `<div id="gs">${sketch(g.pic)}</div>`, more: fold('g.more', 'More about this chapter', `<ul class="pts">${more}</ul>${g.part < 100 ? `<p class="muted gnote">This chapter is long. The guide uses about ${g.part}% of it: the beginning and the end.</p>` : ''}${K.on ? '<button class="next" data-a="guideagain">Make this guide again</button>' : ''}`)}) + vers.bar;
     paintPic(); paintOwn(); if (isOpen('g.digest')) digest(); grow();
+  }
+  // The guide that was there is put aside first. What was asked about the chapter stays.
+  async function guideAgain() {
+    const g = G, {ch, ...rest} = g.v; for (const x of state()) if (x.startsWith('g')) shut(x); S.ver = null; g.el.innerHTML = wait('Reading the chapter again. This can take a minute.'); grow(); $('#body').scrollTop = 0;
+    try { const v = await makeGuide(g.b, g.c, g.k); await past.keep(g.k, 'ch', ch); const all = {...rest, ...v}; if (books()[g.b.id]) await putAns(g.k, all); if (!on(g.el)) return; all.ch.points = await real(g.b.id, all.ch.points); G = {...g, v: all}; paintGuide(); }
+    catch (e) { if (on(g.el)) { paintGuide(); toast(e.message); } }
   }
   function paintPic(busy) {
     const box = $('#gp'), p = G?.v.ch.pic; if (!box) return; if (busy) { box.innerHTML = wait('Drawing it'); grow(); return; }
@@ -168,11 +175,14 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
   // A long paragraph is cut down to the part with the words that were looked for.
   const around = (x, words) => { if (x.text.length <= 1100) return x; const hit = [...x.text.matchAll(/[\p{L}][\p{L}’']{2,}/gu)].find(m => words.includes(toks(m[0])[0]))?.index || 0, i = Math.max(0, Math.min(hit - 300, x.text.length - 1100)), a = i && x.text.indexOf(' ', i) + 1; return {...x, a: x.a + a, text: x.text.slice(a, a + 1100)}; };
   function library() {
-    put('', `<h3>Ask your library</h3><p class="muted">Only from what you have read and kept.</p><form class="askf" data-f="library"><input type="text" name="q" maxlength="400" enterkeyhint="send" autocomplete="off" aria-label="Your question" placeholder="What do my books say about…"><button class="send" aria-label="Ask">${I(IC.up)}</button></form><div id="lb" aria-live="polite"></div>`); if (L) paintLibrary();
+    put('', `<h3>Ask your library</h3><p class="muted">Only from what you have read and kept.</p><form class="askf" data-f="library"><input type="text" name="q" maxlength="400" enterkeyhint="send" autocomplete="off" aria-label="Your question" placeholder="What do my books say about…"><button class="send" aria-label="Ask">${I(IC.up)}</button></form><div id="lb" aria-live="polite"></div>`); if (L) return paintLibrary();
+    const l = [...new Map(past.listed().filter(x => x.y === 'q' && x.from === 'lib').reverse().map(x => [x.q, x])).values()].reverse().slice(0, 3); if (l.length) $('#lb').innerHTML = `<p class="muted asked">Asked before</p>${l.map(x => row('libpast', esc(x.q), '', ` data-id="${x.id}"`)).join('')}`;
   }
+  // The answers to the same question, the oldest first.
+  const asked = q => past.listed().filter(x => x.y === 'q' && x.from === 'lib' && x.q === q).reverse();
   function paintLibrary() {
-    const el = $('#lb'); if (!el || !L) return; const name = x => esc(books()[x.b]?.t || ''), at = x => `<button class="qsrc serif" data-a="libopen" data-n="${L.v.points.indexOf(x)}"><span>${esc(x.q)}</span><small>${name(x)}</small></button>`;
-    el.innerHTML = `<div class="qa"><b>${esc(L.q)}</b>${L.err ? fail(L.err, 'libagain') : L.v ? levels('l', L.v, {link: at, busy: L.busy}) : L.busy ? wait('Looking through your books') : `<p class="say">${esc(L.none)}</p>`}</div>`; grow();
+    const el = $('#lb'); if (!el || !L) return; const old = L.busy ? [] : asked(L.q), at0 = L.at ?? old.length - 1; if (old.length && L.v) L.v = old[Math.max(0, Math.min(at0, old.length - 1))].lv; const name = x => esc(books()[x.b]?.t || ''), at = x => `<button class="qsrc serif" data-a="libopen" data-n="${L.v.points.indexOf(x)}"><span>${esc(x.q)}</span><small>${name(x)}</small></button>`;
+    el.innerHTML = `<div class="qa"><b>${esc(L.q)}</b>${L.err ? fail(L.err, 'libagain') : L.v ? levels('l', L.v, {link: at, busy: L.busy, beside: !L.busy && K.on ? '<button class="chip" data-a="libagain">Ask again</button>' : ''}) + past.verBar(old.length, at0, 'libver') : L.busy ? wait('Looking through your books') : `<p class="say">${esc(L.none)}</p>`}</div>`; grow();
   }
   async function askLibrary(q) {
     q = q.trim(); if (!q) return; const me = L = {q, busy: 1, v: null}, l = lang(); for (const x of state()) if (x[0] === 'l') shut(x); paintLibrary(); const none = 'Nothing you have read or kept so far answers this.';
@@ -180,7 +190,7 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
       const all = await shelf(), words = [...new Set(toks(q))]; let hits = find(all, words); if (all.length && hits.length < 3 && words.length) { const {terms} = await call('terms', {passage: q, title: 'the reader’s library'}); const more = [...new Set([...words, ...(Array.isArray(terms) ? toks(terms.filter(t => typeof t === 'string').join(' ')) : [])])]; hits = find(all, more, hits); words.push(...more); }
       if (!hits.length) me.none = none;
       else { const list = hits.map(x => around(x, words)), old = r => { const c = readClaims(r, list).map(x => ({...x, b: list[x.n - 1].b})); return fromClaims(c, l); };
-        me.v = await inLevels('shelf', {q, passages: list.map(x => ({book: books()[x.b]?.t || '', text: x.text})), answerLang: answerLang()}, {read: r => readProven(r, list, l), on: v => { me.v = v; if (L === me && S.kind === 'library') paintLibrary(); }, older: 'library', old}); if (!me.v) me.none = none; }
+        me.v = await inLevels('shelf', {q, passages: list.map(x => ({book: books()[x.b]?.t || '', text: x.text})), answerLang: answerLang()}, {read: r => readProven(r, list, l), on: v => { me.v = v; if (L === me && S.kind === 'library') paintLibrary(); }, older: 'library', old}); if (!me.v) me.none = none; else await past.log({y: 'q', from: 'lib', q, lv: me.v}); }
     } catch (e) { me.v = null; me.err = {message: e.message, code: e.code}; } me.busy = 0; if (L === me && S.kind === 'library') paintLibrary();
   }
   async function openSource(x) {
@@ -205,7 +215,7 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
     bulb: (b, i) => { const c = chapters(b).find(x => x.i === i); return c ? `<button class="ic" data-a="guide" data-k="${c.k}" aria-label="About ${esc(c.t)}">${I(IC.explain)}</button>` : '<span class="ic"></span>'; },
     nextGuide: (b, s) => { const c = K.on && chapters(b).find(x => x.s > s); return c ? row('guide', 'What the next chapter is about', '', ` data-k="${c.k}"`) : ''; },
     askLibrary: () => K.on && Object.values(books()).some(b => b.pos) ? row('library', 'Ask your library') : '',
-    picker: kindPicker, link, real, told, fresh() { spots = []; },
+    repaint: () => { if (G) paintGuide(); }, picker: kindPicker, link, real, told, fresh() { spots = []; },
     // Some lines fetch what is behind them only when they are opened.
     opened(id) { if (id === 'g.digest') digest(); }, forget() { G = M = L = null; asking.clear(); half.clear(); },
     KINDS: {guide, map, term, library, prompts},
@@ -214,7 +224,7 @@ export function setup({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapT
       goguide(e) { const b = B(), c = chapters(b).find(x => x.k === e.dataset.k); stop(); jump({b: b.id, s: c.s, o: c.o}, false); },
       spot(e) { const x = spots[+e.dataset.n]; if (!x) return; stop(); S.arg = {...S.arg, fresh: 0, top: $('#body').scrollTop}; jump(x); },
       async mapopen() { const m = M; m.v.map.open = m.v.map.open ? 0 : 1; const y = $('#body').scrollTop; paintMap(); $('#body').scrollTop = y; await saveM(m); },
-      termagain() { S.arg = {...S.arg, fresh: 1}; term(S.arg); }, libopen: e => openSource(L.v.points[+e.dataset.n]), libagain: () => askLibrary(L.q),
+      termagain() { S.arg = {...S.arg, fresh: 1}; term(S.arg); }, libopen: e => openSource(L.v.points[+e.dataset.n]), libagain: () => askLibrary(L.q), libver(e) { const n = asked(L.q).length; L.at = (L.at ?? n - 1) + +e.dataset.n; paintLibrary(); }, libpast(e) { const x = past.listed().find(x => x.id === e.dataset.id); if (x) { L = {q: x.q, v: x.lv}; paintLibrary(); } }, guideagain: guideAgain,
       ownguide: e => { const p = byKey(e.dataset.k); if (p) ownGuide(p); }, ownagain: e => { const x = ownOf(G)[+e.dataset.n]; ownGuide({n: x.n, t: x.p}); },
       prompts() { const kind = S.kind; open('prompts', 'half', {from: ['pass', 'guide', 'type'].includes(kind) ? {kind, arg: S.arg} : null}); }, promptlist: listAgain, promptedit(e) { S.arg = {...S.arg, edit: e.dataset.k}; prompts(S.arg); },
       async promptrm() { await setPrompt(S.arg.edit, 0); listAgain(); },

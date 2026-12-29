@@ -72,3 +72,15 @@ The knowledge graph follows the same three levels, by how close the reader is.
 - A screen reader and whoever prefers words get the same graph as a list, one tap away.
 
 `plan` in `web/atlas.js` places everything without a screen, and `mount` draws it on one canvas, only when something changes. There is no library in it.
+
+## History
+
+Nothing the reader asked or made is lost, and nobody has to save it.
+
+- One place, behind one button on Kept. Each line has an icon, a few words and a time. It lists by day or by book, and one field searches it.
+- A line opens what was there, as it was. Nothing is asked again.
+- Something made again puts the one before aside. "Version 2 of 3" with two arrows shows only when there is more than one.
+- Deleting a line takes a second tap. It leaves the chapter guide, the highlight and the place in the book alone.
+- A sitting with a book is written down once it was more than a minute.
+
+Each line is a small row of its own in the sync (`h-` ids of the kind `kept`), like the rows under a highlight, so two devices never write over each other. There are at most 1,500 lines and 8 earlier versions of one thing. The oldest go first.

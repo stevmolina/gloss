@@ -7,7 +7,7 @@ import {levels, fold, readLevels, fromText, allText, openTo, isOpen, state, shut
 const ADD = [['say', 'Thought'], ['tag', 'Tag'], ['ask', 'Ask'], ['pic', 'Picture'], ['link', 'Connect']], ASKS = ['Explain this', 'Why does it matter?', 'Give me an example'];
 const short = (s, n) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s;
 
-export function setup({S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked, books, kept, keptAgain, unkeep, putKept, place, soFar, chap, cover, answerLang, lang, calm}) {
+export function setup({made, S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked, books, kept, keptAgain, unkeep, putKept, place, soFar, chap, cover, answerLang, lang, calm}) {
   Object.assign(IC, {say: 'M4 20h4.500L19 9.500l-4.500-4.500L4 15.500z|M12.500 7l4.500 4.500', tag: 'M4 4h8l8.500 8.500-8 8L4 12z|M8.300 8.200v.1', pic: IC.visualize, link: IC.connect});
   // `mode` is the form that is open, `edit` the thought it changes, and `trail` the highlights he came through.
   let id = '', mode = '', edit = '', near = [], trail = [], sure = 0; const busy = new Map();
@@ -68,7 +68,7 @@ export function setup({S, $, IC, I, body, chev, put, open, grow, toast, jump, op
   // One thing at a time for each highlight. It is saved when it is ready, also when the card is closed by then.
   async function work(k, y, q, f) {
     if (busy.get(k.id) && !busy.get(k.id).err) return; if (!K.on) return set('ask'); const x = {y, q, redo: () => { busy.delete(k.id); work(k, y, q, f); }}; busy.set(k.id, x); mode = ''; const see = () => { if (busy.get(k.id) === x && id === k.id) again('.cbusy'); }; see();
-    try { const o = await f(x, see); if (busy.get(k.id) !== x) return; busy.delete(k.id); if (!find(k.id)) return; const i = o && await notes.add(k.id, y, o); if (id === k.id) i ? added(i) : again(); }
+    try { const o = await f(x, see); if (busy.get(k.id) !== x) return; busy.delete(k.id); if (!find(k.id)) return; const i = o && await notes.add(k.id, y, o); if (o) made(k, y, o); if (id === k.id) i ? added(i) : again(); }
     catch (e) { if (busy.get(k.id) !== x) return; x.err = {message: e.message, code: e.code}; x.lv = null; see(); }
   }
   const ask = (k, q) => work(k, 'ask', q, async (x, see) => {

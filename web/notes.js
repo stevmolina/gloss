@@ -10,6 +10,7 @@ const put = (id, v) => { const e = N.get(id); N.set(id, {v, r: e?.r || 0, d: 1, 
 export const newId = (y, on, tag) => y === 'tag' ? `t-${on}-${hash(tag)}` : 't-' + crypto.randomUUID();
 // Where a connection leads is one level down in its row: earlier versions take any row with a book and a text for a highlight.
 export async function add(on, y, {why, ...o}, id = newId(y, on, o.tag)) { if (y === 'link') o = {why, to: o}; const old = N.get(id)?.v; await db.many(put(id, {...(old || {when: Date.now()}), y, on, ...o, ...(old ? {up: Date.now()} : {})})); return id; }
+export const save = (id, v) => db.many(put(id, v)); // A row of the history (past.js).
 export async function drop(id) { if (N.get(id)?.v) await db.many(put(id, null)); }
 export const dropAll = on => underOf(on).flatMap(x => put(x.id, null));
 
