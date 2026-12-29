@@ -7,7 +7,7 @@ let ff = ''; for (const f of F) { fs.copyFileSync(nm(`${f[3]}/files/${f[4]}.woff
 // The version in About is the number in package.json.
 const VERSION = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const o = {bundle: true, minify: true, write: false, charset: 'utf8', target: ['safari17', 'chrome110'], define: {__APP__: String(APP), __SERVER__: JSON.stringify(APP ? LIVE : ''), __VERSION__: JSON.stringify(VERSION)}};
-const js = (await build({...o, entryPoints: ['web/app.js'], format: 'esm'})).outputFiles[0].text, css = ff + (await build({...o, stdin: {contents: r('app.css') + r('profile.css') + r('book.css'), loader: 'css'}})).outputFiles[0].text;
+const js = (await build({...o, entryPoints: ['web/app.js'], format: 'esm'})).outputFiles[0].text, css = ff + (await build({...o, stdin: {contents: r('app.css') + r('profile.css') + r('book.css') + r('comfort.css'), loader: 'css'}})).outputFiles[0].text;
 const h = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10), jn = `/a/${h(js)}.js`, cn = `/a/${h(css)}.css`; fs.writeFileSync(D + jn, js); fs.writeFileSync(D + cn, css);
 // The person can choose their own server, so the app may fetch from any https address. Scripts still come only from inside the app.
 const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https:${LIVE.startsWith('http:') ? ' ' + LIVE : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'`;

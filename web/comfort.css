@@ -1,0 +1,3 @@
+/* Reading comfort. See web/comfort.js. */
+/* The time left looks like the rest of the footer, and can be tapped. */
+#foot button.ftime{font-weight:400;color:var(--soft);text-align:right}
