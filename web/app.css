@@ -638,13 +638,13 @@ svg.sm{width:20px;height:20px}
 /* ---------- three levels: a glance, a few points, one point at a time ---------- */
 .gl .say{font-size:19px;line-height:1.42;text-wrap:pretty}.gl .say+.say{margin-top:10px}#sheet[data-snap=screen] .gl .say{font-size:21px;line-height:1.42}
 .qa .gl .say{font-size:17.5px;line-height:1.46}
-.lb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}.lb:empty{display:none}
-.deeper{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 18px;border-radius:22px;background:var(--now);font-weight:600;font-size:15px;color:var(--acc)}
-.deeper svg,.pt>button svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s}
+.lb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}.lb:not(:has(>:not([hidden]))){display:none}
+.deeper{min-height:44px;padding:0 18px;border-radius:22px;background:var(--now);font-weight:600;font-size:15px;color:var(--acc);animation:in .26s both}.deeper[hidden]{display:none}
+.pt>button svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s}
 .lv [aria-expanded=true]>svg,.pt>[aria-expanded=true]>svg{transform:rotate(180deg)}
 .quiet.sm{min-height:44px;padding:0 18px;font-size:15px;border-radius:22px}
-.lo{margin-top:12px}.lo>*{animation:in .26s both}.lr{padding-bottom:12px}.lr .say,.pd .say{font-size:17px;line-height:1.5}
-.pts{list-style:none;padding:0}.pt{border-top:1px solid var(--line)}.lo>.pts>.pt:first-child,.pd>.pts>.pt:first-child{border-top:0}
+.lv>.pts{margin-top:14px}.lv>.lr{margin-top:12px}.lr .say+.say{margin-top:10px}li.lr{padding:12px 0}.lr .say,.pd .say{font-size:17px;line-height:1.5}
+.pts{list-style:none;padding:0}.pt{border-top:1px solid var(--line)}.pd>.pts>.pt:first-child{border-top:0}
 .pt>button{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:52px;padding:10px 0;text-align:left;font-size:17px;line-height:1.35;font-weight:500;text-wrap:pretty}.pt>button>span{flex:1;min-width:0}.pt>button svg{color:var(--soft)}
 .pt>button small{display:block;font-weight:500;font-size:14px;line-height:1.35;color:var(--soft);margin-top:3px}.pt>button b{font-weight:600}.pt>p{padding:12px 0;font-size:17px;line-height:1.35}
 .pd{padding:0 0 16px;animation:in .26s both}.pd>.pts{margin:0 0 -16px;padding-left:16px}.pd>.pts .pt>button{font-size:16px}.pd .qsrc{margin:10px 0 0;font-size:16px;width:100%}.pd>.chips:first-child{margin-top:4px}.pd .gt{padding-top:2px}
@@ -670,5 +670,3 @@ svg.sm{width:20px;height:20px}
 .bm{padding:10px 0 0;animation:in .26s both}.bm p,.bm li{font-size:16px;line-height:1.45;color:var(--soft)}.bm b{color:var(--ink);font-weight:600}.bm ul{list-style:none;padding:0}.bm li+li{margin-top:5px}
 [data-look=ink] :is(.deeper,.bx,.quiet.sm){border-radius:0}[data-look=slate] :is(.deeper,.quiet.sm){border-radius:12px}
 .room :is(.deeper,.bx,.pt>button):hover{opacity:.8}
-/* The way back up stays in sight while what it opened scrolls by. */
-.lv:has(>.lb>.deeper[aria-expanded=true])>.lb{position:sticky;top:-9px;z-index:2;background:var(--slip);margin:4px -4px 0;padding:8px 4px}.pd .lv>.lb,.qa .lv>.lb{position:static!important;padding:0!important}

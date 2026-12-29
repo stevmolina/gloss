@@ -380,7 +380,7 @@ const LENS = {
       button.textContent = 'Practice a label';
       const source = quote();
       button.onclick = () => drill(dev,task.html,'<h3>' + esc(task.answer) + '</h3><blockquote class="serif">' + esc(source) + '</blockquote>');
-      ($('.lo', out()) || out()).prepend(button);
+      ($('[data-id="v.whole"]+.pd', out()) || out()).prepend(button);
     }
     grow(); },
   async connect() {
@@ -423,13 +423,15 @@ const LENS = {
 const parts = s => { const [a, q = ''] = s.split(/\n\s*-{3,}\s*(?:\n|$)/); return {a: a.replace(/\n-{1,3}$/, '').trim(), q: q.split('\n').map(x => x.replace(/^[\s\-•*\d.)]+/, '').trim()).filter(x => x.length > 5).slice(0, 2)}; };
 const askForm = ph => `<form class="askf" data-f="ask"><input type="text" name="q" enterkeyhint="send" autocomplete="off" aria-label="${ph}" placeholder="${ph}"><button type="button" class="mic" data-a="mic" aria-label="Ask by voice">${I(IC.mic)}</button><button class="send" aria-label="Send">${I(IC.up)}</button></form>`;
 function shell(id, html) { const o = out(); let e = $('#' + id, o); if (!e) { o.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`); e = $('#' + id, o); } if (e.h !== html) { e.h = html; e.innerHTML = html; } }
-const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done}) : wait()}</div>`;
+const qaHtml = (t, x, i) => `<div class="qa">${x.k ? '' : `<b>${esc(x.q)}</b>`}${x.err ? fail(x.err, 'reqa" data-n="' + i) : x.txt ? levels('q' + i, fromText(x.txt, mine()), {rich: s => rich(s, x.found), busy: !x.done, deeper: x === t.qa.at(-1)}) : wait()}</div>`;
 function explainView(t) { const o = out(); if (!o) return; if ($('.wait', o) && !$('#x1', o)) o.innerHTML = ''; const e = t.ex, v = levelsOf(e), used = t.qa.map(x => x.q), k = isKept(), has = n => t.qa.some(x => x.k === n);
-  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${!!k?.note}">${k?.note ? 'Kept' : 'Keep this answer'}</button>` : ''}) : wait());
+  shell('x1', e.err ? fail(e.err) : v ? levels('x', v, {rich: e.lv ? null : rich, busy: !e.done, deeper: !used.includes('Go deeper'), beside: e.done ? `<button class="chip" data-a="keepans" aria-pressed="${!!k?.note}">${k?.note ? 'Kept' : 'Keep this answer'}</button>` : ''}) : wait());
   shell('x2', t.qa.map((x, i) => qaHtml(t, x, i)).join('')); const busy = t.qa.some(x => !x.done && !x.err);
   shell('x3', e.done && !busy ? `<ul class="pts">${fold('x.more', 'Other ways to look at this', `<div class="chips">${has('simpler') ? '' : '<button class="chip" data-a="more" data-k="simpler">Simpler</button>'}${has('example') ? '' : '<button class="chip" data-a="more" data-k="example">Give me an example</button>'}<button class="chip" data-a="ask4p" aria-expanded="${!!S.asking}">Saved prompts</button></div>${S.asking ? LEARN.promptChips('own4p') : ''}${S.sel && quote().split(/\s+/).length <= 3 && toks(quote()).length ? `<button class="next" data-a="termsel">“${esc(quote())}” in the book so far${chev}</button>` : ''}${(v?.next || []).filter(q => !used.includes(q)).map(q => `<button class="next" data-a="qq">${esc(q)}${chev}</button>`).join('')}`)}</ul>` : ''); if (e.done || e.err) { if (!$('#x4', o)) shell('x4', e.err ? '' : askForm('Ask anything about this')); } grow(); }
 const said = t => [t.ex?.txt && 'You: ' + parts(t.ex.txt).a, ...t.qa.filter(x => x.done).map(x => (x.k ? '' : 'Reader: ' + x.q + '\n') + 'You: ' + x.txt)].filter(Boolean).join('\n');
-async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q, said: before, found: found.map(p => p.text)}); return x; }
+// The last step, after every point was opened: one answer more, about what was not said yet.
+const DEEPER = 'Go one level deeper than what you said so far: what lies underneath it, and why. Say only what is new.';
+async function askQ(q, t = S.t) { q = q.trim(); if (!q || !t) return; const x = {q}, before = said(t), c = ctx(), lim = limit(); t.qa.push(x); draws(t); scrollEnd(); const names = q.match(/\p{Lu}[\p{L}’'-]+/gu) || []; const list = await paras(B(), lim), found = rank(list, [...toks(q === 'Go deeper' ? before.slice(-800) : q), ...toks(names.join(' ')), ...(S.sel ? toks(c.passage).slice(0, 6) : [])], 8); x.found = found.sort((a, b) => a.s - b.s || a.a - b.a).map(({s, a, z}) => ({s, a, z})); await run(t, x, 'ask', {...c, q: q === 'Go deeper' ? DEEPER : q, said: before, found: found.map(p => p.text)}); return x; }
 const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if (q) body.scrollTo({top: q.offsetTop - 12, behavior: calm ? 'auto' : 'smooth'}); }, 180);
 
 /* ---------- other sheets ---------- */
@@ -797,7 +799,7 @@ const A = {
     b.textContent = 'Stop';
     say(allText($('#rc').v), reset);
   },
-  explainLink() { LENS.explainLink(); }, deeper(b) { toggle(b, body); grow(); setTimeout(() => reveal(b, body), 190); }, point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
+  explainLink() { LENS.explainLink(); }, deeper: () => askQ('Go deeper'), point(b) { if (toggle(b, body)) LEARN.opened(b.dataset.id); grow(); setTimeout(() => reveal(b, body), 190); }, box(b) { openBox(b); grow(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
   async contrast(button) {
     const k = KEPT.find(x => x.id === button.dataset.id);

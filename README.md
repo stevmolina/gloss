@@ -6,7 +6,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **An account is optional.** Sign in, and your books, place, bookmarks, highlights, notes, answers and look are the same on every device. They are then also stored on the server you signed in to.
 - **The companion** gets only the passage you ask about, the text just before it, and short summaries of chapters you've read. It is told not to reveal what comes later.
 - **Connect and Ask** first search what you've read on the device, then send the best few passages, so every source can be opened.
-- **General first.** Every answer opens as one sentence, with a small picture when it helps. One tap shows a few short points, and a tap on a point explains it. `docs/DESIGN.md` has the rule.
+- **General first.** Every answer opens as one sentence, a small picture when it helps, and a few short points. A tap on a point explains it. When you have opened them all, you can go deeper. `docs/DESIGN.md` has the rule.
 - **A chapter guide** says what a chapter is about before you read it, and below that what to look for, why it is there, the words to know and one question. It is made only when you tap. For a story it keeps the plot to itself.
 - **The book map** goes from the whole book in one sentence to its few big parts, their chapters, and what each builds on. Chapters ahead of you are only titles until you reveal them.
 - **A word so far** gathers its uses up to your place and says what the author means by it, or who the person is.

@@ -8,13 +8,16 @@ Every answer, guide, map and note goes from the general to the specific.
 
 | Level | What it is | How to get there |
 |---|---|---|
-| **Glance** | One plain sentence, about 20 words at most. One simple picture when it helps. It fits half a phone screen without scrolling, and makes sense alone. | It is what opens |
-| **Outline** | 3 to 5 short points, about 12 words each | One tap on **Go deeper** |
+| **Glance** | One plain sentence, about 20 words at most. One simple picture when it helps. It makes sense alone. | It is what opens |
+| **Outline** | 3 to 5 short points, about 12 words each | It is there too, under the glance |
 | **Detail** | The explanation of one point, the words of the book with a link to them, an example | One tap on that point |
 
+- **No door in front of the general.** The glance and the points show together. Nobody has to tap to see what there is.
 - **Never open on the detail.** Someone who stops after the glance still got the idea.
+- **Look into any point.** Each point opens by itself, in any order, and closes with the same tap.
+- **“Go deeper” is the end of the road.** It appears only after every point was opened, and asks for something new. It never opens what is there already, and it goes once it was used.
 - **Open in place.** What was tapped stays under the finger. Nothing jumps, and no new screen covers the old one.
-- **One tap back up.** The same button closes what it opened. It stays in sight while its content scrolls.
+- **One tap back up.** The same button closes what it opened.
 - **One gesture.** A line with an arrow opens under itself. It works the same in a guide, an answer, the map and a note.
 
 ## Few choices
