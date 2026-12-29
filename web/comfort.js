@@ -1,4 +1,4 @@
-// Reading comfort: the light that follows the system, and the time left in a chapter.
+// Reading comfort: the light that follows the system, the time left in a chapter and the slider for the whole book.
 // Everything chosen here is for this device only and never syncs: older apps refuse values they do not know, and light depends on the device.
 // No imports, so the arithmetic can be tested without a browser. Everything else is handed in by setup().
 
@@ -32,7 +32,20 @@ export const timeText = min => min <= 1 ? 'About a minute left' : `${min} min le
 // Some languages read very differently, so each has its own pace.
 export const language = lang => String(lang || 'en').split(/[-_]/)[0].toLowerCase() || 'en';
 
-export function setup({dev, looks, blocked}) {
+// ---------- the whole book ----------
+// The place at `f` (0 to 1) of the way through sections of these lengths.
+export function spot(lens, f) {
+  let t = Math.min(1, Math.max(0, f)) * lens.reduce((a, n) => a + n, 0), s = 0;
+  while (s < lens.length - 1 && t >= lens[s]) t -= lens[s++];
+  return {s, o: Math.max(0, Math.min(Math.floor(t), lens[s] - 1))};
+}
+// Where chapters start. So many that they would run together are not shown.
+export function ticks(places) {
+  const l = [...new Set(places)].filter(f => f > .004 && f < .996);
+  return l.length > 30 ? [] : l;
+}
+
+export function setup({S, $, dev, esc, looks, blocked, B, frac, chapIx, seen: onScreen, pageOf, jump, moveTo, turn}) {
   let state = {};
   try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -53,7 +66,55 @@ export function setup({dev, looks, blocked}) {
   const spoil = () => { if (seen) seen.spoilt = true; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) spoil(); });
 
+  // ---------- the slider ----------
+  const bar = $('#scrub');
+  let aimed = null, drawn = '';
+  bar.setAttribute('aria-label', 'Place in the book');
+  bar.setAttribute('aria-valuemin', 0);
+  bar.setAttribute('aria-valuemax', 100);
+  bar.innerHTML = '<i></i><span class="ticks" aria-hidden="true"></span><b></b><p class="sl" aria-hidden="true" hidden></p>';
+  const chapter = (b, p) => b.toc[chapIx(b, p.s, p.o)]?.t || (b.toc.length ? 'Start of the book' : b.t);
+  const thumb = f => { $('i', bar).style.width = $('b', bar).style.left = f * 100 + '%'; };
+  function slider() {
+    const b = B();
+    if (!b || aimed) return;
+    const here = {s: S.s, o: S.anchor}, f = frac(b, here), pct = Math.round(f * 100);
+    thumb(f);
+    bar.setAttribute('aria-valuenow', pct);
+    bar.setAttribute('aria-valuetext', `${chapter(b, here)}, ${pct}%`);
+    const key = `${b.id}:${b.toc.length}:${b.lens.length}`;
+    if (key !== drawn) { drawn = key; $('.ticks', bar).innerHTML = ticks(b.toc.map(c => frac(b, c))).map(t => `<u style="left:${t * 100}%"></u>`).join(''); }
+  }
+  // While the finger is down only the thumb and the words move. Nothing is drawn from the book until it lets go.
+  function aim(x) {
+    const b = B(), r = bar.getBoundingClientRect(), f = Math.min(1, Math.max(0, (x - r.left) / r.width));
+    aimed = spot(b.lens, f);
+    thumb(f);
+    const label = $('.sl', bar);
+    label.hidden = false;
+    label.innerHTML = `<b>${esc(chapter(b, aimed))}</b><span>${Math.round(frac(b, aimed) * 100)}%</span>`;
+  }
+  async function release(cancelled) {
+    const to = aimed, b = B();
+    aimed = null;
+    $('.sl', bar).hidden = true;
+    if (to && !cancelled && !(to.s === S.s && onScreen(pageOf(to.o)))) {
+      // Looking ahead stays looking ahead. Otherwise the place moves, with the way back on offer.
+      if (S.ret) await jump({b: b.id, ...to}); else await moveTo(to.s, to.o);
+    }
+    slider();
+  }
+  // Arrows, which is also how VoiceOver moves a slider, turn one page and leave the controls up.
+  bar.addEventListener('keydown', e => {
+    const d = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key];
+    if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    turn(d);
+  });
+
   return {
+    slider, aim, release,
     spoil,
     // He turned on from the page `key`. `chars` counts what was on it.
     turned(key, chars) {

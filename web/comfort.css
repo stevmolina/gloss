@@ -1,3 +1,11 @@
 /* Reading comfort. See web/comfort.js. */
 /* The time left looks like the rest of the footer, and can be tapped. */
 #foot button.ftime{font-weight:400;color:var(--soft);text-align:right}
+/* The slider covers the whole book: a mark where each chapter starts, and the chapter's name above while he drags. */
+#scrub .ticks u{position:absolute;top:19px;width:2px;height:7px;margin-left:-1px;border-radius:1px;background:var(--faint)}
+#scrub .sl{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:10px;box-sizing:border-box;width:max-content;max-width:100%;padding:8px 14px;border-radius:13px;background:var(--slip);box-shadow:0 0 0 1px var(--line),0 8px 24px rgba(var(--shade),.18);font-size:14.5px;pointer-events:none}
+#scrub .sl[hidden]{display:none}
+#scrub .sl b{position:static;width:auto;height:auto;margin:0;border-radius:0;background:none;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#scrub .sl span{color:var(--soft);font-variant-numeric:tabular-nums}
+[data-look=ink] #scrub .sl{border-radius:0}
+[data-look=ink] #scrub .sl b{width:auto;height:auto;margin:0}

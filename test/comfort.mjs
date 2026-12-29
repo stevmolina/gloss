@@ -19,6 +19,9 @@ assert.equal(C.pace([...l, 90000, 90000, 1, 1]), 1200); assert.equal(C.pace(Arra
 for (let i = 0; i < 60; i++) l = C.addTurn(l, 600, 60000); assert.equal(l.length, 40); assert.equal(C.pace(l), 600); ok('one odd turn does not move it, and it stays in a sane range');
 assert.equal(C.minutesLeft(12000, 1000), 12); assert.equal(C.minutesLeft(12400, 1000), 12); assert.equal(C.minutesLeft(10, 1000), 1); assert.equal(C.timeText(1), 'About a minute left'); assert.equal(C.timeText(12), '12 min left'); assert.equal(C.language('ja-JP'), 'ja'); assert.equal(C.language(''), 'en'); ok('whole minutes, one language at a time');
 
+assert.deepEqual(C.spot([100, 50, 50], 0), {s: 0, o: 0}); assert.deepEqual(C.spot([100, 50, 50], .5), {s: 1, o: 0}); assert.deepEqual(C.spot([100, 50, 50], .9), {s: 2, o: 30}); assert.deepEqual(C.spot([100, 50, 50], 1), {s: 2, o: 49}); assert.deepEqual(C.spot([100, 0, 100], .5), {s: 2, o: 0}); assert.deepEqual(C.spot([100], 2), {s: 0, o: 99}); ok('a point on the slider is a place in the book');
+assert.deepEqual(C.ticks([0, .2, .2, .5]), [.2, .5]); assert.deepEqual(C.ticks(Array.from({length: 60}, (_, i) => i / 60)), []); ok('chapter ticks, unless there are too many to tell apart');
+
 // ---------- in a real browser ----------
 const {chromium} = (m => m.default ?? m)(await import(process.env.PW || 'playwright-core')), port = +process.argv[2] || 8910, U = `http://localhost:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-comfort-')), wait = ms => new Promise(r => setTimeout(r, ms));
 const kid = spawn(process.execPath, ['server.mjs'], {env: {...process.env, PORT: port, DATA: dir, AI_KEY: 'none', PASSWORD: 'correct horse battery'}, stdio: ['ignore', 'ignore', 'inherit']});
@@ -77,6 +80,39 @@ try {
   await t.tap('#foot [data-a=units]'); assert.match(await foot(), /\d+ pages? left/); await t.tap('#foot [data-a=units]'); assert.match(await foot(), /min|minute/); await t.tap('#foot [data-a=units]');
   await t.p.reload(); await t.load(); await t.ev(async () => { await A.open({dataset: {id: Object.keys(BOOKS())[0]}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet(); }); await wait(300); assert.match(await foot(), /pages? left/); await t.tap('#foot [data-a=units]'); assert.match(await foot(), /(\d+ min|About a minute) left/); ok('a tap switches between minutes and pages, and both the choice and the pace survive a restart');
   await t.ev(async s => { await goSec(s); go(S.pages - 1, false); }, start); assert.match(await foot(), /Last page/); ok('the last page still says so');
+
+  // ---------- the whole book ----------
+  const s = await device({signed: false}); await s.sample();
+  const toc = await s.ev(() => BOOKS()[S.book].toc), far = toc.filter(c => c.s > 1);
+  await s.ev(async n => { await goSec(n); go(1, false); }, far[1].s); await wait(100);
+  const controls = async () => { await s.p.touchscreen.tap(196, 340); await wait(1100); };
+  await controls();
+  const track = () => s.p.locator('#scrub').boundingBox(), here = () => s.ev(() => ({s: S.s, page: S.page, pos: BOOKS()[S.book].pos})), attr = n => s.p.getAttribute('#scrub', n);
+  const pc = await s.ev(() => parseInt(document.querySelector('#foot span').textContent));
+  assert.equal(await attr('role'), 'slider'); assert.equal(await attr('aria-label'), 'Place in the book'); assert.equal(await attr('aria-valuemax'), '100'); assert.equal(+await attr('aria-valuenow'), pc); assert.match(await attr('aria-valuetext'), new RegExp(`, ${pc}%$`));
+  const spread = await s.p.locator('#scrub .ticks u').count(); assert.ok(spread > 5 && spread <= 30, spread);
+  let r = await track(); assert.ok(Math.abs(await s.ev(() => parseFloat(document.querySelector('#scrub b').style.left)) - pc) <= 1); ok('the slider shows the place in the whole book, with chapter ticks');
+  const before = await here(), y = r.y + r.height / 2;
+  await s.p.mouse.move(r.x + r.width * .2, y); await s.p.mouse.down(); await s.p.mouse.move(r.x + r.width * .8, y, {steps: 6});
+  const label = await s.p.textContent('#scrub .sl'); assert.match(label, /80%/); const want = await s.ev(() => { const b = BOOKS()[S.book], t = b.lens.reduce((a, x) => a + x, 0) * .8; let n = 0, i = 0; while (n + b.lens[i] <= t) n += b.lens[i++]; return b.toc.filter(c => c.s < i || c.s === i && c.o <= t - n).at(-1).t; }); assert.ok(label.includes(want), label + ' / ' + want);
+  assert.deepEqual(await here(), before); assert.equal(await s.p.locator('#scrub .sl').isVisible(), true); ok('dragging names the chapter and the percent, and renders nothing');
+  await s.p.mouse.up(); await s.p.waitForFunction(n => S.s !== n, before.s); await wait(300);
+  assert.equal(await s.p.locator('#scrub .sl').isVisible(), false); assert.ok(Math.abs(+await attr('aria-valuenow') - 80) <= 1, await attr('aria-valuenow')); assert.equal(await s.p.textContent('#was'), 'Back to where you were'); assert.equal(await s.p.locator('#was').isVisible(), true);
+  await s.tap('#was'); await s.p.waitForFunction(n => S.s === n, before.s); await wait(300); assert.deepEqual((await here()).pos, before.pos); ok('letting go goes there, and one tap comes back');
+  await s.ev(() => S.chrome || 0) || await controls(); r = await track(); const now = await here(), at = +await attr('aria-valuenow');
+  await s.p.focus('#scrub'); await s.p.keyboard.press('ArrowRight'); await wait(200); assert.equal((await here()).page, now.page + 1); await s.p.keyboard.press('ArrowDown'); await wait(200); assert.equal((await here()).page, now.page); assert.equal(await s.ev(() => S.chrome), true); assert.equal(+await attr('aria-valuenow'), at); ok('arrows on the slider turn one page and keep the controls');
+  // A book with part of its text gone says so and stays put.
+  await s.ev(async () => { const b = BOOKS()[S.book]; for (let i = 0; i < b.lens.length; i++) if (i !== S.s) await dbx.put('secs', b.id + '/' + String(i).padStart(5, '0'), undefined); });
+  const still = await here(); await s.p.mouse.click(r.x + r.width * .9, y); await wait(400); assert.match(await s.p.textContent('#toast'), /isn’t on this device/); assert.equal((await here()).s, still.s); assert.equal(+await attr('aria-valuenow'), at); ok('a place whose text is not here says so');
+  // Looking ahead stays looking ahead.
+  const o = await device({signed: false});
+  await o.ev(async () => {
+    const t = 'the river ran past the old mill and into the valley where nobody had gone '.repeat(120) + '\n';
+    const b = {id: 'one', t: 'One chapter', a: '', lang: 'en', toc: [{t: 'The only one', s: 0, o: 0, d: 0}], lens: [t.length], idx: {}, start: 0, added: Date.now()};
+    await dbx.put('secs', 'one/00000', {html: `<p>${t}</p>`, text: t, ids: {}}); BOOKS().one = b; await A.open({dataset: {id: 'one'}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet();
+  });
+  await wait(300); await o.p.touchscreen.tap(196, 340); await wait(1100); const q = await o.p.locator('#scrub').boundingBox();
+  assert.equal(await o.p.locator('#scrub .ticks u').count(), 0); await o.p.mouse.click(q.x + q.width * .5, q.y + q.height / 2); await wait(300); assert.ok(await o.ev(() => S.page > 0)); assert.match(await o.p.getAttribute('#scrub', 'aria-valuetext'), /^The only one, (49|50)%$/); ok('a book of one chapter works the same');
 
   assert.deepEqual(errs, []);
   console.log(`comfort: ${count} checks passed`);

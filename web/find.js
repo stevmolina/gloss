@@ -210,7 +210,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
   const turn = () => { if (S.from && !S.ret && ++S.from.n >= TURNS) drop(); };
 
   return {
-    show, origin, went, turn,
+    show, origin, went, turn, to: moveTo,
     // The book is closed, gone, or belongs to another account.
     forget() { token++; clearTimeout(timer); F = null; drop(); },
     KINDS: {toc},
