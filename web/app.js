@@ -560,7 +560,10 @@ async function speakS() {
   mark('say', []);
   follow2();
   if (!play.audio || !play.abort) return speakDevice(current);
-  const chunk = narrationChunk(play.i, list);
+  const saved = play.saved;
+  play.saved = null;
+  const reuse = saved && saved.section === S.s && saved.voice === S.voice && saved.i === play.i;
+  const chunk = reuse ? saved.chunk : narrationChunk(play.i, list);
   if (!chunk) return speakDevice(current);
   const section = S.s, book = S.book;
   const active = () => current === tok && play.on && S.s === section && S.book === book;
@@ -569,13 +572,15 @@ async function speakS() {
   const loading = setTimeout(() => {
     if (active()) toast('Preparing narration…');
   }, 1400);
-  const buffer = await (waiting?.first === chunk.first ? waiting.result : prepareNarration(play, chunk));
+  const buffer = reuse ? saved.buffer : await (waiting?.first === chunk.first ? waiting.result : prepareNarration(play, chunk));
   clearTimeout(loading);
   if (!active()) return;
   if (!buffer || play.audio.state !== 'running') return speakDevice(current);
 
   const source = play.audio.createBufferSource();
-  const rate = S.rate, started = play.audio.currentTime;
+  const rate = S.rate, offsetSeconds = reuse ? saved.offset : 0;
+  const started = play.audio.currentTime - offsetSeconds / rate;
+  play.clip = {chunk, buffer, section, voice:S.voice, rate, started};
   source.buffer = buffer;
   source.playbackRate.value = rate;
   source.connect(play.audio.destination);
@@ -585,10 +590,12 @@ async function speakS() {
     source.disconnect();
     if (!active()) return;
     play.source = null;
+    play.clip = null;
     play.i = chunk.last + 1;
     speakS();
   };
-  try { source.start(); } catch {
+  try { source.start(0, offsetSeconds); } catch {
+    play.clip = null;
     source.onended = null;
     source.disconnect();
     play.source = null;
@@ -619,6 +626,10 @@ function cancelNarration(play) {
   play.prefetch = null;
   cancelAnimationFrame(play.frame);
   if (play.source) {
+    const clip = play.clip;
+    const offset = (play.audio.currentTime - clip.started) * clip.rate;
+    if (offset < clip.buffer.duration) play.saved = {...clip, offset, i:play.i};
+    play.clip = null;
     play.source.onended = null;
     play.source.stop();
     play.source.disconnect();
@@ -822,7 +833,7 @@ const A = {
   size: b => { S.fs = clamp(S.fs + +b.dataset.n, 15, 29); $('input', body).value = S.fs; layout(); saveSet(); }, set: b => { S[b.dataset.k] = +b.dataset.n; const y = body.scrollTop; KINDS.type(); body.scrollTop = y; layout(); saveSet(); },
   type: () => open('type', 'half'), toc: () => open('toc', 'half'), ask: () => open('ask', 'half'), listen, voice() { pause(); const s = sents()[S.play.i]; if (s) light(s.a, s.z); open('ask', 'half', {voice: 1}); }, mic: b => { const f = b.closest('[data-f=own]') || S.rec?.target; startRec(f || undefined); }, onward() { closeSheet(); setTimeout(() => { if (S.play) resume(); }, 320); },
   chap(b) { const c = B().toc[+b.dataset.n]; stop(); jump({b: S.book, s: c.s, o: c.o}, false); }, bmark(b) { const k = B().marks[+b.dataset.n]; jump({b: S.book, s: k.s, o: k.o}, false); },
-  pp: () => S.play.on ? pause() : resume(), rew() { const p = S.play; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
+  pp: () => S.play.on ? pause() : resume(), rew() { const p = S.play; cancelNarration(p); p.saved = null; p.i = Math.max(0, p.i - 1); p.on ? resume() : follow2(); }, rate: b => { const r = [1, 1.2, 1.5, 1.8, .8]; S.rate = r[(r.indexOf(S.rate) + 1) % 5]; b.textContent = S.rate + '×'; saveSet(); if (S.play.on) resume(); }, stop,
   mark() { const b = B(), l = b.marks ??= [], i = l.findIndex(k => k.s === S.s && seen(pageOf(k.o))), k = i >= 0 ? l.splice(i, 1)[0] : {s: S.s, o: S.anchor, t: text.slice(S.anchor, S.anchor + 60).replace(/\s+\S*$/, '').replace(/\n/g, ' ')}; if (i < 0) l.push(k); saveBook(b, 'mark', `${b.id}/${k.s}.${k.o}`, i < 0 ? {} : {del: 1}); foot(); },
   item(b) { if (!WIDE) return open('item', 'half', b.dataset.id); S.item = b.dataset.id; const y = $('#kept').scrollTop; kept(); $('#kept').scrollTop = y; }, toitem(b) { const k = KEPT.find(x => x.id === b.dataset.id); S.ret = null; openBook(k.b, null, {at: {s: k.s, o: k.a}, f() { light(k.a, k.z); S.lens = null; open('pass', 'compact'); }}); }, async rmitem(b) { await unkeep(KEPT.find(x => x.id === b.dataset.id)); closeSheet(); kept(); },
   out: () => open('out', 'full'), async copy(b) { await navigator.clipboard.writeText(md()); b.textContent = 'Copied'; }, async share() { const f = new File([md()], 'gloss-notes.md', {type: 'text/markdown'}); try { await navigator.share(navigator.canShare?.({files: [f]}) ? {files: [f]} : {text: md()}); } catch {} }, save() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md()], {type: 'text/markdown'})); a.download = 'gloss-notes.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
