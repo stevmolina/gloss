@@ -20,3 +20,17 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') { const c = () => caches.match('/', {cacheName: V}); e.respondWith((async () => { return (await c()) || fetch(e.request); })()); return; }
   e.respondWith(caches.match(e.request, {cacheName: V}).then(r => r || fetch(e.request).then(x => { if (x.ok && /^\/(a|f|icons|samples)\//.test(u.pathname)) { const y = x.clone(); caches.open(V).then(c => c.put(e.request, y)); } return x; })));
 });
+
+// Cache only the static model assets. No passage, recording or account data.
+let preparing;
+self.addEventListener('message', event => {
+  if (event.data !== 'prepare-offline-voice') return;
+  preparing ??= (async () => {
+    const cache = await caches.open('voice-v1');
+    for (const file of __VOICE_FILES__) {
+      const url = '/voice/v1/' + file;
+      if (!await cache.match(url)) await cache.add(url);
+    }
+  })().finally(() => { preparing = null; });
+  event.waitUntil(preparing.catch(() => {}));
+});

@@ -1,3 +1,4 @@
+import {prepareOfflineVoice} from './local-speech.js';
 import {unlockNarration, narrationBuffer} from './narration.js';
 import {organize,practiceCards,clearFilters} from './focus.js';
 import {network,graphHtml,searchGraph,markdown} from './graph.js';
@@ -20,7 +21,7 @@ const LOOKS = {clear:{n:'Clear',d:'White and quiet',f:[3,1,2],t:[['paper','Light
 const LANGS = {en:'English',es:'Spanish',pt:'Portuguese',fr:'French',de:'German',it:'Italian',nl:'Dutch',pl:'Polish',sv:'Swedish',tr:'Turkish',ru:'Russian',uk:'Ukrainian',ar:'Arabic',hi:'Hindi',zh:'Chinese',ja:'Japanese',ko:'Korean'};
 const SAMPLES = [{art:'time',f:'time-machine',t:'The Time Machine',a:'H. G. Wells',d:'A Victorian inventor travels to the year 802,701 and slowly works out what became of us. Short, strange and easy to love.'},{art:'med',f:'meditations',t:'Meditations',a:'Marcus Aurelius',d:'A Roman emperor’s private notes to himself on staying calm, being useful and not minding other people. The English is old, so this is a good one to ask about.'},{art:'frank',f:'frankenstein',t:'Frankenstein',a:'Mary Shelley',d:'A young scientist makes a living being and abandons it. Everything after is about who is to blame.'}];
 const S = {view:'lib', look:'clear', theme:'paper', openIn:0, fs:19, face:0, lh:1, rate:1, pauseEnd:1, lang:'', mine:0, voice:'', book:null, s:0, page:0, pages:1, anchor:0, sel:null, lens:null, kind:null, snap:null, play:null, ret:null, kb:0, tall:0};
-const SAVE = ['look','theme','openIn','fs','face','lh','rate','pauseEnd','lang','mine','voice']; const promptKeys = () => Object.keys(S).filter(isPrompt), pick = l => Object.fromEntries(l.map(k => [k, S[k]]));
+const SAVE = ['look','theme','openIn','fs','face','lh','rate','pauseEnd','lang','mine','voice','voiceChosen']; const promptKeys = () => Object.keys(S).filter(isPrompt), pick = l => Object.fromEntries(l.map(k => [k, S[k]]));
 const setRows = () => [['kv', 'set', pick(SAVE)], ['kv', 'prompts', pick(promptKeys())]]; // Prompts have a row of their own: an older version in another tab writes the first one again without them.
 // These settings are the same on every device. Text size, voice and how answers open fit one screen, so they stay with it.
 const SHARED = ['look','theme','face','lh','rate','pauseEnd','lang','mine'], was = {}, noted = () => SHARED.forEach(k => was[k] = S[k]), saveSet = () => { const d = SHARED.filter(k => S[k] !== was[k]); noted(); return db.many([...setRows(), ...d.flatMap(k => sync.row('set', k))]); };
@@ -291,7 +292,7 @@ const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
 const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book'};
-function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -432,7 +433,7 @@ const themes = () => S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => `
 const voices = () => window.speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
 async function streamInto(el, key, task, p, fmt = rich) { function complete(value) {
     el.innerHTML = fmt(value);
-    if (task === 'recap' && synth && value.trim()) {
+    if (task === 'recap' && (synth || window.AudioContext || window.webkitAudioContext) && value.trim()) {
       el.insertAdjacentHTML('afterend','<button class="next" data-a="hear">Listen to recap</button>');
     }
     grow();
@@ -510,7 +511,7 @@ const KINDS = {
   },
   own() { put('', `<h3>In your own words</h3><p class="muted" style="margin-bottom:12px">Explain what you just read as if to a friend. You’ll hear what you got and what’s missing.</p><form data-f="own"><textarea name="q" rows="5" aria-label="Your explanation" placeholder="It’s about…"></textarea><div class="row-a"><button type="button" class="quiet" data-a="mic">${I(IC.mic, ' class="sm"')}Say it</button><button class="btn">Check it</button></div></form><div id="ow"></div>`); },
   ask(a) { S.sel || S.play || dark(); put('', `<div id="out">${wait()}</div>`); thread().then(t => { S.t = t; if (S.kind === 'ask') { askView(t); if (a?.voice) startRec(); } }); },
-  type() { const o = (k, l, v) => `<div class="seg">${l.map((n, i) => `<button data-a="set" data-k="${k}" data-n="${i}" aria-pressed="${v === i}"${k === 'face' ? ` style="font-family:${FACES[L_().f[i]][1].replace(/'/g, '&#39;')}"` : ''}>${n[0]}</button>`).join('')}</div>`, vs = voices(), sel = (l, c, op) => `<label class="li"><span><b>${l}</b></span><select data-c="${c}">${op}</select></label>`; put('', `<button class="li go" style="border:0;margin:-6px 0 8px" data-a="look"><span><b>Look</b></span><i>${L_().n}${chev}</i></button>${themes()}<div class="rng"><button data-a="size" data-n="-1" style="font-size:16px" aria-label="Smaller text">A</button><input type="range" min="15" max="29" value="${S.fs}" aria-label="Text size"><button data-a="size" data-n="1" style="font-size:26px" aria-label="Larger text">A</button></div>${o('face', L_().f.map(i => FACES[i]), S.face)}<p class="lbl">Line spacing</p>${o('lh', LHS, S.lh)}<p class="lbl">Open answers in</p>${WIDE ? `<div class="seg">${[[0, 'Panel'], [2, 'Full screen']].map(([i, n]) => `<button data-a="set" data-k="openIn" data-n="${i}" aria-pressed="${(S.openIn === 2) === (i === 2)}">${n}</button>`).join('')}</div>` : o('openIn', [['Sheet'], ['Tall sheet'], ['Full screen']], S.openIn)}<p class="lbl">Pause at the end of a chapter</p>${o('pauseEnd', [['No'], ['Yes']], S.pauseEnd)}${sel('My language', 'lang', Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join(''))}${S.lang !== 'en' ? `<p class="lbl" style="margin-top:14px">Explain things in</p>${o('mine', [['English'], [LANGS[S.lang]]], S.mine)}` : ''}${`<button class="li" data-a="prompts"><span><b>Saved prompts</b></span>${chev}</button>`}${sel('Reading voice', 'voice', '<option value="">Automatic</option>' + `<option value="device"${S.voice === 'device' ? ' selected' : ''}>Device voice</option>` + (/^(en|es)(-|$)/i.test(B()?.lang || 'en') || S.voice === 'kokoro' ? `<option value="kokoro"${S.voice === 'kokoro' ? ' selected' : ''}>Kokoro (English and Spanish)</option>` : '') + vs.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === S.voice ? ' selected' : ''}>${esc(v.name.replace(/\s*\(.*/, ''))}</option>`).join(''))}${!__APP__ && /^(en|es)(-|$)/i.test(B()?.lang || 'en') ? '<p class="muted">Kokoro downloads about 125 MB on first use, including when Automatic switches to it.</p>' : ''}${Who.user?.owner ? '<p class="muted">Automatic sends short passages to Gemini when connected.</p>' : ''}`); $('input', body).oninput = e => { S.fs = +e.target.value; layout(); saveSet(); }; },
+  type() { const o = (k, l, v) => `<div class="seg">${l.map((n, i) => `<button data-a="set" data-k="${k}" data-n="${i}" aria-pressed="${v === i}"${k === 'face' ? ` style="font-family:${FACES[L_().f[i]][1].replace(/'/g, '&#39;')}"` : ''}>${n[0]}</button>`).join('')}</div>`, vs = voices(), sel = (l, c, op) => `<label class="li"><span><b>${l}</b></span><select data-c="${c}">${op}</select></label>`; put('', `<button class="li go" style="border:0;margin:-6px 0 8px" data-a="look"><span><b>Look</b></span><i>${L_().n}${chev}</i></button>${themes()}<div class="rng"><button data-a="size" data-n="-1" style="font-size:16px" aria-label="Smaller text">A</button><input type="range" min="15" max="29" value="${S.fs}" aria-label="Text size"><button data-a="size" data-n="1" style="font-size:26px" aria-label="Larger text">A</button></div>${o('face', L_().f.map(i => FACES[i]), S.face)}<p class="lbl">Line spacing</p>${o('lh', LHS, S.lh)}<p class="lbl">Open answers in</p>${WIDE ? `<div class="seg">${[[0, 'Panel'], [2, 'Full screen']].map(([i, n]) => `<button data-a="set" data-k="openIn" data-n="${i}" aria-pressed="${(S.openIn === 2) === (i === 2)}">${n}</button>`).join('')}</div>` : o('openIn', [['Sheet'], ['Tall sheet'], ['Full screen']], S.openIn)}<p class="lbl">Pause at the end of a chapter</p>${o('pauseEnd', [['No'], ['Yes']], S.pauseEnd)}${sel('My language', 'lang', Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join(''))}${S.lang !== 'en' ? `<p class="lbl" style="margin-top:14px">Explain things in</p>${o('mine', [['English'], [LANGS[S.lang]]], S.mine)}` : ''}${`<button class="li" data-a="prompts"><span><b>Saved prompts</b></span>${chev}</button>`}${sel('Reading voice', 'voice', '<option value="">Automatic</option>' + `<option value="device"${S.voice === 'device' ? ' selected' : ''}>Device voice</option>` + (/^(en|es)(-|$)/i.test(B()?.lang || 'en') || S.voice === 'kokoro' ? `<option value="kokoro"${S.voice === 'kokoro' ? ' selected' : ''}>Kokoro (English and Spanish)</option>` : '') + vs.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === S.voice ? ' selected' : ''}>${esc(v.name.replace(/\s*\(.*/, ''))}</option>`).join(''))}${!__APP__ && /^(en|es)(-|$)/i.test(B()?.lang || 'en') ? '<p class="muted">Automatic prepares English and Spanish offline voices during playback (about 130 MB).</p>' : ''}${Who.user?.owner ? '<p class="muted">Automatic sends short passages to Gemini when connected.</p>' : ''}`); $('input', body).oninput = e => { S.fs = +e.target.value; layout(); saveSet(); }; },
   look() { put('', `<div class="lks">${Object.entries(LOOKS).map(([k, l]) => { const t = l.t.find(x => x[0] === S.theme) || l.t[/dusk|night/.test(S.theme) ? l.t.length - 1 : 0], f = FACES[l.f[0]][1].replace(/'/g, '&#39;'); return `<button data-a="setlook" data-k="${k}" aria-pressed="${S.look === k}"><span class="lk" style="background:${t[2]};color:${t[3]};font-family:${f}">Read it, then <i style="background:${k === 'ink' ? t[3] : l.mk};color:${k === 'ink' ? t[2] : '#1d1d1f'}">understand</i> it<u style="background:${k === 'ink' ? '#0a0a0a' : t[0] === 'night' ? '#24272b' : l.sh[0]}"></u></span><b>${l.n}</b><small>${l.d}</small></button>`; }).join('')}</div>${themes()}`); },
   toc() { const b = B(), cur = chapIx(b, S.s, S.anchor), m = b.marks || []; put('', `<h3>${esc(b.t)}</h3><button class="next" data-a="study">Quiz or flashcards${chev}</button><button class="next" style="border:0" data-a="recapnow">What’s happened so far${chev}</button><button class="next" data-a="map">Book map${chev}</button>${m.map((k, i) => `<button class="li" data-a="bmark" data-n="${i}"><span><b>Bookmark</b><small class="serif">${esc(k.t)}…</small></span><i>${Math.round(frac(b, k) * 100)}%</i></button>`).join('')}${b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(c.d, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span><i>${Math.round(frac(b, c) * 100)}%</i></button>${LEARN.bulb(b, i)}</div>`).join('')}`); setTimeout(() => { const e = $('.li.sel', body); if (e && S.kind === 'toc') body.scrollTop = e.offsetTop - body.offsetTop + e.offsetHeight < body.clientHeight - 24 ? 0 : Math.max(0, e.offsetTop - body.offsetTop - Math.round(body.clientHeight * .35)); }, 60); },
   note(a) { put('', `<h3>Note</h3><p class="say serif">${esc(a.t)}</p><div class="actions"><button class="quiet wide" data-a="tonote">Go to it in the book</button></div>`); },
@@ -532,7 +533,7 @@ const md = () => markdown(KEPT.filter(k => S.scope === 'all' || k.b === S.scope)
 /* ---------- listening ---------- */
 const synth = window.speechSynthesis; let lock, tok = 0; synth?.getVoices(); if (synth) synth.onvoiceschanged = () => {};
 const voice = () => { const v = voices(); return v.find(x => x.voiceURI === S.voice) || v.find(x => /premium|enhanced|natural|neural/i.test(x.name)) || v.find(x => /google|siri|samantha|daniel/i.test(x.name)) || v.find(x => x.default) || v[0]; };
-function listen() { if (!synth && !window.AudioContext && !window.webkitAudioContext) return toast('This browser can’t read aloud.'); if (!sents().length) return; if (S.play) stop(); chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); const play = S.play; navigator.wakeLock?.request('screen').then(l => S.play === play ? lock = l : l.release()).catch(() => {}); }
+function listen() { hush(); if (!synth && !window.AudioContext && !window.webkitAudioContext) return toast('This browser can’t read aloud.'); if (!sents().length) return; if (S.play) stop(); chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); const play = S.play; navigator.wakeLock?.request('screen').then(l => S.play === play ? lock = l : l.release()).catch(() => {}); }
 function follow2() { const s = sents()[S.play.i]; mark('now', [[s.a, s.z]]); const pg = pageOf(s.a); if (!seen(pg)) go(pg); if (!S.kind) { const D = dev.getBoundingClientRect(), cur = new DOMMatrix(getComputedStyle(lift).transform).m42, bs = rects(s.a, s.z).filter(r => r.left >= D.left && r.left < D.right).map(r => r.bottom - D.top - cur), y = Math.max(0, Math.max(0, ...bs) + 26 - (H - $('#player').offsetHeight)); lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); } }
 function narrationChunk(first, list) {
   const start = list[first];
@@ -601,6 +602,7 @@ async function speakS() {
     play.source = null;
     return speakDevice(current);
   }
+  if (!S.voice && Who.user?.owner) prepareOfflineVoice();
   const next = narrationChunk(chunk.last + 1, list);
   if (next) play.prefetch = {first: next.first, result: prepareNarration(play, next)};
 
@@ -650,7 +652,65 @@ function resume() {
   speakS();
 }
 function stop() { pause(); lock?.release?.().catch?.(() => {}); lock = null; if (S.play && !S.kind) { lift.style.transform = ''; pager.classList.remove('up'); } S.play = null; mark('now', []); mark('say', []); $('#player').classList.add('off'); }
-let saying = 0; function say(t) { if (!synth) return; const u = new SpeechSynthesisUtterance(t.replace(/\[[\d, ]+\]/g, '')), l = S.mine ? S.lang : 'en', v = synth.getVoices().filter(v => v.lang.startsWith(l)); const x = v.find(x => x.voiceURI === S.voice) || v.find(x => /premium|enhanced|natural/i.test(x.name)) || v[0]; if (x) u.voice = x; u.lang = l; saying = 1; u.onend = () => saying = 0; S.u = u; synth.speak(u); } const hush = () => { if (saying) { synth.cancel(); saying = 0; } };
+let saying;
+function hush() {
+  saying?.abort();
+}
+async function say(value, reset = () => {}) {
+  hush();
+  const owner = saying = new AbortController(), signal = owner.signal;
+  const lang = S.mine ? S.lang : 'en', book = S.book, title = B()?.t || '';
+  const audio = !S.voice || S.voice === 'kokoro' ? unlockNarration() : null;
+  const words = value.replace(/\[[\d, ]+\]/g, '');
+  try {
+    let offset = 0;
+    while (offset < words.length) {
+      const rest = words.slice(offset);
+      const cut = rest.length <= 500 ? rest.length : rest.lastIndexOf(' ', 500);
+      const text = rest.slice(0, cut > 0 ? cut : 500);
+      const buffer = audio && await narrationBuffer(audio, {
+        book, mode:S.voice === 'kokoro' ? 'kokoro' : 'auto', cloud:!!Who.user?.owner,
+        text, lang, title, before:words.slice(Math.max(0, offset - 320), offset)
+      }, signal);
+      if (signal.aborted) return;
+      if (!buffer || audio.state !== 'running') {
+        if (!synth) throw Error('No voice');
+        const u = new SpeechSynthesisUtterance(rest);
+        const voices = synth.getVoices().filter(v => v.lang.startsWith(lang));
+        const selected = voices.find(v => v.voiceURI === S.voice) || voices.find(v => /premium|enhanced|natural/i.test(v.name)) || voices[0];
+        if (selected) u.voice = selected;
+        u.lang = lang;
+        await new Promise((resolve, reject) => {
+          u.onend = resolve;
+          u.onerror = reject;
+          signal.addEventListener('abort', () => { synth.cancel(); resolve(); }, {once:true});
+          synth.speak(u);
+        });
+        return;
+      }
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      await new Promise(resolve => {
+        const stop = () => { source.stop(); resolve(); };
+        signal.addEventListener('abort', stop, {once:true});
+        source.onended = () => {
+          signal.removeEventListener('abort', stop);
+          source.disconnect();
+          resolve();
+        };
+        source.start();
+      });
+      if (signal.aborted) return;
+      offset += text.length;
+    }
+  } catch {
+    if (!signal.aborted) toast('Couldn’t play this voice');
+  } finally {
+    if (saying === owner) saying = null;
+    reset();
+  }
+}
 function dropRec() { S.rec?.cancel?.(); S.rec = null; }
 async function startRec(target) { if (!Who.user?.owner && K.on) return toast("Type your question to use ChatGPT."); hush(); if (S.rec) return stopRec(); if (!navigator.mediaDevices || !window.MediaRecorder) return toast('This browser can’t record. You can type instead.'); if (!K.on) return open('locked', 'half'); const box = target || $('.askf', body);
   const [a, z] = S.sel || [firstOn(S.page), endOfPage()];
@@ -728,15 +788,8 @@ const A = {
     const reset = () => { b.textContent = 'Listen to recap'; };
     if (saying) { hush(); reset(); return; }
     if (S.play?.on) pause();
-    say($('#rc').innerText);
-    const utterance = S.u;
     b.textContent = 'Stop listening';
-    utterance.onend = () => { if (utterance === S.u) { saying = 0; reset(); } };
-    utterance.onerror = () => {
-      if (utterance !== S.u || !saying) return;
-      saying = 0; reset();
-      if (b.isConnected) toast('Couldn’t play this voice');
-    };
+    say($('#rc').innerText, reset);
   },
   explainLink() { LENS.explainLink(); },
   nearby(b) { const x = S.nearby[+b.dataset.n]; if (BOOKS[x.b]) jump({b:x.b,s:x.s,o:x.a,z:x.z}); },
@@ -850,7 +903,7 @@ const locked = () => N ? '<p class="say">Connect ChatGPT to use your own plan. N
 const FORMS = {ask(f) { const i = f.elements.q, q = i.value; i.value = ''; i.blur(); askQ(q); }, async own(f) { const q = f.elements.q.value.trim(); if (!q) return; document.activeElement?.blur(); const el = $('#ow'), b = B(); el.innerHTML = '<div class="gap"></div>' + wait(); grow(); try { const t = await readText(); await call('check', {title: b.t, author: b.a, chapter: chap(b, S.s, S.anchor), text: t, q, answerLang: answerLang()}, s => { if (el.isConnected) { el.innerHTML = '<div class="gap"></div>' + rich(s); grow(); } }); } catch (e) { el.innerHTML = '<div class="gap"></div>' + fail(e, 'x'); } setTimeout(() => el.scrollIntoView?.({behavior: 'smooth', block: 'nearest'}), 200); },
 };
 Object.assign(FORMS, ME.FORMS, LEARN.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
-const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } }, voice(v) { S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, async note(v, e) { const k = KEPT.find(x => x.id === e.dataset.id); if (!k) return; k.note = v.trim(); const i = WIDE && S.view === 'kept' && $('.item.sel'); if (i) { $(':scope>b', i)?.remove(); if (k.note) $('q', i).insertAdjacentHTML('afterend', `<b>${esc(k.note)}</b>`); } await putKept(k); }};
+const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } }, voice(v) { S.voiceChosen = true; S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, async note(v, e) { const k = KEPT.find(x => x.id === e.dataset.id); if (!k) return; k.note = v.trim(); const i = WIDE && S.view === 'kept' && $('.item.sel'); if (i) { $(':scope>b', i)?.remove(); if (k.note) $('q', i).insertAdjacentHTML('afterend', `<b>${esc(k.note)}</b>`); } await putKept(k); }};
 dev.addEventListener('change', e => CH[e.target.dataset.c]?.(e.target.value, e.target)); dev.addEventListener('input', e => { if (e.target.dataset.c === 'note') CH.note(e.target.value, e.target); if (e.target.closest('.askf')) e.target.closest('.askf').classList.toggle('has', !!e.target.value.trim()); });
 async function fade(f) { const r = $('#reader'); if (!calm) await r.animate([{opacity: 1}, {opacity: 0}], {duration: 130, fill: 'forwards'}).finished; await f(); r.getAnimations().forEach(a => a.cancel()); if (!calm) r.animate([{opacity: 0}, {opacity: 1}], {duration: 210}); }
 dev.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, e); }); dev.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,pre')) e.preventDefault(); });
@@ -923,7 +976,11 @@ $('#top').innerHTML = `<button class="ic" data-a="leave" aria-label="Library">${
 $('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one sentence">${I(IC.rew)}</button><button class="pb" id="pp" data-a="pp"></button><button class="pb" data-a="rate" aria-label="Speed">1×</button><button class="pb" data-a="stop">Done</button><button class="pb ask" data-a="voice">${I(IC.mic)}Ask</button>`;
 (async () => {
   const q = new URLSearchParams(location.search), si = q.get('signin'); if (q.has('signedin')) sync.stay(); if (location.search) history.replaceState(null, '', '/');
-  try { const [set, own, bs, ks, h] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted')]); Object.assign(S, set, own); S.fresh = !set; BOOKS = Object.fromEntries(bs.map(b => [b.id, b])); KEPT = ks; S.hinted = h || 0; if (!set && matchMedia('(prefers-color-scheme:dark)').matches) S.theme = 'night'; } catch { toast('This browser is blocking storage, so books can’t be saved. Private windows do this.'); }
+  try { const [set, own, bs, ks, h] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted')]); Object.assign(S, set, own);
+    // The old picker could only choose system voices. Keep the old setting on
+    // disk until the reader chooses a voice or saves new preferences.
+    if (!set?.voiceChosen && !['device','kokoro'].includes(S.voice)) S.voice = '';
+    S.fresh = !set; BOOKS = Object.fromEntries(bs.map(b => [b.id, b])); KEPT = ks; S.hinted = h || 0; if (!set && matchMedia('(prefers-color-scheme:dark)').matches) S.theme = 'night'; } catch { toast('This browser is blocking storage, so books can’t be saved. Private windows do this.'); }
   if (!S.lang) { const l = (navigator.languages || ['en']).map(x => x.slice(0, 2)).find(x => x !== 'en' && LANGS[x]); S.lang = l || 'es'; } $('[data-a=rate]').textContent = S.rate + '×'; look(LOOKS[S.look] ? S.look : 'clear', S.theme); noted(); view('lib'); size();
   // A signed-in reader can have the resume prompt open when the book font arrives.
   // Refresh the count without moving a selection behind an action sheet.

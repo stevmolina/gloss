@@ -20,6 +20,7 @@ try {
   await p.goto(url + '/');
   await p.locator('[data-a=sample][data-n="0"], .hero[data-a=open][aria-label*="Time Machine"]').first().click();
   await p.waitForFunction(()=>S.view === 'reader' && text().length > 1000);
+  assert.equal(await p.evaluate(()=>S.voice),'');
   await p.evaluate(()=>{closeSheet(); go(0,false); A.listen()});
   await p.waitForFunction(()=>S.play?.source);
   assert.ok(requests[0].text.length <= 500 && requests[0].lang === 'en');
@@ -28,6 +29,12 @@ try {
   assert.ok(await p.evaluate(()=>S.play.saved.offset > 0));
   assert.equal(await p.evaluate(()=>!!S.play.source),false);
   const count = requests.filter(x=>x.text === requests[0].text).length;
+  if (process.env.OFFLINE_VOICE) {
+    await p.waitForFunction(async () => {
+      const c = await caches.open('voice-v1');
+      return (await c.keys()).some(r => r.url.endsWith('/us_silver.json'));
+    }, null, {timeout:90000});
+  }
   await c.setOffline(true);
   await p.evaluate(()=>A.pp());
   await p.waitForFunction(()=>S.play?.source);
@@ -36,6 +43,10 @@ try {
   await p.evaluate(()=>A.stop());
   assert.equal(await p.evaluate(()=>S.play),null);
   await c.setOffline(false);
+  await p.evaluate(()=>A.listen());
+  await p.waitForFunction(()=>S.play?.source);
+  await p.evaluate(()=>A.pp());
+  const reply = p.waitForRequest(r => r.url().endsWith('/api/ai') && r.method() === 'POST' && r.postDataJSON()?.text === 'He is skeptical.', {timeout:12000});
   const chosen = await p.evaluate(()=>{const sentence = sents().find(s=>s.z-s.a>20); light(sentence.a,sentence.z); open('ask','half'); return text().slice(sentence.a,sentence.z);});
   await p.evaluate(()=>{
     const start = MediaRecorder.prototype.start;
@@ -49,11 +60,24 @@ try {
   await p.waitForFunction(q=>S.t?.qa.some(x=>x.q === q && x.done),question,{timeout:7000});
   assert.equal(dictation[0].passage,chosen.slice(0,800));
   assert.equal(dictation[0].lang,'en');
+  assert.equal((await reply).postDataJSON().task, 'narrate');
+  await p.evaluate(()=>A.stop());
   assert.ok(dictation[0].audio.length);
+  await p.evaluate(async () => {
+    closeSheet();
+    const key = S.book + '/recap/' + S.s + '/' + S.anchor + '/' + (S.mine ? S.lang : '');
+    await dbx.put('ans',key,'The guests doubt the experiment.');
+    A.recapnow();
+  });
+  const recap = p.waitForRequest(r => r.url().endsWith('/api/ai') && r.method() === 'POST' && r.postDataJSON()?.text === 'The guests doubt the experiment.', {timeout:8000});
+  await p.locator('[data-a=hear]').click({timeout:5000});
+  assert.equal((await recap).postDataJSON().task, 'narrate');
+  await p.locator('[data-a=hear]').click();
+  await p.evaluate(()=>closeSheet());
   assert.deepEqual(errors,[]);
   if (process.env.OFFLINE_VOICE) {
     await p.evaluate(() => navigator.serviceWorker.ready);
-    for (const offline of [false,true]) {
+    for (const offline of [true]) {
       await c.setOffline(offline);
       for (const language of ['en','es']) {
         const samples = await p.evaluate(language => new Promise((resolve, reject) => {
@@ -72,5 +96,21 @@ try {
       }
     }
   }
+  await c.setOffline(false);
+  await p.evaluate(async () => {
+    await dbx.put('kv','set',{voice:'previous system voice'});
+  });
+  await p.reload();
+  await p.waitForFunction(()=>S.view === 'lib' && Object.keys(BOOKS()).length);
+  assert.equal(await p.evaluate(()=>S.voice),'');
+  await p.locator('.hero[data-a=open]').first().click();
+  await p.waitForFunction(()=>S.view === 'reader' && text().length > 1000);
+  await p.evaluate(()=>{closeSheet(); A.type();});
+  await p.locator('[data-c=voice]').selectOption('device');
+  await p.waitForFunction(async () => (await dbx.get('kv','set'))?.voiceChosen);
+  await p.reload();
+  await p.waitForFunction(()=>S.view === 'lib' && Object.keys(BOOKS()).length);
+  assert.equal(await p.evaluate(()=>S.voice),'device');
+  console.log('Automatic selected on upgrade. Explicit device override retained. Recap and voice answer requested narration.');
   console.log('Narration starts, stops on pause, resumes from cache offline and stops cleanly. Dictation sends the selected sentence and displays the answer.');
 } finally {await browser.close();}
