@@ -6,7 +6,7 @@ import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 import {plan} from './plan.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
-import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js';
+import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js'; import {setup as importer} from './import.js';
 const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
 if (N) await plan.run('status').catch(() => {});
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -208,7 +208,7 @@ function showGraph(key, start = 0) {
 function kept() {
   const toolbar = '<div class="gTools"><button class="quiet" data-a="' +
     (graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
-    '</button>' + (KEPT.length ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+    '</button>' + (KEPT.length ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button><button class="quiet" data-a="importOpen">'+I(IC.plus)+'Import</button>' : '') + '</div>';
   if (graphState) {
     graph = network(KEPT,BOOKS);
     $('#kept').innerHTML = '<h1>Knowledge graph</h1>'+toolbar+graphHtml(graph,graphState,BOOKS);
@@ -218,7 +218,7 @@ function kept() {
   }
   const el = $('#kept');
   if (!KEPT.length) {
-    el.innerHTML = `<h1>Kept</h1>${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
+    el.innerHTML = `<h1>Kept</h1>${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p><button class="btn" data-a="importOpen" style="margin-top:22px">Bring in highlights</button>`;
     return;
   }
   el.innerHTML = `<h1>Kept</h1>${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
@@ -281,15 +281,15 @@ async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)
 
 /* ---------- sheet ---------- */
 const px = n => parseFloat(getComputedStyle(dev).getPropertyValue(n)) || 0, st = () => px('--st'), sb = () => px('--sb');
-const EXP = ['guide', 'map', 'term', 'library', 'prompts', 'pass', 'recap', 'toc', 'quiz', 'review', 'makeCard', 'out', 'ask', 'end', 'type', 'item', 'note', 'own'], big = () => S.snap === 'screen', gh = () => side() ? st() + 46 : big() ? st() + 50 : S.snap !== 'compact' && EXP.includes(S.kind) ? 44 : 24;
+const EXP = ['import', 'guide', 'map', 'term', 'library', 'prompts', 'pass', 'recap', 'toc', 'quiz', 'review', 'makeCard', 'out', 'ask', 'end', 'type', 'item', 'note', 'own'], big = () => S.snap === 'screen', gh = () => side() ? st() + 46 : big() ? st() + 50 : S.snap !== 'compact' && EXP.includes(S.kind) ? 44 : 24;
 const natural = () => { const h = body.style.height, y = body.scrollTop; body.style.height = 'auto'; const n = body.scrollHeight; body.style.height = h; body.scrollTop = y; return gh() + head.offsetHeight + n; };
 const passH = () => { const r = onPage(); return r.length ? Math.max(...r.map(x => x.bottom)) - Math.min(...r.map(x => x.top)) : 0; };
 // He can leave the sheet at any height. S.tall is that height as a share of the screen; from FULL up it becomes a page of its own.
 const FULL = .9, TALLEST = .88;
 const vis = s => s === 'screen' || WIDE && s !== 'compact' ? H : s === 'full' ? S.tall ? Math.max(H * S.tall, vis('half')) : (S.kind === 'pass' ? Math.min(S.openIn === 1 ? H : Math.max(natural(), vis('half')), clamp(H - st() - 102 - passH(), H * .6, H * .82)) : clamp(natural(), H * .3, H - st() - 24)) : s === 'half' ? (S.kind === 'pass' ? clamp(natural(), H * .36, H * (H < 500 ? .8 : H < 760 ? .64 : .58)) : clamp(natural(), Math.min(H * .3, 230), H * .74)) : Math.min(H * .5, 24 + head.offsetHeight + sb() + (S.kind === 'pass' ? 6 : 14));
 const stops = () => { const o = []; if (S.kind === 'pass' || S.kind === 'resume') o.push('compact'); o.push('half'); const h = vis('half'); if (S.kind !== 'resume' && !WIDE && (S.tall || vis('full') > h + 30)) o.push('full'); if (EXP.includes(S.kind)) o.push('screen'); return o; };
-const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', prompts: 'Saved prompts', add: 'Add a book'};
-function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
+const NAMES = {pass: 'About this passage', type: 'Reading settings', look: 'Look', toc: 'Contents', ask: 'Ask about the book', resume: 'Welcome back', end: 'End of chapter', quiz: 'Check yourself', review: 'Review', makeCard: 'Review tomorrow', study: 'Quiz or flashcards', own: 'In your own words', out: 'Export', item: 'Kept passage', note: 'Note', guide: 'About this chapter', map: 'Book map', term: 'In the book so far', library: 'Ask your library', import: 'Bring in highlights', prompts: 'Saved prompts', add: 'Add a book'};
+function open(kind, snap, arg) { if (!K.on && ['ask','quiz','recap','resume'].includes(kind)) kind = 'locked'; if (S.kind && S.kind !== kind) hush(); if (S.kind === 'ask' && kind !== 'ask') dropRec(); S.kind = kind; S.arg = arg; S.snap = null; S.tall = 0; S.conView = null; reset(); sheet.setAttribute('aria-label', NAMES[kind] || 'Details'); sheet.dataset.kind = kind; if (!ROOM) sheet.dataset.snap = snap; body.classList.remove('scr'); KINDS[kind](arg); $('#scrim').classList.toggle('on', ['library', 'makeCard', 'review', 'book', 'add', 'out', 'import', 'locked', 'item', 'me', 'server'].includes(kind)); chrome(false); $('#player').classList.toggle('off', !S.play || kind === 'pass' || kind === 'ask'); snapTo(snap); sheet.focus({preventScroll: true}); }
 const lay = v => { sheet.style.transform = `translateY(${H - v}px)`; sheet.parentNode.style.setProperty('--v', v + 'px'); };
 const put = (h, b) => { head.innerHTML = h; body.innerHTML = b; body.scrollTop = 0; };
 // With room, the five actions float by the sentence: below it or above it, inside its own page, never over it.
@@ -462,7 +462,7 @@ async function compareSources(k) {
   }
   return sources.join('');
 }
-const itemHtml = k => `<p class="say serif item-q">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note or #topic">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
+const itemHtml = k => `<p class="say serif item-q">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note or #topic">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] && k.z > k.a ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] && k.z > k.a ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
   study() {
@@ -903,6 +903,8 @@ Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
   term() { const [a] = S.tapw, w = text.slice(...S.tapw); open('term', 'half', {w, exact: name(a, w)}); }, termsel() { const w = quote(); open('term', 'half', {w, exact: name(S.sel[0], w)}); },
   ask4p() { S.asking = !S.asking; draws(S.t); }, own4p(b) { const p = LEARN.byKey(b.dataset.k), t = S.t, x = {q: p?.n, p: p?.t}; if (!p) return; S.asking = 0; t.qa.push(x); run(t, x, 'custom', {...ctx(), name: p.n, instruction: p.t}); scrollEnd(); }
 });
+const IMPORT = importer({S, $, dev, open, put, grow, closeSheet, toast, wait, books: () => BOOKS, kept: () => KEPT, chapter: chap, shown() { graphState = graph = null; S.item = ''; clearFilters(); }});
+Object.assign(KINDS, IMPORT.KINDS); Object.assign(A, IMPORT.A);
 // A capital in the middle of a sentence makes it a name, so "Will" is not looked for as "will".
 const name = (a, w) => /^\p{Lu}/u.test(w) && /[\p{L}\p{N},;]\s+$/u.test(text.slice(Math.max(0, a - 4), a));
 const locked = () => N ? '<p class="say">Connect ChatGPT to use your own plan. No Gloss subscription required.</p><button class="quiet wide" data-a="me">Connect ChatGPT</button>' : '<p class="say">Use the Gloss app or your own copy for ChatGPT answers.</p>';
