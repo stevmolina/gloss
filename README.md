@@ -11,6 +11,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **The book map** goes from the whole book in one sentence to its few big parts, their chapters, and what each builds on. Chapters ahead of you are only titles until you reveal them.
 - **A word so far** gathers its uses up to your place and says what the author means by it, or who the person is.
 - **A highlight is one tap**, and it stays the start of something. Open it to add thoughts, tags, questions with their answers, pictures and connections to other passages. The app suggests passages that are close to it, on the device and without AI.
+- **The knowledge graph** is a map of what you kept. From far away it is your books and tags; closer by, the passages; closer still, their words, your thoughts and why they are connected. It works without a connection, and the same is there as a list.
 - **Ask your library** answers from what you have read and kept, in all your books. **Saved prompts** are your own instructions, for a passage or a chapter.
 
 | Part | File |
@@ -20,6 +21,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | Answers client, on-device search, voice notes | `web/ai.js` |
 | Three levels: a glance, a few points, the detail | `web/levels.js` |
 | One highlight and what is under it: how it looks, how it is read, how it is saved | `web/card.js`, `web/thread.js`, `web/notes.js` |
+| The knowledge graph: its map, its screen, and the list and the export | `web/atlas.js`, `web/graphview.js`, `web/graph.js` |
 | Pictures, small and whole | `web/viz.js` |
 | Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
 | Their rules: chapters, quotes, uses of a word, what is accepted from an answer | `web/guide.js` |

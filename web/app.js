@@ -1,7 +1,7 @@
 import {prepareOfflineVoice} from './local-speech.js';
 import {unlockNarration, narrationBuffer} from './narration.js';
-import {organize,practiceCards,clearFilters} from './focus.js';
-import {network,graphHtml,searchGraph,markdown} from './graph.js';
+import {organize,practiceCards,clearFilters,onlyTag} from './focus.js';
+import {network,graphHtml,searchGraph,markdown} from './graph.js'; import {setup as graphs, keyOf} from './graphview.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
@@ -198,8 +198,10 @@ function lib() {
 }
 function look(k, th) { const nt = /dusk|night/.test(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; S.theme = dev.dataset.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; const bg = L_().t.find(x => x[0] === S.theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, /dusk|night/.test(S.theme)); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
 let graphState, graph;
+// The map first. The same as a list, one passage at a time, is one tap away.
+function showMap(s = {}) { graphState = {key:'',start:0,map:true,...s}; S.item = ''; kept(); $('#kept canvas')?.focus({preventScroll:true}); }
 function showGraph(key, start = 0) {
-  graphState = {key,start};
+  graphState = {key,start,from:graphState?.from};
   S.item = '';
   kept();
   $('#kept').scrollTop = 0;
@@ -207,8 +209,10 @@ function showGraph(key, start = 0) {
 }
 function kept() {
   const toolbar = '<div class="gTools"><button class="quiet" data-a="' +
-    (graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
+    (graphState && KEPT.length ? 'graphMap">'+I(IC.connect)+'Map</button><button class="quiet" data-a="graphList">Done' : graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
     '</button>' + (KEPT.length && graphState ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+  if (!graphState?.map || !KEPT.length) MAP.stop(); $('#kept').classList.toggle('mapped',!!graphState?.map && !!KEPT.length);
+  if (graphState?.map && KEPT.length) { MAP.show($('#kept'),H > W); return; }
   if (graphState) {
     graph = network(KEPT,BOOKS);
     $('#kept').innerHTML = '<h1>Knowledge graph</h1>'+toolbar+graphHtml(graph,graphState,BOOKS);
@@ -781,7 +785,10 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
-  graphShow() { showGraph(); },
+  graphShow() { showMap(); }, graphMap() { showMap({key:graphState?.key?.startsWith('p-') ? graphState.key : '',go:true,from:graphState?.from}); },
+  graphWords() { const k = graphState.key; showGraph(k.startsWith('tag-') ? undefined : k); },
+  graphAt(b) { const k = KEPT.find(k => k.id === b.dataset.id), from = S.view === 'reader' ? S.book : ''; if (!k) return; graphState = {key:keyOf(k),start:0,map:true,go:true,from}; S.item = ''; const was = S.view; closeSheet(); if (was === 'reader') { if (S.play) stop(); view('kept'); } },
+  mapBack() { const id = graphState.from; graphState = graph = null; if (BOOKS[id]) openBook(id); else kept(); },
   graphList() {
     graphState = graph = null;
     kept();
@@ -910,6 +917,7 @@ const A = {
 const ME = setup({S, $, N, open, toast, body, put, grow, closeSheet, view, flush, books: () => Object.values(BOOKS)}); Object.assign(KINDS, ME.KINDS); Object.assign(A, ME.A, {far() { const f = S.far; S.far = null; $('#toast').hidden = true; if (f && S.view === 'reader') jump({b: S.book, s: f.s, o: f.o}, false); }});
 const CARD = cards({S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked: () => locked(), books: () => BOOKS, kept: () => KEPT, keptAgain: () => again(kept, $('#kept')), unkeep, putKept, place: placeIn, soFar, chap, cover, answerLang, lang: () => mine(), calm});
 Object.assign(KINDS, CARD.KINDS); Object.assign(A, CARD.A);
+const MAP = graphs({$, IC, I, calm, kept: () => KEPT, books: () => BOOKS, state: () => graphState, openItem: id => open('item', 'half', id), openSource: x => { graph = network(KEPT,BOOKS); A.graphSource(); }, onlyTag: t => { onlyTag(t); A.graphList(); }}); Object.assign(A, MAP.A);
 const LEARN = learn({S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books: () => BOOKS, kept: () => KEPT, place: placeIn, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, calm, locked: () => locked(), saveSettings: k => db.many([...setRows(), ...sync.row('set', k)])});
 Object.assign(KINDS, LEARN.KINDS); Object.assign(A, LEARN.A, {
   term() { const [a] = S.tapw, w = text.slice(...S.tapw); open('term', 'half', {w, exact: name(a, w)}); }, termsel() { const w = quote(); open('term', 'half', {w, exact: name(S.sel[0], w)}); },
@@ -1014,4 +1022,4 @@ $('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one s
   if (!__APP__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (N) { N.keyboard(k => { told = true; keys(k); for (const t of [60, 250, 500]) setTimeout(() => S.kb && scrollTo(0, 0), t); }); await Promise.race([Promise.all([document.fonts.ready, N.edges(resized)]), new Promise(r => setTimeout(r, 900))]); requestAnimationFrame(() => requestAnimationFrame(N.ready)); N.arrivals(async f => { if (!f) return toast('That file didn’t open.'); if (S.view === 'reader') { stop(); closeSheet(); S.ret = null; view('lib'); } await addFiles([f]); }); }
 })();
-if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH});
+if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH, MAP});

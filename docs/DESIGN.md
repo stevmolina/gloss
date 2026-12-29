@@ -54,3 +54,21 @@ Highlighting is one tap and stays on the page. Everything else can wait: the sam
 - Kept has one search field and the tags. The rest waits behind More.
 
 Each thing under a highlight is a small row of its own in the sync (`t-` ids of the kind `kept`). Two devices that add something at the same time both keep it, and an earlier version of the app passes over these rows and cannot write over them. The note and the link that earlier versions keep inside the highlight show as its first thought and its first connection, and stay where they are.
+
+## The map
+
+The knowledge graph follows the same three levels, by how close the reader is.
+
+| Level | On the map |
+|---|---|
+| Glance | Books and tags as a few large shapes. A line between them is thicker when they share more. |
+| Outline | Passages inside their book, in the order of the book, first as dots and then with their first words. |
+| Detail | The passage, the first thought and the tags, and the reason on the line of a connection. |
+
+- The same things are at the same places every time, so the reader gets to know the map.
+- A tap chooses one thing: it stays lit with what belongs to it, and one card says what it is. The card has one button.
+- A double tap, two fingers, the wheel, the buttons and the keyboard come closer or step back. One button always shows all of it.
+- Names never cover each other. The larger thing keeps its name.
+- A screen reader and whoever prefers words get the same graph as a list, one tap away.
+
+`plan` in `web/atlas.js` places everything without a screen, and `mount` draws it on one canvas, only when something changes. There is no library in it.
