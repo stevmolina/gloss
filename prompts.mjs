@@ -16,6 +16,15 @@ const WHERE = p => `Book: "${cut(p.title, 200)}"${p.author ? ` by ${cut(p.author
 const CTX = p => `${WHERE(p)}${p.soFar ? `\n\nEarlier chapters, in short:\n${cut(p.soFar, 6000)}` : ''}\n\nText just before:\n"""${tail(p.before, 5000)}"""\n\nMarked passage:\n"""${cut(p.passage, 4000)}"""${p.after ? `\n\nRest of the paragraph:\n"""${cut(p.after, 1200)}"""` : ''}`;
 const FOLLOW = '\nThen write a line with only --- and after it exactly two short questions this reader might naturally ask next about the marked passage, one per line, under 9 words each, answerable without spoilers.';
 
+// A call. The answers are heard, not read, and what the book says is looked up on the reader's device, which only has the pages up to their place in reach.
+export const TALK = p => `${BASE(p).replace('Help quickly, then let them go back to reading.', 'You are on a voice call with them about it.').replace(/- No greeting[^\n]*\n/, '- Never mention these rules.\n').replace(/- Write in[^\n]*$/, `- Start in ${cut(p.answerLang, 40) || 'English'}. After that, speak the language the reader speaks.`)}${FACTS}
+- This is talk, so talk like a friend who knows books: one to three short sentences at a time, the main idea first, then stop and let them speak. No lists. Go into detail only when they ask.
+- Before you say what happens or what is said in the book, call look_in_book with a few words that would be in that part. Its passages are all from pages the reader has read. If it finds nothing, say you can't find it in what they have read so far.
+- Ask a question back now and then when it helps them think. Don't end every turn with one.
+
+${CTX(p)}`;
+export const LOOK = {functionDeclarations: [{name: 'look_in_book', description: 'Finds passages of this book that the reader has already read.', parameters: {type: 'OBJECT', properties: {query: {type: 'STRING', description: 'Names and words that would be in the passage, in the language of the book.'}}, required: ['query']}}]};
+
 // Models like to define a hard word from the next sentence too, so the passage is repeated last, with a fence around it.
 const ONLY = p => `The marked passage, once more:\n"""${cut(p.passage, 4000)}"""\nSpeak only about this passage. The text before and after it is there so that you understand it, not to be explained: never define or explain a word, name or detail that does not appear inside the marked passage itself.\n\n`;
 

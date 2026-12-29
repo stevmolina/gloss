@@ -32,6 +32,13 @@ Every answer, guide, map and note goes from the general to the specific.
 - A tap on a box opens what is behind it, under the picture.
 - The picture and the sentence say the same thing, so either is enough.
 
+## A call
+
+- **It starts where you ask.** One button in the question box, no separate place to go.
+- **One thing to look at.** A circle that moves with whoever is speaking, one line that says what is happening, and the last thing said. Two buttons: mute and end.
+- **It ends as text.** The words become the same questions and answers as the typed ones, so nothing has to be remembered from listening.
+- **General first here too.** One to three short sentences, then it is your turn.
+
 ## Honesty
 
 - A quote gets a link only when those exact words are in the book.

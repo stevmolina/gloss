@@ -14,6 +14,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 - **The knowledge graph** is a map of what you kept. From far away it is your books and tags; closer by, the passages; closer still, their words, your thoughts and why they are connected. It works without a connection, and the same is there as a list.
 - **History** keeps what you asked, made, reviewed and read, by day or by book. Tap a line and it opens as it was, also without a connection. A guide, picture or answer you make again keeps the earlier ones: “Version 2 of 3”.
 - **Ask your library** answers from what you have read and kept, in all your books. **Saved prompts** are your own instructions, for a passage or a chapter.
+- **Talk about it.** The waves next to the microphone turn a question into a live call. Speak, interrupt, mute or end it. What was said stays under the passage as questions and answers.
 
 | Part | File |
 |---|---|
@@ -25,6 +26,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | The knowledge graph: its map, its screen, and the list and the export | `web/atlas.js`, `web/graphview.js`, `web/graph.js` |
 | Pictures, small and whole | `web/viz.js` |
 | History and earlier versions | `web/past.js` |
+| A live call: the conversation, the microphone | `web/live.js`, `web/mic.js` |
 | Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
 | Their rules: chapters, quotes, uses of a word, what is accepted from an answer | `web/guide.js` |
 | What the companion is asked to do | `prompts.mjs` |
@@ -128,7 +130,7 @@ Devices that are ahead of a restored copy send it what it is missing.
 
 Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/`.
 
-Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
+Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one), and `FAKE=<address of fake-ai> node test/live.mjs` (a live call with a stand-in for the voice service). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
 
 ## iPhone and iPad app
 
@@ -151,6 +153,16 @@ The three sample books come from Project Gutenberg and are in the public domain 
 ## License
 
 The code is open source under the [MIT license](LICENSE). The sample books keep their own Project Gutenberg terms, which are inside each file.
+
+## A live call
+
+The button with the waves in any question box starts a voice call with Gemini Live (`gemini-live-1`, or the model named in `TALKER`). It is for the owner of the server, and needs an `AI_KEY` from Google.
+
+1. The server asks Google for a pass that works once and expires in minutes. The rules, the voice and the text up to your place are locked inside it. The key never leaves the server.
+2. The device connects straight to Google with that pass, so the sound takes the shortest way. The microphone is sent as 16 kHz sound, and the answer plays as it arrives. Speaking over it stops it.
+3. Before it says something about the book, the companion asks the device to look it up. The device searches only the pages up to your place, in the book you are reading.
+
+When the call ends, its words are saved as questions and answers and sync like the others. The sound is not saved. Google can use free-tier conversations to improve its products. Closing the sheet or leaving the page hangs up.
 
 ## Reading aloud
 
