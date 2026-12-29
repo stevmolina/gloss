@@ -49,13 +49,23 @@ export function call({pass, look, hello, on, worklet}) {
 // One circle that moves with the voices, what is being said, and two buttons. When the call ends, all of it is in the thread like any other question.
 const SAYS = {connecting: 'Calling…', listening: 'Listening', looking: 'Looking in the book', speaking: 'Speaking', muted: 'You are muted'};
 const WHY = {lost: 'The call was cut off.', busy: 'The call didn’t go through. Try again in a moment.', offline: 'You’re offline. A call needs a connection.', denied: 'The microphone is off for Gloss. Turn it on in your settings, or type instead.', mic: 'No microphone found. You can type instead.', long: 'That was a long call. Call again to go on.'};
-export function setup({S, $, I, put, open, toast, start, ask, look, thread, save, hint, calm}) {
+export function setup({S, $, I, toast, start, ask, look, thread, save, hint, calm}) {
   let now = null; const icon = {mute: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5.500 11a6.500 6.500 0 0 0 13 0|M12 17.500V21', end: 'M6 6l12 12|M18 6L6 18'};
   const state = () => { const l = $('#cs'); if (l && now) l.textContent = SAYS[now.muted && now.state === 'listening' ? 'muted' : now.state]; };
   // The words come faster than they are spoken, so the line shows the last of them.
   const words = ({q, a}) => { const y = $('#cy'), t = $('#ct'); if (y) y.textContent = q; if (t) { t.textContent = a; t.parentNode.scrollTop = 1e6; } };
   function show() {
-    put('', `<div class="call"><div class="orb" aria-hidden="true"><i></i><b></b></div><p id="cs" class="cst" role="status">${SAYS.connecting}</p><div class="cw" aria-live="off"><p id="cy" class="muted"></p><p id="ct" class="say"></p></div><div class="cbtn"><button data-a="callMute" aria-pressed="false">${I(icon.mute)}<span>Mute</span></button><button class="cend" data-a="callEnd">${I(icon.end)}<span>End</span></button></div></div>`);
+    const dock = document.createElement('div');
+    dock.className = 'call';
+    dock.setAttribute('role', 'group');
+    dock.setAttribute('aria-label', 'Live conversation');
+    dock.innerHTML = `<div class="cw" id="captions" hidden><p id="cy" class="muted"></p><p id="ct"></p></div>
+      <button data-a="callMute" aria-pressed="false">${I(icon.mute + '|M3 3l18 18')}<span>Mute</span></button>
+      <button class="orb" data-a="captions" aria-label="Live captions" aria-expanded="false" aria-controls="captions"><i></i></button>
+      <button data-a="callEnd" aria-label="End conversation">${I(icon.end)}</button>
+      <p id="cs" role="status">${SAYS.connecting}</p>`;
+    $('#reader').append(dock);
+    $('.orb', dock).focus({preventScroll: true});
     begin();
   }
   function begin() {
@@ -69,6 +79,13 @@ export function setup({S, $, I, put, open, toast, start, ask, look, thread, save
     if (WHY[why]) toast(WHY[why]); if (here && S.kind === 'live') ask();
   }
   // The sheet closed or shows something else: that hangs up too.
-  const drop = () => { const me = now; if (!me) return; now = null; me.live.end(); };
-  return {drop, on: () => !!now, KINDS: {live: show}, A: {callEnd() { const me = now; me ? me.live.end() : ask(); }, callMute(b) { if (!now) return; now.muted = !now.muted; now.live.mute(now.muted); b.setAttribute('aria-pressed', now.muted); b.lastChild.textContent = now.muted ? 'Unmute' : 'Mute'; state(); }}};
+  const drop = () => { $('.call')?.remove(); const me = now; if (!me) return; now = null; me.live.end(); };
+  return {drop, on: () => !!now, show, A: {
+    captions(b) {
+      const box = $('#captions');
+      box.hidden = !box.hidden;
+      b.setAttribute('aria-expanded', !box.hidden);
+      box.scrollTop = box.scrollHeight;
+    },
+    callEnd() { const me = now; me ? me.live.end() : ask(); }, callMute(b) { if (!now) return; now.muted = !now.muted; now.live.mute(now.muted); b.setAttribute('aria-pressed', now.muted); b.lastChild.textContent = now.muted ? 'Unmute' : 'Mute'; state(); }}};
 }
