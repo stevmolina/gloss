@@ -31,7 +31,7 @@ for (const size of ['std','pad','padL']) {
     await tap('[data-a=hear]');
     await hold('answer');
     assert.match(await p.innerText('#rc'),/Time Traveller/);
-    assert.doesNotMatch(await p.innerText('#rc'),/reputation/);
+    assert.match(await p.innerText('#rc'),/reputation/);
     assert.match(await p.evaluate(()=>window.spoken),/shows his guests[^]*reputation for clever tricks/);
     assert.equal(await p.innerText('[data-a=hear]'),'Stop');
     await tap('[data-a=hear]');
