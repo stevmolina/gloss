@@ -24,7 +24,7 @@ export const waiting = () => Q.size;
 const small = new WeakMap(); async function thumb(b) { if (!(b.cover instanceof Blob) || b.art) return null; if (small.has(b.cover)) return small.get(b.cover); let r = null; try { const m = await createImageBitmap(b.cover), z = Math.min(1, 480 / Math.max(m.width, m.height)), c = document.createElement('canvas'); c.width = Math.max(1, m.width * z); c.height = Math.max(1, m.height * z); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(m, 0, 0, c.width, c.height); r = {type: 'image/jpeg', data: await b64(await new Promise(ok => c.toBlob(ok, 'image/jpeg', .82)))}; } catch (e) { console.warn(e); } small.set(b.cover, r); return r; }
 const markOf = (b, o) => (b?.marks || []).find(k => `${k.s}.${k.o}` === o);
 // What is on screen here, and what is saved. A change from another window, or from before a restart, is read from what is saved.
-const HERE = {book: id => books()[id], kept: id => L.kept().find(x => x.id === id), set: k => L.set.get(k)}, SAVED = {book: id => db.get('books', id), kept: id => db.get('kept', id), set: async k => (await db.get('kv', 'set'))?.[k]};
+const HERE = {book: id => books()[id], kept: id => L.kept().find(x => x.id === id), set: k => L.set.get(k)}, SAVED = {book: id => db.get('books', id), kept: id => db.get('kept', id), set: async k => (await db.get('kv', k.startsWith('prompt') ? 'prompts' : 'set'))?.[k]};
 const OUT = {
   async book(id, w) { const b = await w.book(id); return b && {t: b.t, a: b.a, d: b.d || '', lang: b.lang, art: b.art || '', ar: b.ar || 0, tint: b.tint || '', added: b.added, start: b.start || 0, lens: b.lens, toc: b.toc, cover: await thumb(b)}; },
   async pos(id, w) { const b = await w.book(id); return b?.pos && {s: b.pos.s, o: b.pos.o, opened: b.opened || b.added}; }, async mark(id, w) { const m = markOf(await w.book(id.slice(0, 16)), id.slice(17)); return m && {s: m.s, o: m.o, t: m.t}; }, async sum(id, w) { const v = (await w.book(id.slice(0, 16)))?.sums?.[id.slice(17)]; return v && {v}; },
@@ -136,7 +136,7 @@ export async function move(s) { if (s === server()) return; if (st.acct?.on || W
 // The note that it was seen stays until the prompt is really here, so a start that is cut short, or an older window that moves the place on, only means asking once more.
 let replay = null;
 async function unknown(a) {
-  const own = a && await db.get('kv', 'set'), missed = a ? [...R].filter(([k]) => k.startsWith('set/prompt') && own?.[k.slice(4)] === undefined) : []; if (!missed.length) return;
+  const own = a && await db.get('kv', 'prompts'), missed = a ? [...R].filter(([k]) => k.startsWith('set/prompt') && own?.[k.slice(4)] === undefined) : []; if (!missed.length) return;
   replay = Math.min(...missed.map(([, rev]) => rev - 1)); for (const [k] of missed) R.delete(k);
 }
 export async function start(lib) {
