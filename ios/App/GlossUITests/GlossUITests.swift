@@ -224,6 +224,25 @@ final class GlossUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait; sleep(2)
     }
 
+    func test4ListeningAndSleepTimer() {
+        app.launch(); pageReady()
+        let read = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Continue reading'")).firstMatch
+        let ready = expectation(for: NSPredicate { _, _ in read.exists && read.isHittable }, evaluatedWith: read)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed, "no reading button")
+        read.tap()
+        see("left", within: 20); sleep(2)
+        if button("Just read").exists { button("Just read").tap(); sleep(1) }
+        at(0.5, 0.4).tap(); sleep(1)
+        button("Listen").tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 15), "not reading")
+        app.buttons["Sleep timer, off"].tap()
+        XCTAssertTrue(toggle("15 min").waitForExistence(timeout: 5))
+        toggle("15 min").tap()
+        XCTAssertTrue(button("minutes left").waitForExistence(timeout: 10), "no timer")
+        shot("18-listening-with-timer")
+        app.buttons["Done"].tap()
+    }
+
     func test5AddABook() {
         app.launch(); pageReady()
         app.buttons["Add a book"].firstMatch.tap(); sleep(1)
