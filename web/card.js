@@ -43,7 +43,7 @@ export function setup({made, S, $, IC, I, body, chev, put, open, grow, toast, ju
     return `<div class="card" data-id="${k.id}">${trail.length ? `<button class="crumb" data-a="cback">${I(IC.back)}Back</button>` : ''}<button class="say serif cq" data-a="cwhole" aria-expanded="${isOpen('c.whole')}"><span>${esc(k.text)}</span></button><p class="muted csrc">${esc(title(k))}${k.ch ? ', ' + esc(k.ch) : ''}</p>`
       + (tags.length || said.length ? `<div class="ctags">${tags.map(t => mode === 'tag' ? `<button data-a="cuntag" data-t="${esc(t)}" aria-label="Remove the tag ${esc(t)}">#${esc(t)}${I(IC.x)}</button>` : `<button data-a="cadd" data-k="tag">#${esc(t)}</button>`).join('')}${said.map(t => `<span>#${esc(t)}</span>`).join('')}</div>` : '')
       + `<ul class="pts cth">${l.map(x => LINE[x.y](x, k)).join('')}</ul>${doing(k)}`
-      + (mode ? `<div class="cform" data-k="${mode}">${FORM[mode](k)}</div>` : `<ul class="pts">${fold('c.more', 'More', (here ? `<button class="next" data-a="cclose2">Explain or translate it${chev}</button>` : book(k) && k.z > k.a ? `<button class="next" data-a="toitem" data-id="${k.id}">Open in the book${chev}</button>` : '') + `<button class="next" data-a="graphAt" data-id="${k.id}">See it in the graph${chev}</button>` + (book(k) && k.z > k.a ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review it tomorrow${chev}</button>` : '') + `<button class="next" data-a="rmitem" data-id="${k.id}">Remove the highlight</button>`)}</ul>${busy.has(k.id) ? '' : bar()}`) + '</div>';
+      + (mode ? `<div class="cform" data-k="${mode}">${FORM[mode](k)}</div>` : `<div class="cmore">${(here ? `<button class="next" data-a="cclose2">Explain or translate it${chev}</button>` : book(k) && k.z > k.a ? `<button class="next" data-a="toitem" data-id="${k.id}">Open in the book${chev}</button>` : '')}<button class="next" data-a="graphAt" data-id="${k.id}">See it in the graph${chev}</button>${book(k) && k.z > k.a ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review it tomorrow${chev}</button>` : ''}<button class="next" data-a="rmitem" data-id="${k.id}">Remove the highlight</button></div>${busy.has(k.id) ? '' : bar()}`) + '</div>';
   }
   // Draws the card again where it is, without moving what he looks at.
   function again(show) {
@@ -52,7 +52,7 @@ export function setup({made, S, $, IC, I, body, chev, put, open, grow, toast, ju
   }
   function after() { const k = now(), e = root(); if (!k || !e) return; for (const p of e.querySelectorAll('.cpic')) { const x = notes.thread(k).find(x => x.id === p.dataset.n); if (x && $('.vw', p)) bind(p, x.v); } }
   function set(m, e = '') { mode = m; edit = e; sure = 0; if (m === 'link') near = close(now()); again(m ? '.cform' : '.card>:last-child'); inside('.cform :is(textarea,input)')?.focus({preventScroll: true}); }
-  function added(i) { for (const o of state()) if (o.startsWith('c.t-') || /^c\.(note|link|more)$/.test(o)) shut(o); openTo('c.' + i); mode = edit = ''; again(`[data-id="${CSS.escape('c.' + i)}"]`); paintKept(); }
+  function added(i) { for (const o of state()) if (o.startsWith('c.t-') || /^c\.(note|link)$/.test(o)) shut(o); openTo('c.' + i); mode = edit = ''; again(`[data-id="${CSS.escape('c.' + i)}"]`); paintKept(); }
   const paintKept = () => { if (!sheet() && S.view === 'kept') keptAgain(); };
   const show = (k, stay) => { if (!stay) trail = []; if (id !== k.id) { mode = edit = ''; } sure = 0; put('', html(k)); after(); };
 

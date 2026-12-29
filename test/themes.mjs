@@ -123,7 +123,7 @@ try {
   ok('the next day another group is offered, on an upright iPad too');
 
   // A question the reader wrote comes first, and stays on the card.
-  await a.clock(0); await a.kept(); await a.ev(id => open('item', 'half', id), P6); await wait(300); await a.tap('#body [data-id="c.more"]'); await wait(350); await a.tap('#body [data-a=makeCard]'); await a.p.fill('#prompt', 'What did the author say of virtue?'); await a.tap('#body [data-a=saveCard]:not([data-hide])'); await wait(200);
+  await a.clock(0); await a.kept(); await a.ev(id => open('item', 'half', id), P6); await wait(300); await a.tap('#body [data-a=makeCard]'); await a.p.fill('#prompt', 'What did the author say of virtue?'); await a.tap('#body [data-a=saveCard]:not([data-hide])'); await wait(200);
   await a.clock(3); await a.load(); await a.kept(); await a.tap('.today'); await a.p.waitForSelector('#body [data-a=todayStart]'); await a.ev(() => document.querySelector('[data-id="today.other"]').click()); await a.tap('#body [data-g="#virtue"]'); await a.tap('#body [data-a=todayStart]'); await a.p.waitForSelector('#body [data-a=todayShow]');
   t = await seen(); assert.match(t, /What did the author say of virtue\?/); assert.match(t, /Show answer/); await a.tap('#body [data-a=todayShow]'); await a.p.waitForSelector('#body [data-a=todayGrade]'); await a.tap('#body [data-a=todayGrade][data-got]'); await a.p.waitForFunction(() => /That’s all/.test(document.querySelector('#body').textContent));
   rows = await a.rows(); assert.equal(rows[P6].q, 'What did the author say of virtue?'); assert.equal(rows[P6].gap, 3); ok('a passage with a question asks it, and keeps it');
