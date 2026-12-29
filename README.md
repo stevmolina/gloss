@@ -25,7 +25,8 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | Server: static files and `/api/ai` | `server.mjs` |
 | Server: sign-in, limits, sync, book files | `account.mjs` |
 | Sync on the device, how a book is packed for it | `web/sync.js`, `web/pack.js` |
-| Account and server sheets | `web/me.js` |
+| Signing in, sync state, server sheet | `web/me.js` |
+| Profile and its screens | `web/profile.js` |
 | iPhone app: the page's side, the native side | `web/native.js`, `ios/App/App/Gloss.swift`, `ios/App/App/Account.swift` |
 
 ## On an iPad
@@ -69,7 +70,7 @@ Open `http://localhost:8080`, tap **Use server password** and sign in. Every set
 
 ### Personal ChatGPT on iPhone and iPad
 
-Choose **Read without an account** or open your own synced library. In the account sheet, tap **Continue with ChatGPT**. Review the permission request. Hosting and sync are optional and include no AI credits. The server owner keeps the configured server provider.
+Choose **Read without an account** or open your own synced library. Tap the avatar, then **Answers**, then **Continue with ChatGPT**. Review the permission request. Hosting and sync are optional and include no AI credits. The server owner keeps the configured server provider.
 
 The system browser returns to a temporary listener on this device. Gloss stores access in the device Keychain and sends questions and relevant passages directly to OpenAI. Saved answers may sync with your library. Use **Manage usage** for limits or **Disconnect** in the same library to remove access. On shared devices, disconnect before handing the device to someone else. The local library is shared by anyone who can unlock the device. Voice input needs the server owner’s provider.
 
@@ -85,7 +86,7 @@ node scripts/connect-chatgpt.mjs my-server gloss-gloss-1
 
 The browser returns to this computer. The command checks your identity and sends the credentials over SSH to the container. Each machine has a separate host ID. The server alone renews the session. Repeat the command with the same account if permission expires. The first listed Sol model is used unless you append a listed model slug to the command.
 
-In ChatGPT Settings → Usage, keep paid credits off and choose a low weekly limit. Only signed-in Google owners can use the plan when OWNERS is set. Otherwise the server password gives owner access, so keep it private. Owner audio stays on the original provider. Set CHATGPT_FAST=0 to keep quick text answers there too. The account sheet says which one answers. Eligible requests send the selection and relevant context to OpenAI. Gloss waits for a complete answer before displaying it. On failure it sends the same request to the original provider and pauses ChatGPT attempts for a minute. The server log says why, with the task, the status and an error code. An answer may take 15 seconds, or 8 for a quick one. A whole chapter takes longer to read, so those tasks may take up to 45 seconds. If one runs out of time, only the long tasks pause.
+In ChatGPT Settings → Usage, keep paid credits off and choose a low weekly limit. Only signed-in Google owners can use the plan when OWNERS is set. Otherwise the server password gives owner access, so keep it private. Owner audio stays on the original provider. Set CHATGPT_FAST=0 to keep quick text answers there too. **Profile > Answers** says which one answers. Eligible requests send the selection and relevant context to OpenAI. Gloss waits for a complete answer before displaying it. On failure it sends the same request to the original provider and pauses ChatGPT attempts for a minute. The server log says why, with the task, the status and an error code. An answer may take 15 seconds, or 8 for a quick one. A whole chapter takes longer to read, so those tasks may take up to 45 seconds. If one runs out of time, only the long tasks pause.
 
 Keep the private `DATA/.chatgpt` directory out of all backups and out of the web root. Reconnect after restoring on a new machine. See [OpenAI’s self-hosting guide](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
 
