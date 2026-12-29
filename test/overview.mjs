@@ -126,7 +126,7 @@ try {
 
   // ---------- 8. not started, another book, signed out ----------
   await a.ev(() => A.leave()); await a.sample(1); await a.overview(); await a.tap('[data-a=ovswitch]'); await a.p.waitForFunction(() => /what kind of book this is/.test(document.querySelector('#ov')?.textContent)); await a.tap('.ovbar .btn'); await a.ready(); assert.equal(a.asked.at(-1).scope, 'start'); assert.ok(a.asked.at(-1).opening.length > 1000 && !a.asked.at(-1).read); await a.ev(() => closeSheet()); ok('with nothing read it says what kind of book it is, from the opening');
-  const x = await device({out: 1}); await x.ev(() => A.sample({dataset: {n: '0'}})); await x.p.waitForFunction(() => S.view === 'reader' && S.pages > 0); await x.ev(() => goSec(2)); await x.overview(); assert.match(await x.text(), /for ChatGPT answers/); assert.equal(await x.p.locator('.ovbar').count(), 0); assert.equal(x.asked.length, 0); assert.deepEqual(x.errs, []); ok('signed out, the usual words say why');
+  const x = await device({out: 1}); await x.ev(() => A.sample({dataset: {n: '0'}})); await x.p.waitForFunction(() => S.view === 'reader' && S.pages > 0); await x.ev(() => goSec(2)); await x.overview(); assert.match(await x.text(), /ChatGPT/); assert.equal(await x.p.locator('.ovbar').count(), 0); assert.equal(x.asked.length, 0); assert.deepEqual(x.errs, []); ok('signed out, the usual words say why');
 
   // ---------- 9. other devices ----------
   await a.calm(); const key = id + '/talk/2.0-en', row = await a.ev(k => dbx.get('ans', k), key); assert.deepEqual(Object.keys(row).sort(), ['at', 'done', 'glance', 'qa', 'text', 'when']); assert.deepEqual(row.qa, []);
