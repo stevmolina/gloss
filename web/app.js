@@ -445,7 +445,7 @@ const LENS = {
       button.textContent = 'Practice a label';
       const source = quote();
       button.onclick = () => drill(dev,task.html,'<h3>' + esc(task.answer) + '</h3><blockquote class="serif">' + esc(source) + '</blockquote>');
-      ($('[data-id="v.whole"]+.pd', out()) || out()).prepend(button);
+      ($('.whole', out()) || out()).append(button);
     }
     grow(); },
   async connect() {

@@ -23,8 +23,6 @@ for (const size of ['std','pad','padL']) {
     await hold();
     await tap('.item');
     await hold('before');
-    await tap('[data-id="c.more"]');
-    await wait(250);
     await tap('[data-a=makeCard]');
     await p.fill('#prompt','Filby');
     await hold('after');

@@ -65,8 +65,8 @@ const through = ids => ids.length > 0 && ids.every(x => opened.has(x + '~'));
 export function levels(id, v, {pic = '', link, beside = '', more: after = '', rich, full = '', busy, deeper} = {}) {
   const say = rich || (t => t.split(/\n{2,}/).map(p => `<p class="say">${esc(p)}</p>`).join('')), [text, lines] = v.rest ? more(id, v.rest, say) : ['', ''], ids = [];
   const points = v.points.map((p, i) => { const inner = (p.d ? say(p.d) : '') + (p.q && link ? link(p) : ''); if (inner) ids.push(`${id}.${i}`); return inner ? fold(`${id}.${i}`, esc(p.t), inner) : plainPoint(esc(p.t)); }).join('');
-  const list = lines + points + (full && fold(id + '.whole', 'The whole picture', full)) + after;
-  return `<div class="lv"><div class="gl">${rich ? rich(v.glance) : `<p class="say">${esc(v.glance)}</p>`}</div>${pic}${text}${list ? `<ul class="pts">${list}</ul>` : ''}${busy ? '<div class="wait one" role="status" aria-label="Adding the details"><i></i></div>' : ''}<div class="lb">${deeper && !busy && ids.length ? `<button class="deeper" data-a="deeper" data-ids="${esc(ids.join(' '))}"${through(ids) ? '' : ' hidden'}>Go deeper</button>` : ''}${beside}</div></div>`;
+  const list = lines + points + after;
+  return `<div class="lv"><div class="gl">${rich ? rich(v.glance) : `<p class="say">${esc(v.glance)}</p>`}</div>${pic}${text}${list ? `<ul class="pts">${list}</ul>` : ''}${full ? `<div class="whole">${full}</div>` : ''}${busy ? '<div class="wait one" role="status" aria-label="Adding the details"><i></i></div>' : ''}<div class="lb">${deeper && !busy && ids.length ? `<button class="deeper" data-a="deeper" data-ids="${esc(ids.join(' '))}"${through(ids) ? '' : ' hidden'}>Go deeper</button>` : ''}${beside}</div></div>`;
 }
 // Opens or closes in place. Only one point of a list is open at a time, and the one that was tapped does not move under the finger.
 export function toggle(b, box) {
