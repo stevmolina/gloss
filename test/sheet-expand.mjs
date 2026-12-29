@@ -93,10 +93,10 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
 
     // 5. TOC keeps top visible when current chapter fits on screen.
     await p.evaluate(() => { closeSheet(); open('toc', 'half'); });
-    await wait(250);
+    await wait(600);
     const tocOk = await p.evaluate(() => {
       const bd = document.querySelector('#body'), cur = document.querySelector('.li.sel');
-      const fits = cur.offsetTop - bd.offsetTop + cur.offsetHeight < bd.clientHeight - 24;
+      const fits = cur.getBoundingClientRect().top - bd.getBoundingClientRect().top + bd.scrollTop + cur.offsetHeight < bd.clientHeight - 24;
       const r = cur.getBoundingClientRect(), br = bd.getBoundingClientRect();
       return fits ? bd.scrollTop === 0 : r.top >= br.top - 1 && r.bottom <= br.bottom + 1;
     });

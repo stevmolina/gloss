@@ -79,8 +79,8 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
       if (!e) return;
       // Measured on screen: while the list fades in, offsetTop counts from the list and not from the sheet.
       const y = e.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-      // The list can still have its old height here, so also go by how much of the sheet is going to show.
-      const room = Math.max(body.clientHeight, S.vis - body.offsetTop);
+      // The sheet may still be growing or shrinking here, so go by how much of it is going to show.
+      const room = S.vis - body.offsetTop;
       body.scrollTop = y + e.offsetHeight <= room ? 0 : Math.max(0, y - Math.round(room * .35));
     }, 60);
   }
