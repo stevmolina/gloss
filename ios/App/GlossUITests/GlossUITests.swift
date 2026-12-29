@@ -80,7 +80,7 @@ final class GlossUITests: XCTestCase {
         sleep(1); shot("03-sentence-held")
 
         toggle("Explain").tap()
-        see("Connect ChatGPT")
+        see("Sign in to ChatGPT")
         shot("04-local-reading")
     }
 
@@ -103,7 +103,7 @@ final class GlossUITests: XCTestCase {
     }
 
     private func connectPlan(_ label: String) {
-        let button = app.buttons["Continue with ChatGPT"].firstMatch
+        let button = app.buttons["Sign in to ChatGPT"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout:10))
         button.tap()
         let spring = XCUIApplication(bundleIdentifier:"com.apple.springboard")
@@ -129,23 +129,21 @@ final class GlossUITests: XCTestCase {
         pageReady()
         app.buttons["Profile, Sign in"].firstMatch.tap()
         openRow("Answers")
-        see("Continue with ChatGPT")
+        XCTAssertTrue(app.buttons["Sign in to ChatGPT"].waitForExistence(timeout: 10))
         sleep(1)
     }
 
     private func explainWithPlan(_ mode: String) {
-        connectPlan("Got it")
-        shot("plan-welcome")
-        app.buttons["Got it"].tap()
-        see("Using ChatGPT plan")
-        see("Manage usage")
-        see("Disconnect")
+        connectPlan("Signed in")
+        see("Gloss sends your question")
+        see("Usage")
+        see("Sign out")
         shot("plan-connected")
         providerMode(mode)
         // Narrow screens dismiss this sheet by tapping the backdrop.
         let close = app.buttons["Close"].firstMatch
         if close.exists && close.isHittable { close.tap() } else { at(0.1, 0.1).tap() }
-        XCTAssertTrue(app.buttons["Disconnect"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Usage"].waitForNonExistence(timeout: 5))
         sleep(1)
         openFirstBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1)
@@ -158,12 +156,12 @@ final class GlossUITests: XCTestCase {
         localReader()
         shot("plan-before")
         providerMode("decline")
-        connectPlan("Permission declined")
+        connectPlan("You didn’t allow it")
         shot("plan-declined")
         providerMode("wrongNonce")
-        connectPlan("Couldn’t verify")
+        connectPlan("Couldn’t check that sign-in")
         providerMode("noScope")
-        connectPlan("Permission declined")
+        connectPlan("You didn’t allow it")
         providerMode("short")
         explainWithPlan("ok")
         see("The guests doubt the messenger")
@@ -171,7 +169,7 @@ final class GlossUITests: XCTestCase {
         shot("plan-answer")
         providerMode("limit", renewals: 1, replies: 1)
         toggle("Translate").tap()
-        see("ChatGPT usage limit reached")
+        see("reached your ChatGPT limit")
         shot("plan-limit")
     }
 
@@ -179,7 +177,7 @@ final class GlossUITests: XCTestCase {
         localReader()
         providerMode("ok")
         explainWithPlan("revoked")
-        see("Reconnect ChatGPT")
+        see("Sign in to ChatGPT again")
         shot("plan-revoked")
         providerMode("ok", renewals: 0, replies: 0)
     }
@@ -270,6 +268,8 @@ final class GlossUITests: XCTestCase {
 
     private func signInWithPassword() {
         let field = app.secureTextFields.firstMatch
+        // From Profile the password is one link further.
+        if !field.waitForExistence(timeout: 3) { app.buttons["Other ways to sign in"].firstMatch.tap() }
         XCTAssertTrue(field.waitForExistence(timeout: 10)); field.tap(); field.typeText("correct horse battery\n")
     }
 
@@ -287,7 +287,7 @@ final class GlossUITests: XCTestCase {
     func testPadSignIn() {
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch(); see("Continue with Google"); sleep(2); shot("50-pad-new-device")
-        app.buttons["Use server password"].tap(); see("Your books on every device"); sleep(1); shot("51-pad-sign-in")
+        app.buttons["Other ways to sign in"].tap(); see("Sign in with a password"); sleep(1); shot("51-pad-sign-in")
         signInWithPassword(); seeSynced(40)
         see("Frankenstein", within: 40); see("Meditations"); sleep(4); shot("52-pad-library-arrived")
         assertReadingButtonVisible()
@@ -303,7 +303,7 @@ final class GlossUITests: XCTestCase {
         let foot = { () -> String in self.see("in this chapter"); return self.has("in this chapter").label }
         turn(.portrait)
         app.launch(); see("Continue with Google"); sleep(2); shot("20-pad-first-start")
-        app.buttons["Use server password"].tap(); signInWithPassword(); seeSynced(40); sleep(2)
+        app.buttons["Other ways to sign in"].tap(); signInWithPassword(); seeSynced(40); sleep(2)
         openAnyBook()
         app.swipeLeft(); sleep(1); app.swipeLeft(); sleep(1); shot("21-pad-portrait")
         let place = foot()
@@ -438,9 +438,9 @@ extension GlossUITests {
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         if pad {
-            see("Use server password", within: 40)
+            see("Other ways to sign in", within: 40)
             sleep(2)
-            app.buttons["Use server password"].tap()
+            app.buttons["Other ways to sign in"].tap()
         } else {
             XCTAssertTrue(app.buttons["Profile, Sign in"].firstMatch.waitForExistence(timeout: 40))
             sleep(2)
