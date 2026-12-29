@@ -1,4 +1,5 @@
-/* The drawn scene. A shape says only what it is (s-sky, s-near and so on), and the colours come from the look of the app, so one drawing suits every look, light and dark. */
+/* The drawn scene. A shape says only what it is (s-sky, s-near and so on), and the colours come from the look of the app, so one drawing suits every look, light and dark.
+   People and the one thing to notice keep warm colours of their own: in the colour of a blue look, faces and fires would be blue. */
 .scn{margin:2px 0 12px}
 .scn svg{
   --s-paper:color-mix(in srgb,var(--acc) 6%,var(--slip));
@@ -7,9 +8,9 @@
   --s-far:color-mix(in srgb,var(--acc) 36%,var(--slip));
   --s-mid:color-mix(in srgb,var(--ink) 40%,var(--slip));
   --s-near:color-mix(in srgb,var(--ink) 62%,var(--slip));
-  --s-skin:color-mix(in srgb,var(--pen) 30%,color-mix(in srgb,var(--ink) 22%,var(--slip)));
+  --s-skin:color-mix(in srgb,#b06f45 62%,var(--slip));
   --s-light:var(--slip);
-  --s-accent:var(--pen);
+  --s-accent:#d9682f;
   --s-dark:color-mix(in srgb,var(--ink) 88%,var(--slip));
   --s-line:color-mix(in srgb,var(--ink) 80%,var(--slip));
   display:block;width:100%;max-width:520px;height:auto;aspect-ratio:4/3;margin:0 auto;overflow:hidden;border:1px solid var(--line);border-radius:var(--r);background:var(--s-paper);pointer-events:none;user-select:none;-webkit-user-select:none;
@@ -21,7 +22,7 @@
   --s-far:color-mix(in srgb,var(--acc) 34%,var(--slip));
   --s-mid:color-mix(in srgb,var(--ink) 36%,var(--slip));
   --s-near:color-mix(in srgb,var(--ink) 54%,var(--slip));
-  --s-skin:color-mix(in srgb,var(--pen) 30%,color-mix(in srgb,var(--ink) 62%,var(--slip)));
+  --s-skin:color-mix(in srgb,#c98a60 78%,var(--slip));
   --s-light:var(--ink);
   --s-dark:var(--bg);
   --s-line:color-mix(in srgb,var(--ink) 74%,var(--slip));

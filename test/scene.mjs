@@ -189,7 +189,12 @@ try {
     a.answer = null; await a.picture(); await a.again(); a.answer = scene(reply); await a.pick('scene');
     ok(`${name}: said plainly, with a way out`, await a.ev(() => document.querySelector('#out .say').textContent) === says && await a.p.isVisible('#out [data-a=retry]') && !await a.drawn() && !(await a.stored()).length);
     a.answer = null; await a.ev(() => document.querySelector('#out [data-a=retry]').click()); await wait(80); await a.ready();
-    ok(`${name}: Try again goes back to the picture there was`, await before());
+    if (name === 'an older server') ok(`${name}: Try again goes back to the picture there was`, await before());
+    else {
+      ok(`${name}: Try again asks for the scene again`, await a.drawn());
+      await a.again(); a.answer = scene(reply); await a.pick('scene'); a.answer = null; await a.ev(() => A.lens({dataset: {k: 'visualize'}})); await wait(80); await a.ready();
+      ok(`${name}: Visualize goes back to the picture there was`, await before());
+    }
   }
 
   const evil = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" onload="window.__ran=1"><script>window.__ran=1</script><image href="http://evil.test/a.png" width="9" height="9"/><style>*{fill:url(http://evil.test/b)}</style><rect x="0" y="0" width="400" height="300" class="s-sky" onclick="window.__ran=1"/><circle cx="200" cy="150" r="50" fill="url(http://evil.test/c)" style="background:url(http://evil.test/d)"/><rect x="0" y="220" width="400" height="80" class="s-ground"/></svg>`;
