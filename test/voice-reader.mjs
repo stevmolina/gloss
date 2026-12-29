@@ -5,10 +5,11 @@ try {
   const c = await browser.newContext({reducedMotion:'reduce'});
   const url = process.env.URL_ || 'http://localhost:8080';
   assert.equal((await c.request.post(url + '/auth/password',{headers:{origin:url,'x-gloss':'1'},data:{password:'correct horse battery'}})).status(),200);
+  const question = 'How does Filby react? ' + Date.now();
   const p = await c.newPage(), requests = [], dictation = [];
   await p.route('**/api/ai', async route => {
     const body = route.request().postDataJSON();
-    if (body?.task === 'transcribe') {dictation.push(body); return route.fulfill({json:{text:'How does Filby react?'}});}
+    if (body?.task === 'transcribe') {dictation.push(body); return route.fulfill({json:{text:question}});}
     if (body?.task !== 'narrate') return route.fulfill({body:'He is skeptical.', contentType:'text/plain'});
     requests.push(body);
     const audio = Buffer.alloc(24000 * 2 * 6).toString('base64');
@@ -17,7 +18,7 @@ try {
   const errors = [];
   p.on('pageerror',error=>errors.push(error));
   await p.goto(url + '/');
-  await p.locator('[data-a=sample][data-n="0"]').click();
+  await p.locator('[data-a=sample][data-n="0"], .hero[data-a=open][aria-label*="Time Machine"]').first().click();
   await p.waitForFunction(()=>S.view === 'reader' && text().length > 1000);
   await p.evaluate(()=>{closeSheet(); go(0,false); A.listen()});
   await p.waitForFunction(()=>S.play?.source);
@@ -44,7 +45,7 @@ try {
   });
   await p.waitForSelector('.askf .mic', {timeout:5000}); await p.evaluate(()=>document.querySelector('.askf .mic').click());
   await p.waitForFunction(()=>window.micReady,null,{timeout:5000}); await p.evaluate(()=>document.querySelector('.wave [data-a=mic]').click());
-  await p.waitForFunction(()=>S.t?.qa.some(x=>/Filby/.test(x.q) && x.done),null,{timeout:7000});
+  await p.waitForFunction(q=>S.t?.qa.some(x=>x.q === q && x.done),question,{timeout:7000});
   assert.equal(dictation[0].passage,chosen.slice(0,800));
   assert.equal(dictation[0].lang,'en');
   assert.ok(dictation[0].audio.length);
