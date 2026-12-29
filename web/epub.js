@@ -88,7 +88,7 @@ export function again(html) {
 }
 
 const SMALL = /^(a|an|and|as|at|but|by|de|for|from|in|of|on|or|the|to|with|y|la|el|los|las|del)$/;
-const calmCaps = t => /\p{Ll}/u.test(t) || !/\p{Lu}{4}/u.test(t) ? t : t.toLowerCase().split(' ').map((w, i, l) => /^[ivxlc]+[.:]?$/.test(w) && w.length < 7 && (l.length === 1 || i === l.length - 1 || !i) ? w.toUpperCase() : i && SMALL.test(w) && !/[.:]$/.test(l[i - 1]) ? w : w.replace(/\p{L}/u, c => c.toUpperCase())).join(' ');
+export const calmCaps = t => /\p{Ll}/u.test(t) || !/\p{Lu}{4}/u.test(t) ? t : t.toLowerCase().split(' ').map((w, i, l) => /^[ivxlc]+[.:]?$/.test(w) && w.length < 7 && (l.length === 1 || i === l.length - 1 || !i) ? w.toUpperCase() : i && SMALL.test(w) && !/[.:]$/.test(l[i - 1]) ? w : w.replace(/\p{L}/u, c => c.toUpperCase())).join(' ');
 const xml = (s, type) => new DOMParser().parseFromString(s, type);
 function doc(s) { let d = xml(s, 'application/xhtml+xml'); if (d.querySelector('parsererror')) d = xml(s, 'text/html'); return d; }
 const tags = (d, n) => [...d.getElementsByTagNameNS('*', n)];
