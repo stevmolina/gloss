@@ -22,6 +22,39 @@ export const names = n => run(n, 'readonly', s => s.getAllKeys());
 export const prefix = p => IDBKeyRange.bound(p, p + '\uffff');
 export async function addBook(id, p, more = []) { await opened; const book = await pack(p.book), imgs = {}; for (const k in p.imgs) imgs[k] = await pack(p.imgs[k]); return new Promise((ok, no) => { const t = db.transaction(['books','secs','imgs','kv'], 'readwrite'); for (const [n, k, v] of more) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); t.objectStore('books').put(book, id); p.secs.forEach((s, i) => t.objectStore('secs').put(s, id + '/' + String(i).padStart(5, '0'))); for (const k in imgs) t.objectStore('imgs').put(imgs[k], id + '/' + k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(fail(t)); }); }
 // `keep` is what stays when only the text and pictures leave this device: the book on the shelf, with its place and answers.
-export async function dropBook(id, more = [], keep) { const b = keep && await pack(keep); await opened; return new Promise((ok, no) => { const t = db.transaction(['books','secs','imgs','ans','kv'], 'readwrite'); b ? t.objectStore('books').put(b, id) : t.objectStore('books').delete(id); for (const [n, k, v] of more) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); for (const n of keep ? ['secs','imgs'] : ['secs','imgs','ans']) t.objectStore(n).delete(prefix(id + '/')); t.oncomplete = () => ok(); t.onerror = () => no(fail(t)); }); }
+export async function dropBook(id, more = [], keep) { const b = keep && await pack(keep); await opened; return new Promise((ok, no) => { const t = db.transaction(['books','secs','imgs','ans','kv'], 'readwrite'); const kv = t.objectStore('kv'), audioPrefix = 'voice/' + id + '/';
+  kv.delete(prefix(audioPrefix));
+  const index = kv.get('audioIndex');
+  index.onsuccess = () => { if (index.result) kv.put(index.result.filter(e => !e.key.startsWith(audioPrefix)), 'audioIndex'); };
+   b ? t.objectStore('books').put(b, id) : t.objectStore('books').delete(id); for (const [n, k, v] of more) v === undefined ? t.objectStore(n).delete(k) : t.objectStore(n).put(v, k); for (const n of keep ? ['secs','imgs'] : ['secs','imgs','ans']) t.objectStore(n).delete(prefix(id + '/')); t.oncomplete = () => ok(); t.onerror = () => no(fail(t)); }); }
 export const sec = (id, n) => get('secs', id + '/' + String(n).padStart(5, '0'));
 export const secsOf = (id, to) => run('secs', 'readonly', s => s.getAll(IDBKeyRange.bound(id + '/', id + '/' + String(to).padStart(5, '0'))));
+
+// Keep only recent narration. Books and unsynced notes take priority over replay.
+export async function cacheNarration(book, key, pcm) {
+  const limit = 256 * 1024 * 1024;
+  const estimate = await navigator.storage?.estimate?.();
+  if (estimate && estimate.quota - estimate.usage < Math.max(64 * 1024 * 1024, estimate.quota * .1)) return;
+  const value = await pack(pcm);
+  await opened;
+  await new Promise((ok, no) => {
+    const t = db.transaction(['books','kv'], 'readwrite'), store = t.objectStore('kv');
+    t.oncomplete = ok;
+    t.onabort = () => no(fail(t));
+    const exists = t.objectStore('books').getKey(book);
+    const index = store.get('audioIndex');
+    index.onsuccess = () => {
+      if (!exists.result) return;
+      const entries = (index.result || []).filter(e => e.key !== key);
+      let bytes = entries.reduce((total, e) => total + e.size, pcm.size);
+      while (entries.length && bytes > limit) {
+        const first = entries.shift();
+        store.delete(first.key);
+        bytes -= first.size;
+      }
+      entries.push({key, size: pcm.size});
+      store.put(entries, 'audioIndex');
+      store.put(value, key);
+    };
+  });
+}

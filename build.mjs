@@ -8,8 +8,41 @@ const o = {bundle: true, minify: true, write: false, charset: 'utf8', target: ['
 const js = (await build({...o, entryPoints: ['web/app.js'], format: 'esm'})).outputFiles[0].text, css = ff + (await build({...o, stdin: {contents: r('app.css'), loader: 'css'}})).outputFiles[0].text;
 const h = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10), jn = `/a/${h(js)}.js`, cn = `/a/${h(css)}.css`; fs.writeFileSync(D + jn, js); fs.writeFileSync(D + cn, css);
 // The person can choose their own server, so the app may fetch from any https address. Scripts still come only from inside the app.
-const CSP = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https:${LIVE.startsWith('http:') ? ' ' + LIVE : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'`;
+const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https:${LIVE.startsWith('http:') ? ' ' + LIVE : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'`;
 let page = r('index.html').replace('/app.css', cn).replace('/app.js', jn); if (APP) page = page.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace('viewport-fit=cover', 'maximum-scale=1,user-scalable=no,viewport-fit=cover').replace('<meta name="viewport"', `<meta http-equiv="content-security-policy" content="${CSP}"><meta name="viewport"`);
 fs.writeFileSync(D + '/index.html', page); for (const f of fs.readdirSync('samples')) fs.copyFileSync('samples/' + f, `${D}/samples/${f}`);
 if (!APP) { fs.copyFileSync('web/manifest.webmanifest', D + '/manifest.webmanifest'); for (const f of fs.readdirSync('web/icons')) fs.copyFileSync('web/icons/' + f, `${D}/icons/${f}`); const pre = ['/', jn, cn, '/manifest.webmanifest', '/icons/icon-192.png', ...fs.readdirSync(D + '/f').map(f => '/f/' + f)]; fs.writeFileSync(D + '/sw.js', r('sw.js').replace('__V__', h(js + css + r('index.html') + r('sw.js'))).replace('__PRE__', JSON.stringify(pre))); }
 console.log(jn, (js.length / 1024 | 0) + 'k', cn, (css.length / 1024 | 0) + 'k');
+
+// Pin and verify the offline narrator. Only a reader who uses it downloads these files on web.
+const offline = D + '/voice/v1';
+fs.mkdirSync(offline, {recursive:true});
+fs.mkdirSync(nm('.kokoro'), {recursive:true});
+for (const [file, digest] of Object.entries({
+  'tokenizer.json':'77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34',
+  'voices/af_heart.bin':'d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
+  'voices/ef_dora.bin':'f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532',
+  'onnx/model_quantized.onnx':'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478'
+})) {
+  const name = file.split('/').pop(), cached = nm('.kokoro/' + name);
+  const valid = bytes => crypto.createHash('sha256').update(bytes).digest('hex') === digest;
+  if (!fs.existsSync(cached) || !valid(fs.readFileSync(cached))) {
+    const response = await fetch('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/' + file);
+    if (!response.ok) throw Error('Voice download failed: ' + name);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!valid(bytes)) throw Error('Voice checksum failed: ' + name);
+    fs.writeFileSync(cached, bytes);
+  }
+  fs.copyFileSync(cached, offline + '/' + name);
+}
+const wasm = 'ort-wasm-simd-threaded.wasm';
+fs.copyFileSync(nm('onnxruntime-web/dist/' + wasm), offline + '/' + wasm);
+await build({...o, write:true, entryPoints:['web/voice-worker.js'], format:'esm', outfile:offline+'/reader.js'});
+fs.copyFileSync(nm('onnxruntime-web/dist/ort-wasm-simd-threaded.mjs'), offline + '/ort.js');
+for (const f of fs.readdirSync(nm('misaki-js/data'))) {
+  if (!f.includes('gb')) fs.copyFileSync(nm('misaki-js/data/' + f), offline + '/' + f);
+}
+fs.copyFileSync(nm('misaki-js-es-data/es-protophone.bin'), offline + '/es-protophone.bin');
+const notices = ['misaki-js/LICENSE','misaki-js/NOTICE','misaki-js/THIRD_PARTY_NOTICES.md','misaki-js/licenses/phonemis-MIT.txt','misaki-js/licenses/spacy.txt','misaki-js-es-data/LICENSE'];
+fs.writeFileSync(offline + '/licenses.txt', 'Kokoro-82M v1.0 (hexgrad, ONNX Community), Apache 2.0\n' +
+  notices.map(f => f + '\n' + fs.readFileSync(nm(f),'utf8')).join('\n'));

@@ -1,3 +1,4 @@
+import {unlockNarration, narrationBuffer} from './narration.js';
 import {organize,practiceCards,clearFilters} from './focus.js';
 import {network,graphHtml,searchGraph,markdown} from './graph.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
@@ -53,7 +54,7 @@ const ABB = /(?:^|[\s(“"‘])(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Hon|Capt|Col|Gen|Lt|S
 function split(t, base, lang) { const o = []; for (const {segment, index} of segm(lang).segment(t)) { const a = base + index, z = a + segment.length, p = o.at(-1); if (p && (ABB.test(t.slice(p[0] - base, p[1] - base)) || !/[\p{L}\p{N}]/u.test(segment) || /^\p{Ll}/u.test(segment))) p[1] = z; else o.push([a, z]); } return o.map(([a, z]) => { while (z > a && /\s/.test(t[z - 1 - base])) z--; while (a < z && /\s/.test(t[a - base])) a++; return [a, z]; }).filter(([a, z]) => z > a); }
 const sents = () => sentC ??= blocks.flatMap((b, i) => split(b.t, b.a, B().lang).map(([a, z]) => ({a, z, p: i}))), sentAt = o => { const s = sents(); let r = 0; for (let i = 0; i < s.length; i++) if (s[i].a <= o) r = i; else break; return r; };
 async function renderSec(n) {
-  const b = B(), sc = await db.sec(b.id, n); if (!sc || S.book !== b.id) return false; S.s = n; const old = urls; urls = []; flow.innerHTML = sc.html; flow.lang = b.lang; text = sc.text; S.ids = sc.ids;
+  const b = B(), sc = await db.sec(b.id, n); if (!sc || S.book !== b.id) return false; if (S.play && !S.play.turning && n !== S.s) stop(); S.s = n; const old = urls; urls = []; flow.innerHTML = sc.html; flow.lang = b.lang; text = sc.text; S.ids = sc.ids;
   let prev = ''; for (const e of flow.children) { if (e.tagName === 'P' && !e.className && prev !== 'P') e.classList.add('first'); prev = e.tagName === 'P' && e.className ? 'x' : e.tagName; }
   const h = flow.firstElementChild; if (h && /^H/.test(h.tagName)) h.classList.add('ct');
   await Promise.all($$('img', flow).map(async im => { const bl = await db.get('imgs', b.id + '/' + im.dataset.src); if (!bl) { im.remove(); return; } const u = URL.createObjectURL(bl); urls.push(u); im.src = u; im.draggable = false; await im.decode().catch(() => {}); if (im.naturalWidth && im.naturalWidth < 60 && im.naturalHeight < 60) im.classList.add('gl'); })); old.forEach(u => URL.revokeObjectURL(u));
@@ -249,7 +250,7 @@ async function nextPractice() {
     if (session === practice && S.kind === 'review') { closeSheet(); toast('Couldn’t load practice'); }
   }
 }
-async function openBook(id, from, then) { closeSheet(); if (BOOKS[id].away && !await bring(id)) return; const c = from && (from.matches('.cover') ? from : $('.cover', from) || $('.hero .cover')); let cl;
+async function openBook(id, from, then) { if (S.play) stop(); closeSheet(); if (BOOKS[id].away && !await bring(id)) return; const c = from && (from.matches('.cover') ? from : $('.cover', from) || $('.hero .cover')); let cl;
   if (c && !calm) { const r = c.getBoundingClientRect(), d = dev.getBoundingClientRect(); cl = c.cloneNode(true); cl.id = 'clone'; Object.assign(cl.style, {left: r.left - d.left + 'px', top: r.top - d.top + 'px', width: r.width + 'px', height: r.height + 'px'}); dev.append(cl); const sx = Math.max(P / r.width, H / r.height), full = `translate(${d.left + W - P - r.left}px,${d.top + H / 2 - (r.top + r.height / 2)}px) scale(${sx})`; await cl.animate([{transform: 'none'}, {transform: full}], {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}).finished; cl.full = full; }
   const b = BOOKS[id], since = b.opened, fresh = !b.pos; S.book = id; view('reader'); chrome(false); $('#tt').textContent = b.t; $('#pill').hidden = !S.ret; $('#reader').classList.toggle('away', !!S.ret); const p = then?.at || b.pos || {s: b.start || 0, o: 0}; S.far = null; S.at = b.pos && {b: id, ...b.pos}; await renderSec(p.s); layout(p.o);
   if (cl) cl.animate([{transform: `perspective(1500px) ${cl.full} rotateY(0)`}, {transform: `perspective(1500px) ${cl.full} rotateY(-96deg)`}], {duration: 480, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards'}).finished.then(() => cl.remove());
@@ -278,7 +279,7 @@ function tap(p) { const x = p.clientX - dev.getBoundingClientRect().left; if (S.
   const o = at(p.clientX, p.clientY), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); light(...known); S.lens = null; open('pass', 'compact'); return; }
   const e = W * (ROOM ? .15 : .22); if (x < e) return next(-1); if (x > W - e) return next(1); if (S.play) { S.play.on ? pause() : resume(); return; } chrome(true); }
 async function follow(a) { const [p, f] = a.dataset.h.split(/#(?=[^#]*$)/), b = B(), s = b.idx[p]; if (s == null) return; const sc = await db.sec(b.id, s), o = f ? sc.ids[f] ?? 0 : 0, z = sc.text.indexOf('\n', o), t = sc.text.slice(o, z < 0 ? undefined : z).trim(); if (a.textContent.trim().length < 7 && f && t.length < 1600) open('note', 'half', {t: t.length > 6 ? t : sc.text.slice(o, o + 600).trim(), s, o}); else jump({b: b.id, s, o}); }
-async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg}; if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; }
+async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg}; if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; }
 
 /* ---------- sheet ---------- */
 const px = n => parseFloat(getComputedStyle(dev).getPropertyValue(n)) || 0, st = () => px('--st'), sb = () => px('--sb');
@@ -428,7 +429,7 @@ const scrollEnd = () => setTimeout(() => { const q = $$('.qa', body).at(-1); if 
 
 /* ---------- other sheets ---------- */
 const themes = () => S.look === 'harbour' ? `<div class="sw">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}" style="background:${t[2]};color:${t[3]}">${t[1]}</button>`).join('')}</div>` : `<div class="seg">${L_().t.map(t => `<button data-a="theme" data-k="${t[0]}" aria-pressed="${S.theme === t[0]}">${t[1]}</button>`).join('')}</div>`;
-const voices = () => speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
+const voices = () => window.speechSynthesis?.getVoices?.().filter(v => v.lang.slice(0, 2).toLowerCase() === (B()?.lang || 'en').slice(0, 2)) || [];
 async function streamInto(el, key, task, p, fmt = rich) { function complete(value) {
     el.innerHTML = fmt(value);
     if (task === 'recap' && synth && value.trim()) {
@@ -509,7 +510,7 @@ const KINDS = {
   },
   own() { put('', `<h3>In your own words</h3><p class="muted" style="margin-bottom:12px">Explain what you just read as if to a friend. You’ll hear what you got and what’s missing.</p><form data-f="own"><textarea name="q" rows="5" aria-label="Your explanation" placeholder="It’s about…"></textarea><div class="row-a"><button type="button" class="quiet" data-a="mic">${I(IC.mic, ' class="sm"')}Say it</button><button class="btn">Check it</button></div></form><div id="ow"></div>`); },
   ask(a) { S.sel || S.play || dark(); put('', `<div id="out">${wait()}</div>`); thread().then(t => { S.t = t; if (S.kind === 'ask') { askView(t); if (a?.voice) startRec(); } }); },
-  type() { const o = (k, l, v) => `<div class="seg">${l.map((n, i) => `<button data-a="set" data-k="${k}" data-n="${i}" aria-pressed="${v === i}"${k === 'face' ? ` style="font-family:${FACES[L_().f[i]][1].replace(/'/g, '&#39;')}"` : ''}>${n[0]}</button>`).join('')}</div>`, vs = voices(), sel = (l, c, op) => `<label class="li"><span><b>${l}</b></span><select data-c="${c}">${op}</select></label>`; put('', `<button class="li go" style="border:0;margin:-6px 0 8px" data-a="look"><span><b>Look</b></span><i>${L_().n}${chev}</i></button>${themes()}<div class="rng"><button data-a="size" data-n="-1" style="font-size:16px" aria-label="Smaller text">A</button><input type="range" min="15" max="29" value="${S.fs}" aria-label="Text size"><button data-a="size" data-n="1" style="font-size:26px" aria-label="Larger text">A</button></div>${o('face', L_().f.map(i => FACES[i]), S.face)}<p class="lbl">Line spacing</p>${o('lh', LHS, S.lh)}<p class="lbl">Open answers in</p>${WIDE ? `<div class="seg">${[[0, 'Panel'], [2, 'Full screen']].map(([i, n]) => `<button data-a="set" data-k="openIn" data-n="${i}" aria-pressed="${(S.openIn === 2) === (i === 2)}">${n}</button>`).join('')}</div>` : o('openIn', [['Sheet'], ['Tall sheet'], ['Full screen']], S.openIn)}<p class="lbl">Pause at the end of a chapter</p>${o('pauseEnd', [['No'], ['Yes']], S.pauseEnd)}${sel('My language', 'lang', Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join(''))}${S.lang !== 'en' ? `<p class="lbl" style="margin-top:14px">Explain things in</p>${o('mine', [['English'], [LANGS[S.lang]]], S.mine)}` : ''}${`<button class="li" data-a="prompts"><span><b>Saved prompts</b></span>${chev}</button>`}${vs.length > 1 ? sel('Reading voice', 'voice', `<option value="">Automatic</option>` + vs.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === S.voice ? ' selected' : ''}>${esc(v.name.replace(/\s*\(.*/, ''))}</option>`).join('')) : ''}`); $('input', body).oninput = e => { S.fs = +e.target.value; layout(); saveSet(); }; },
+  type() { const o = (k, l, v) => `<div class="seg">${l.map((n, i) => `<button data-a="set" data-k="${k}" data-n="${i}" aria-pressed="${v === i}"${k === 'face' ? ` style="font-family:${FACES[L_().f[i]][1].replace(/'/g, '&#39;')}"` : ''}>${n[0]}</button>`).join('')}</div>`, vs = voices(), sel = (l, c, op) => `<label class="li"><span><b>${l}</b></span><select data-c="${c}">${op}</select></label>`; put('', `<button class="li go" style="border:0;margin:-6px 0 8px" data-a="look"><span><b>Look</b></span><i>${L_().n}${chev}</i></button>${themes()}<div class="rng"><button data-a="size" data-n="-1" style="font-size:16px" aria-label="Smaller text">A</button><input type="range" min="15" max="29" value="${S.fs}" aria-label="Text size"><button data-a="size" data-n="1" style="font-size:26px" aria-label="Larger text">A</button></div>${o('face', L_().f.map(i => FACES[i]), S.face)}<p class="lbl">Line spacing</p>${o('lh', LHS, S.lh)}<p class="lbl">Open answers in</p>${WIDE ? `<div class="seg">${[[0, 'Panel'], [2, 'Full screen']].map(([i, n]) => `<button data-a="set" data-k="openIn" data-n="${i}" aria-pressed="${(S.openIn === 2) === (i === 2)}">${n}</button>`).join('')}</div>` : o('openIn', [['Sheet'], ['Tall sheet'], ['Full screen']], S.openIn)}<p class="lbl">Pause at the end of a chapter</p>${o('pauseEnd', [['No'], ['Yes']], S.pauseEnd)}${sel('My language', 'lang', Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === S.lang ? ' selected' : ''}>${n}</option>`).join(''))}${S.lang !== 'en' ? `<p class="lbl" style="margin-top:14px">Explain things in</p>${o('mine', [['English'], [LANGS[S.lang]]], S.mine)}` : ''}${`<button class="li" data-a="prompts"><span><b>Saved prompts</b></span>${chev}</button>`}${sel('Reading voice', 'voice', '<option value="">Automatic</option>' + `<option value="device"${S.voice === 'device' ? ' selected' : ''}>Device voice</option>` + (/^(en|es)(-|$)/i.test(B()?.lang || 'en') || S.voice === 'kokoro' ? `<option value="kokoro"${S.voice === 'kokoro' ? ' selected' : ''}>Kokoro (English and Spanish)</option>` : '') + vs.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === S.voice ? ' selected' : ''}>${esc(v.name.replace(/\s*\(.*/, ''))}</option>`).join(''))}${!__APP__ && /^(en|es)(-|$)/i.test(B()?.lang || 'en') ? '<p class="muted">Kokoro downloads about 125 MB on first use, including when Automatic switches to it.</p>' : ''}${Who.user?.owner ? '<p class="muted">Automatic sends short passages to Gemini when connected.</p>' : ''}`); $('input', body).oninput = e => { S.fs = +e.target.value; layout(); saveSet(); }; },
   look() { put('', `<div class="lks">${Object.entries(LOOKS).map(([k, l]) => { const t = l.t.find(x => x[0] === S.theme) || l.t[/dusk|night/.test(S.theme) ? l.t.length - 1 : 0], f = FACES[l.f[0]][1].replace(/'/g, '&#39;'); return `<button data-a="setlook" data-k="${k}" aria-pressed="${S.look === k}"><span class="lk" style="background:${t[2]};color:${t[3]};font-family:${f}">Read it, then <i style="background:${k === 'ink' ? t[3] : l.mk};color:${k === 'ink' ? t[2] : '#1d1d1f'}">understand</i> it<u style="background:${k === 'ink' ? '#0a0a0a' : t[0] === 'night' ? '#24272b' : l.sh[0]}"></u></span><b>${l.n}</b><small>${l.d}</small></button>`; }).join('')}</div>${themes()}`); },
   toc() { const b = B(), cur = chapIx(b, S.s, S.anchor), m = b.marks || []; put('', `<h3>${esc(b.t)}</h3><button class="next" data-a="study">Quiz or flashcards${chev}</button><button class="next" style="border:0" data-a="recapnow">What’s happened so far${chev}</button><button class="next" data-a="map">Book map${chev}</button>${m.map((k, i) => `<button class="li" data-a="bmark" data-n="${i}"><span><b>Bookmark</b><small class="serif">${esc(k.t)}…</small></span><i>${Math.round(frac(b, k) * 100)}%</i></button>`).join('')}${b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(c.d, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span><i>${Math.round(frac(b, c) * 100)}%</i></button>${LEARN.bulb(b, i)}</div>`).join('')}`); setTimeout(() => { const e = $('.li.sel', body); if (e && S.kind === 'toc') body.scrollTop = e.offsetTop - body.offsetTop + e.offsetHeight < body.clientHeight - 24 ? 0 : Math.max(0, e.offsetTop - body.offsetTop - Math.round(body.clientHeight * .35)); }, 60); },
   note(a) { put('', `<h3>Note</h3><p class="say serif">${esc(a.t)}</p><div class="actions"><button class="quiet wide" data-a="tonote">Go to it in the book</button></div>`); },
@@ -531,19 +532,158 @@ const md = () => markdown(KEPT.filter(k => S.scope === 'all' || k.b === S.scope)
 /* ---------- listening ---------- */
 const synth = window.speechSynthesis; let lock, tok = 0; synth?.getVoices(); if (synth) synth.onvoiceschanged = () => {};
 const voice = () => { const v = voices(); return v.find(x => x.voiceURI === S.voice) || v.find(x => /premium|enhanced|natural|neural/i.test(x.name)) || v.find(x => /google|siri|samantha|daniel/i.test(x.name)) || v.find(x => x.default) || v[0]; };
-function listen() { if (!synth) return toast('This browser can’t read aloud.'); if (!sents().length) return; chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {}); }
+function listen() { if (!synth && !window.AudioContext && !window.webkitAudioContext) return toast('This browser can’t read aloud.'); if (!sents().length) return; if (S.play) stop(); chrome(false); const i = sentAt(S.anchor), s = sents(); S.play = {i: s[i].a < S.anchor - 2 && s[i + 1] ? i + 1 : i, on: true}; $('#hint').hidden = true; $('#player').classList.remove('off'); resume(); const play = S.play; navigator.wakeLock?.request('screen').then(l => S.play === play ? lock = l : l.release()).catch(() => {}); }
 function follow2() { const s = sents()[S.play.i]; mark('now', [[s.a, s.z]]); const pg = pageOf(s.a); if (!seen(pg)) go(pg); if (!S.kind) { const D = dev.getBoundingClientRect(), cur = new DOMMatrix(getComputedStyle(lift).transform).m42, bs = rects(s.a, s.z).filter(r => r.left >= D.left && r.left < D.right).map(r => r.bottom - D.top - cur), y = Math.max(0, Math.max(0, ...bs) + 26 - (H - $('#player').offsetHeight)); lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); } }
-function speakS() { const p = S.play, my = ++tok; if (!p?.on) return; const s = sents()[p.i]; if (!s) { nextSecPlay(); return; } follow2(); const u = new SpeechSynthesisUtterance(text.slice(s.a, s.z)); const v = voice(); if (v) u.voice = v; u.lang = v?.lang || B().lang; u.rate = S.rate; u.onboundary = e => { if (my !== tok || e.name === 'sentence') return; const o = s.a + e.charIndex, w = word(o); mark('say', [w]); const pg = pageOf(o); if (!seen(pg)) go(pg); }; const t0 = Date.now(); u.onend = () => { if (my !== tok || !S.play?.on) return; if (Date.now() - t0 < 60 && s.z - s.a > 12) { if ((p.fast = (p.fast || 0) + 1) > 3) { pause(); toast('This device has no voice for this book’s language.'); return; } } else p.fast = 0; p.i++; speakS(); }; u.onerror = e => { if (my !== tok || /cancel|interrupt/.test(e.error)) return; pause(); toast('Reading aloud stopped. Tap play to go on.'); }; S.u = u; synth.speak(u); }
-async function nextSecPlay() { const p = S.play; for (let n = S.s + 1; n < B().lens.length; n++) { if (B().lens[n] < 3) continue; await goSec(n); if (S.play !== p) return; p.i = 0; if (sents().length) return speakS(); } pause(); }
+function narrationChunk(first, list) {
+  const start = list[first];
+  if (!start || start.z - start.a > 500) return null;
+  let last = first;
+  while (list[last + 1] && list[last + 1].z - start.a <= 500) last++;
+  return {first, last, text: text.slice(start.a, list[last].z)};
+}
+
+function prepareNarration(play, chunk) {
+  const start = sents()[chunk.first].a;
+  return narrationBuffer(play.audio, {
+    book: S.book, mode: S.voice === 'kokoro' ? 'kokoro' : 'auto',
+    cloud: Who.user?.owner === true,
+    text: chunk.text, lang: B().lang || 'en', title: B().t.slice(0, 160),
+    before: text.slice(Math.max(0, start - 320), start)
+  }, play.abort.signal);
+}
+
+async function speakS() {
+  const play = S.play, current = ++tok;
+  if (!play?.on) return;
+  const list = sents();
+  if (!list[play.i]) return nextSecPlay();
+  mark('say', []);
+  follow2();
+  if (!play.audio || !play.abort) return speakDevice(current);
+  const chunk = narrationChunk(play.i, list);
+  if (!chunk) return speakDevice(current);
+  const section = S.s, book = S.book;
+  const active = () => current === tok && play.on && S.s === section && S.book === book;
+  const waiting = play.prefetch;
+  play.prefetch = null;
+  const loading = setTimeout(() => {
+    if (active()) toast('Preparing narration…');
+  }, 1400);
+  const buffer = await (waiting?.first === chunk.first ? waiting.result : prepareNarration(play, chunk));
+  clearTimeout(loading);
+  if (!active()) return;
+  if (!buffer || play.audio.state !== 'running') return speakDevice(current);
+
+  const source = play.audio.createBufferSource();
+  const rate = S.rate, started = play.audio.currentTime;
+  source.buffer = buffer;
+  source.playbackRate.value = rate;
+  source.connect(play.audio.destination);
+  play.source = source;
+  source.onended = () => {
+    cancelAnimationFrame(play.frame);
+    source.disconnect();
+    if (!active()) return;
+    play.source = null;
+    play.i = chunk.last + 1;
+    speakS();
+  };
+  try { source.start(); } catch {
+    source.onended = null;
+    source.disconnect();
+    play.source = null;
+    return speakDevice(current);
+  }
+  const next = narrationChunk(chunk.last + 1, list);
+  if (next) play.prefetch = {first: next.first, result: prepareNarration(play, next)};
+
+  // Gemini returns audio without word timings. Use sentence lengths to follow along.
+  const start = list[chunk.first].a;
+  const update = () => {
+    if (!active()) return;
+    const progress = (play.audio.currentTime - started) * rate / buffer.duration;
+    const offset = start + Math.min(1, progress) * chunk.text.length;
+    let i = play.i;
+    while (i < chunk.last && list[i + 1].a <= offset) i++;
+    if (i !== play.i) { play.i = i; follow2(); }
+    play.frame = requestAnimationFrame(update);
+  };
+  play.frame = requestAnimationFrame(update);
+}
+
+function speakDevice(my) { const p = S.play, s = sents()[p.i]; if (!synth) { pause(); return toast('No reading voice is available.'); } const u = new SpeechSynthesisUtterance(text.slice(s.a, s.z)); const v = voice(); if (v) u.voice = v; u.lang = v?.lang || B().lang; u.rate = S.rate; u.onboundary = e => { if (my !== tok || e.name === 'sentence') return; const o = s.a + e.charIndex, w = word(o); mark('say', [w]); const pg = pageOf(o); if (!seen(pg)) go(pg); }; const t0 = Date.now(); u.onend = () => { if (my !== tok || !S.play?.on) return; if (Date.now() - t0 < 60 && s.z - s.a > 12) { if ((p.fast = (p.fast || 0) + 1) > 3) { pause(); toast('This device has no voice for this book’s language.'); return; } } else p.fast = 0; p.i++; speakS(); }; u.onerror = e => { if (my !== tok || /cancel|interrupt/.test(e.error)) return; pause(); toast('Reading aloud stopped. Tap play to go on.'); }; S.u = u; synth.speak(u); }
+async function nextSecPlay() { const p = S.play; for (let n = S.s + 1; n < B().lens.length; n++) { if (B().lens[n] < 3) continue; p.turning = true; try { await goSec(n); } finally { p.turning = false; } if (S.play !== p) return; p.i = 0; if (sents().length) return speakS(); } pause(); }
 function btnPlay() { const b = $('#pp'), on = S.play?.on; b.innerHTML = I(on ? IC.pause : IC.play); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
-function pause() { tok++; if (S.play) { S.play.on = false; synth?.cancel(); } btnPlay(); }
-function resume() { if (!S.play) return; synth.cancel(); S.play.on = true; btnPlay(); speakS(); }
+function cancelNarration(play) {
+  play.abort?.abort();
+  play.prefetch = null;
+  cancelAnimationFrame(play.frame);
+  if (play.source) {
+    play.source.onended = null;
+    play.source.stop();
+    play.source.disconnect();
+    play.source = null;
+  }
+  synth?.cancel();
+}
+function pause() { tok++; if (S.play) { S.play.on = false; cancelNarration(S.play); } btnPlay(); }
+function resume() {
+  const play = S.play;
+  if (!play) return;
+  ++tok;
+  cancelNarration(play);
+  play.audio = !S.voice || S.voice === 'kokoro' ? unlockNarration() : null;
+  play.abort = play.audio ? new AbortController() : null;
+  play.on = true;
+  btnPlay();
+  speakS();
+}
 function stop() { pause(); lock?.release?.().catch?.(() => {}); lock = null; if (S.play && !S.kind) { lift.style.transform = ''; pager.classList.remove('up'); } S.play = null; mark('now', []); mark('say', []); $('#player').classList.add('off'); }
 let saying = 0; function say(t) { if (!synth) return; const u = new SpeechSynthesisUtterance(t.replace(/\[[\d, ]+\]/g, '')), l = S.mine ? S.lang : 'en', v = synth.getVoices().filter(v => v.lang.startsWith(l)); const x = v.find(x => x.voiceURI === S.voice) || v.find(x => /premium|enhanced|natural/i.test(x.name)) || v[0]; if (x) u.voice = x; u.lang = l; saying = 1; u.onend = () => saying = 0; S.u = u; synth.speak(u); } const hush = () => { if (saying) { synth.cancel(); saying = 0; } };
 function dropRec() { S.rec?.cancel?.(); S.rec = null; }
-async function startRec(target) { if (!Who.user?.owner && K.on) return toast("Type your question to use ChatGPT."); hush(); if (S.rec) return stopRec(); if (!navigator.mediaDevices || !window.MediaRecorder) return toast('This browser can’t record. You can type instead.'); if (!K.on) return open('locked', 'half'); const box = target || $('.askf', body); S.rec = {target}; const vals = Array(24).fill(.05), w = document.createElement('div'); w.className = 'wave live'; w.innerHTML = '<span>' + '<i></i>'.repeat(24) + '</span><button type="button" class="chip" data-a="mic">Done</button>';
-  try { let k = 0; const r = await recorder(l => { if (k++ % 4) return; vals.push(Math.min(1, l * 1.8 + .05)); vals.shift(); $$('i', w).forEach((e, i) => e.style.transform = `scaleY(${vals[i]})`); }); if (!S.rec || !box?.isConnected) { r.cancel(); S.rec = null; return; } S.rec = Object.assign(r, {target, w, box}); box.before(w); box.hidden = true; r.onSilence(() => target || stopRec()); if (S.t && S.kind === 'ask') draws(S.t); grow(); } catch (e) { S.rec = null; toast(/NotAllowed|Security/.test(e.name) ? 'The microphone is off for Gloss. Turn it on in your settings, or type instead.' : 'No microphone found. You can type instead.'); } }
-async function stopRec() { const r = S.rec; if (!r?.stop) return; S.rec = null; r.w.innerHTML = '<p class="muted">Writing down what you said…</p>'; r.w.classList.remove('live'); try { const {text: t} = await call('transcribe', {audio: await r.stop()}); r.w.remove(); r.box.hidden = false; if (!t) { toast('I didn’t catch that. Try again, or type it.'); if (S.t) draws(S.t); return; } if (r.target) { const a = $('textarea', r.target); a.value = (a.value ? a.value + ' ' : '') + t; } else { const x = await askQ(t); if (S.play && x?.done && S.kind === 'ask') say(x.txt); } } catch (e) { r.w.remove(); r.box.hidden = false; toast(e.message || 'That didn’t work.'); } }
+async function startRec(target) { if (!Who.user?.owner && K.on) return toast("Type your question to use ChatGPT."); hush(); if (S.rec) return stopRec(); if (!navigator.mediaDevices || !window.MediaRecorder) return toast('This browser can’t record. You can type instead.'); if (!K.on) return open('locked', 'half'); const box = target || $('.askf', body);
+  const [a, z] = S.sel || [firstOn(S.page), endOfPage()];
+  const context = {
+    title: B().t.slice(0, 160), lang: B().lang || 'en',
+    before: text.slice(Math.max(0, a - 500), a),
+    passage: text.slice(a, Math.min(z, a + 800))
+  };
+  const book = S.book, section = S.s, thread = S.t, kind = S.kind;
+  const recording = S.rec = {target}; const vals = Array(24).fill(.05), w = document.createElement('div'); w.className = 'wave live'; w.innerHTML = '<span>' + '<i></i>'.repeat(24) + '</span><button type="button" class="chip" data-a="mic">Done</button>';
+  try { let k = 0; const r = await recorder(l => { if (k++ % 4) return; vals.push(Math.min(1, l * 1.8 + .05)); vals.shift(); $$('i', w).forEach((e, i) => e.style.transform = `scaleY(${vals[i]})`); }); if (S.rec !== recording || !box?.isConnected) { r.cancel(); if (S.rec === recording) S.rec = null; return; } S.rec = Object.assign(r, {target, w, box, context, book, section, thread, kind}); box.before(w); box.hidden = true; r.onSilence(() => target || stopRec()); if (S.t && S.kind === 'ask') draws(S.t); grow(); } catch (e) { if (S.rec !== recording) return; S.rec = null; toast(/NotAllowed|Security/.test(e.name) ? 'The microphone is off for Gloss. Turn it on in your settings, or type instead.' : 'No microphone found. You can type instead.'); } }
+async function stopRec() {
+  const recording = S.rec;
+  if (!recording?.stop) return;
+  S.rec = null;
+  recording.w.innerHTML = '<p class="muted">Writing down what you said…</p>';
+  recording.w.classList.remove('live');
+  const active = () => S.book === recording.book && S.s === recording.section &&
+    S.kind === recording.kind && recording.box.isConnected &&
+    (recording.target || S.t === recording.thread);
+  try {
+    const audio = await recording.stop();
+    if (!active()) return;
+    const {text: transcript} = await call('transcribe', {audio, ...recording.context});
+    if (!active()) return;
+    recording.w.remove();
+    recording.box.hidden = false;
+    if (!transcript) {
+      toast('I didn’t catch that. Try again, or type it.');
+      if (S.t) draws(S.t);
+    } else if (recording.target) {
+      const input = $('textarea', recording.target);
+      if (input) input.value = (input.value ? input.value + ' ' : '') + transcript;
+    } else {
+      const answer = await askQ(transcript, recording.thread);
+      if (S.play && answer?.done && active()) say(answer.txt);
+    }
+  } catch (error) {
+    if (active()) toast(error.message || 'That didn’t work.');
+  } finally {
+    recording.w.remove();
+    recording.box.hidden = false;
+  }
+}
 
 /* ---------- adding and removing books ---------- */
 async function addFiles(fs, extra) { let last; for (const f of fs) { toast(`Opening ${extra?.t || f.name.replace(/\.epub$/i, '')}…`); await new Promise(r => setTimeout(r, 30)); try { const buf = await f.arrayBuffer(), id = await hashOf(buf); const b = BOOKS[id]; if (b && !b.away) { last = id; continue; } const p = await parseEpub(buf); if (b) { await sync.fill(b, {start: p.book.start, toc: p.book.toc, idx: p.book.idx, lens: p.book.lens}, p); last = id; continue; } Object.assign(p.book, {id, added: Date.now(), cover: p.cover}, p.cover ? await measure(p.cover) : {}, extra || {}); BOOKS[id] = p.book; try { await db.addBook(id, p, sync.row('book', id, {add: 1})); } catch (e) { delete BOOKS[id]; throw e; } sync.added(id); last = id; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.message || 'That file didn’t open.'); console.warn(e); return; } } if (last) { navigator.storage?.persist?.(); $('#toast').hidden = true; closeSheet(); if (S.view !== 'reader') { BOOKS[last].opened ??= Date.now(); saveBook(BOOKS[last]); view('lib'); openBook(last, $('.hero .cover')); } } }
@@ -665,7 +805,7 @@ const A = {
       $('#reader').classList.remove('away');
       return restore();
     }
-    const r = S.ret; $('#pill').hidden = true; closeSheet(); dark(); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } if (!r.sel && r.kind !== 'ask') dark(); },
+    const r = S.ret; $('#pill').hidden = true; if (S.play) stop(); closeSheet(); dark(); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (/^(guide|map|term)$/.test(r.kind)) { open(r.kind, r.snap || 'half', r.arg); if (r.snap === 'full') { S.tall = r.tall; snapTo('full'); } return; } if (!r.sel && r.kind !== 'ask') dark(); },
   tonote() { const a = S.arg; jump({b: S.book, s: a.s, o: a.o}); }, nextsec() { closeSheet(); goSec(S.s + 1); }, quiz: () => open('quiz', 'full'), study: () => open('study','half'),
   practice(b) { open('quiz','full',{cards:!!b.dataset.cards,whole:!!b.dataset.whole}); },
   flip() {
@@ -699,7 +839,7 @@ const locked = () => N ? '<p class="say">Connect ChatGPT to use your own plan. N
 const FORMS = {ask(f) { const i = f.elements.q, q = i.value; i.value = ''; i.blur(); askQ(q); }, async own(f) { const q = f.elements.q.value.trim(); if (!q) return; document.activeElement?.blur(); const el = $('#ow'), b = B(); el.innerHTML = '<div class="gap"></div>' + wait(); grow(); try { const t = await readText(); await call('check', {title: b.t, author: b.a, chapter: chap(b, S.s, S.anchor), text: t, q, answerLang: answerLang()}, s => { if (el.isConnected) { el.innerHTML = '<div class="gap"></div>' + rich(s); grow(); } }); } catch (e) { el.innerHTML = '<div class="gap"></div>' + fail(e, 'x'); } setTimeout(() => el.scrollIntoView?.({behavior: 'smooth', block: 'nearest'}), 200); },
 };
 Object.assign(FORMS, ME.FORMS, LEARN.FORMS); dev.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
-const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } }, voice(v) { S.voice = v; saveSet(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, async note(v, e) { const k = KEPT.find(x => x.id === e.dataset.id); if (!k) return; k.note = v.trim(); const i = WIDE && S.view === 'kept' && $('.item.sel'); if (i) { $(':scope>b', i)?.remove(); if (k.note) $('q', i).insertAdjacentHTML('afterend', `<b>${esc(k.note)}</b>`); } await putKept(k); }};
+const CH = {pic(v) { if (!v) return; if (S.kind === 'guide') return LEARN.pic(v); S.kindOf = v; LENS.visualize(); }, lang(v) { S.lang = v; if (v === 'en') S.mine = 0; saveSet(); if (S.kind === 'pass') LENS.translate(); else { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } }, voice(v) { S.voice = v; saveSet(); if (S.play?.on) resume(); }, scope(v) { S.scope = v; $('pre', body).textContent = md(); }, async note(v, e) { const k = KEPT.find(x => x.id === e.dataset.id); if (!k) return; k.note = v.trim(); const i = WIDE && S.view === 'kept' && $('.item.sel'); if (i) { $(':scope>b', i)?.remove(); if (k.note) $('q', i).insertAdjacentHTML('afterend', `<b>${esc(k.note)}</b>`); } await putKept(k); }};
 dev.addEventListener('change', e => CH[e.target.dataset.c]?.(e.target.value, e.target)); dev.addEventListener('input', e => { if (e.target.dataset.c === 'note') CH.note(e.target.value, e.target); if (e.target.closest('.askf')) e.target.closest('.askf').classList.toggle('has', !!e.target.value.trim()); });
 async function fade(f) { const r = $('#reader'); if (!calm) await r.animate([{opacity: 1}, {opacity: 0}], {duration: 130, fill: 'forwards'}).finished; await f(); r.getAnimations().forEach(a => a.cancel()); if (!calm) r.animate([{opacity: 0}, {opacity: 1}], {duration: 210}); }
 dev.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, e); }); dev.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,pre')) e.preventDefault(); });
