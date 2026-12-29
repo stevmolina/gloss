@@ -623,7 +623,7 @@ svg.sm{width:20px;height:20px}
 #sheet[data-kind=prompts] [data-a=promptedit][data-k=""]{margin-top:auto}
 #sheet[data-kind=item] textarea{flex:1 0 128px;min-height:128px}
 #sheet[data-kind=out] [data-a=outsave]:disabled{opacity:.55}#sheet[data-kind=out][data-snap=screen] #body>.pts{margin-top:auto}
-.peek{background:var(--now);border-radius:12px;padding:14px 16px;margin-top:8px;font-size:16px;line-height:1.45}.peek>*{display:block;margin:0 0 6px}.peek>:last-child{margin:0}.peek small{color:var(--soft);font-size:13.5px}
+.outpeek{background:var(--now);border-radius:12px;padding:14px 16px;margin-top:8px;font-size:16px;line-height:1.45}.outpeek>*{display:block;margin:0 0 6px}.outpeek>:last-child{margin:0}.outpeek small{color:var(--soft);font-size:13.5px}
 [data-look=clear] #sheet pre{background:var(--now)}
 #sheet[data-snap=screen] .branches>b{display:none}
 #sheet[data-snap=screen] .card-why{font-size:17px;line-height:1.52}

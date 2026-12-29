@@ -54,7 +54,7 @@ export function setup({S, $, open, put, grow, toast, body, kept, books}) {
     const n = out.highlights, what = n ? count(n, 'highlight') : 'your saved answers';
     return `Take ${what} from ${count(out.shelf.length, 'book')} with you, as linked notes.`;
   };
-  const preview = s => !s ? '' : `<p class="muted">For example:</p><div class="peek serif"><b>${esc(s.title)}</b>${s.chapter ? `<small>${esc(s.chapter)}</small>` : ''}<q>${esc(s.text.length > 160 ? s.text.slice(0, 159) + '…' : s.text)}</q>${s.thought ? `<p>${esc(s.thought.slice(0, 160))}</p>` : ''}${s.themes.length ? `<small>Themes: ${s.themes.map(esc).join(', ')}</small>` : ''}</div>`;
+  const preview = s => !s ? '' : `<p class="muted">For example:</p><div class="outpeek serif"><b>${esc(s.title)}</b>${s.chapter ? `<small>${esc(s.chapter)}</small>` : ''}<q>${esc(s.text.length > 160 ? s.text.slice(0, 159) + '…' : s.text)}</q>${s.thought ? `<p>${esc(s.thought.slice(0, 160))}</p>` : ''}${s.themes.length ? `<small>Themes: ${s.themes.map(esc).join(', ')}</small>` : ''}</div>`;
   const inside = out => `<p class="say sm">A note for each book${out.themes ? ' and each theme' : ''}. In Obsidian they open as linked notes.</p><p class="muted">${count(out.shelf.length, 'book note')}${out.themes ? ` and ${count(out.themes, 'theme note')}` : ''}, and a table of your highlights.</p>${preview(out.sample)}`;
   const row = (...buttons) => `<div class="row-a">${buttons.join('')}</div>`;
   const button = (a, label) => `<button class="quiet" data-a="${a}">${label}</button>`;
