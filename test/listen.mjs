@@ -233,6 +233,12 @@ async function app() {
     P = await d.phone(); ok('choosing one starts again there, without its audio, the timer going on', P.voice === 'com.apple.voice.enhanced.en-US.Ava' && P.clips.length === 0 && P.minutes === 30 && P.left < 1800 - 90);
     await d.ev(() => { closeSheet(); S.voice = ''; });
 
+    // Another voice is still on its way when he pauses, or is done: the old reading does not go on by itself.
+    const change = v => d.ev(v => { S.voice = v; document.querySelector('#pp').click(); document.querySelector('#pp').click(); document.querySelector('#pp').click(); }, v);
+    await d.ev(() => { if (!S.play.on) A.pp(); }); await wait(200); await change('device'); await wait(400);
+    ok('pausing while another voice is on its way stops the old one', (await d.phone()).state === 'paused' && !(await d.at()).on);
+    await d.p.click('#pp'); await d.p.waitForFunction(() => window.phone.P.state === 'playing' && window.phone.P.voice === 'device'); await d.ev(() => { S.voice = ''; });
+
     // Gone with the book, the reader and the account.
     const idle = async name => { await wait(300); ok(name, (await d.phone()).state === 'idle' && !await d.ev(() => S.play)); };
     await d.p.click('[data-a=stop]'); await idle('Done stops the phone');

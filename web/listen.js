@@ -47,7 +47,8 @@ async function picture(html) {
 export function listening(plugin, app) {
   const {S} = app;
   // The queue the phone holds now. An item's id is its place in `items`.
-  let q = null, voices = [], latest = null, showing = false, context;
+  // `held` says the phone has a queue, also while a new one is being made here.
+  let q = null, held = false, voices = [], latest = null, showing = false, context;
   const call = (name, value) => plugin[name](value).catch(e => console.warn(e));
   const timerCode = choice => choice === 'end' ? -1 : choice;
   const clipped = () => !S.voice || S.voice === 'kokoro';
@@ -120,6 +121,8 @@ export function listening(plugin, app) {
   }
   // `again` is a new queue in the middle of listening: the phone's timer goes on as it was.
   async function start(again) {
+    // The old voice does not read on while the new queue is made.
+    if (held) call('pause');
     drop();
     const b = app.book(), play = S.play, at = app.sentence();
     if (!b || !play) return;
@@ -140,7 +143,7 @@ export function listening(plugin, app) {
     const [sound, cover] = await Promise.all([Promise.race([first, pause(8000)]), picture(app.cover(b))]);
     clearTimeout(slow);
     if (q !== mine) return;
-    mine.started = true;
+    mine.started = held = true;
     await call('start', {session: mine.id, book: b.id, title: b.t, author: b.a || '', cover, chapters: b.toc.map(c => c.t), items: mine.items, index: mine.current, rate: mine.rate, voice: mine.voice, clips: sound ? [sound] : [], ...(again ? {} : {timer: timerCode(app.timer())})});
     // Audio that was too slow for the start still counts.
     if (sound === undefined) first.then(late => late && q === mine && call('clip', {session: mine.id, ...late}));
@@ -175,7 +178,7 @@ export function listening(plugin, app) {
     if (e.id != null) mine.current = e.id;
     app.on(e.state === 'playing');
     // The end of what was handed over. Playing again starts from the sentence on screen.
-    if (e.state === 'ended') drop();
+    if (e.state === 'ended') { held = false; drop(); }
     if (!document.hidden && e.s != null) show(e, mine.b.id);
     if (q === mine) more(mine);
   }
@@ -189,10 +192,10 @@ export function listening(plugin, app) {
     if (!mine?.started) return;
     const now = await plugin.state().catch(() => null);
     if (!now || q !== mine) return;
-    if (now.session !== mine.id) { drop(); app.on(false); } else heard(now);
+    if (now.session !== mine.id) { held = false; drop(); app.on(false); } else heard(now);
   });
   // The page goes when another account takes over. The reading goes with it.
-  addEventListener('pagehide', () => { drop(); call('stop'); });
+  addEventListener('pagehide', () => { drop(); held = false; call('stop'); });
 
   return {
     voices: () => voices,
@@ -210,8 +213,9 @@ export function listening(plugin, app) {
       if (!q.started) drop(); else call('pause');
     },
     stop() {
-      if (!q) return;
       drop();
+      if (!held) return;
+      held = false;
       call('stop');
     },
     back() {
@@ -227,11 +231,12 @@ export function listening(plugin, app) {
       // Only forward, only in that book, and only if the place was not moved since.
       if (p && saved?.book === b.id && saved.s === p.s && saved.o === p.o && place.s < b.lens.length && (place.s > p.s || place.s === p.s && place.a > p.o)) await app.moved(b, {s: place.s, o: place.a}, place.at);
       if (now?.state !== 'playing' && now?.state !== 'paused') return;
+      held = true;
       const there = app.books()[now.book];
       if (now.state === 'playing' && there && !there.away && !S.play && await app.reopen(now.book, now.s, now.a)) {
         if (now.timer) app.told({choice: now.timer.minutes < 0 ? 'end' : now.timer.minutes, left: now.timer.left});
         await start(true);
-      } else if (!S.play) call('stop');
+      } else if (!S.play) this.stop();
     }
   };
 }

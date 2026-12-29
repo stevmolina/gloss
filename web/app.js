@@ -951,7 +951,7 @@ let libraryAccount = Who.user?.acct;
 const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() {
     if (libraryAccount !== Who.user?.acct) {
       libraryAccount = Who.user?.acct;
-      if (S.play) stop();
+      if (S.play && LISTEN) stop();
       graphState = graph = null;
       clearFilters();
       for (const dialog of $$('dialog.drill[open]')) dialog.close();
