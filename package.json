@@ -27,11 +27,15 @@
   "fflate": "^0.8.2",
   "misaki-js": "0.2.0",
   "misaki-js-es-data": "0.1.0",
-  "onnxruntime-web": "1.22.0"
+  "onnxruntime-web": "1.22.0",
+  "pdfjs-dist": "6.4.299"
  },
  "pnpm": {
   "onlyBuiltDependencies": [
    "esbuild"
+  ],
+  "ignoredOptionalDependencies": [
+   "@napi-rs/canvas"
   ]
  }
 }

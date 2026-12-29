@@ -4,7 +4,7 @@ import {esc} from './covers.js';
 import {day, schedule, valid} from './review.js';
 import {choose, cueOf} from './theme-plan.js';
 import {sourceHtml} from './drill.js';
-import {tags as topics} from './thread.js';
+import {tags as topics, thoughts} from './thread.js';
 import {fold, shut} from './levels.js';
 import * as db from './store.js';
 
@@ -80,7 +80,7 @@ export function setup({S, $, open, put, grow, closeSheet, toast, chev, books, ke
     if (session !== now || !sheetOpen() || now.items[now.at] !== k) return;
     const q = question(k, plan.card(k)), asked = cueOf(k), cue = asked.startsWith('Complete') ? '“' + asked.replace(/^Complete the passage: /, '').replace(/[\s,;:.—-]+…$/, '…') + '”' : 'A few words you kept. What were they?';
     const top = `<p class="muted">${now.at + 1} of ${now.items.length}</p><p class="muted">${where(k)}</p>`;
-    const note = k.note ? `<p class="card-why">${esc(k.note)}</p>` : '';
+    const said = thoughts(k)[0]?.txt, note = said ? `<p class="card-why">${esc(said)}</p>` : '';
     if (!revealed) return page(top + (q ? `<h3 class="serif">${esc(q.q)}</h3>` : `<p class="say serif item-q">${esc(cue)}</p>`),
       `<button class="btn" data-a="todayShow">${q ? 'Show answer' : 'Show the passage'}</button>`);
     const answer = q ? q.options[q.answer] : '';

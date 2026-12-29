@@ -8,13 +8,18 @@ let ff = ''; for (const f of F) { fs.copyFileSync(nm(`${f[3]}/files/${f[4]}.woff
 const VERSION = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const h = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10), mic = `/a/mic-${h(r('mic.js'))}.js`; fs.writeFileSync(D + mic, r('mic.js')); // The browser loads it by itself, next to the sound.
 const o = {bundle: true, minify: true, write: false, charset: 'utf8', target: ['safari17', 'chrome110'], define: {__MIC__: JSON.stringify(mic), __APP__: String(APP), __SERVER__: JSON.stringify(APP ? LIVE : ''), __VERSION__: JSON.stringify(VERSION)}};
+// What opens a PDF is its own set of files, named by what is in them, and only fetched by someone who adds one.
+const pdf = await Promise.all([['read', 'pdf-engine'], ['worker', 'pdf-worker'], ['flow', 'pdf-flow-worker']].map(async ([to, from]) => [to, (await build({...o, entryPoints: [`web/${from}.js`], format: 'esm', external: ['module', 'fs', 'url'], legalComments: 'none'})).outputFiles[0].text]));
+const pdfDir = `/pdf/${crypto.createHash('sha1').update(pdf.map(p => p[1]).join('')).digest('hex').slice(0, 10)}/`; fs.mkdirSync(D + pdfDir, {recursive: true}); for (const [name, text] of pdf) fs.writeFileSync(D + pdfDir + name + '.js', text);
+fs.writeFileSync(D + pdfDir + 'licenses.txt', 'PDF.js (Mozilla), Apache 2.0\n' + fs.readFileSync(nm('pdfjs-dist/LICENSE'), 'utf8'));
+o.define.__PDF__ = JSON.stringify(pdfDir);
 const js = (await build({...o, entryPoints: ['web/app.js'], format: 'esm'})).outputFiles[0].text, css = ff + (await build({...o, stdin: {contents: r('app.css') + r('profile.css') + r('book.css') + r('comfort.css') + r('scene.css'), loader: 'css'}})).outputFiles[0].text;
 const jn = `/a/${h(js)}.js`, cn = `/a/${h(css)}.css`; fs.writeFileSync(D + jn, js); fs.writeFileSync(D + cn, css);
 // The person can choose their own server, so the app may fetch from any https address. Scripts still come only from inside the app.
 const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss://generativelanguage.googleapis.com${LIVE.startsWith('http:') ? ' ' + LIVE : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'`;
 let page = r('index.html').replace('/app.css', cn).replace('/app.js', jn); if (APP) page = page.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace('viewport-fit=cover', 'maximum-scale=1,user-scalable=no,viewport-fit=cover').replace('<meta name="viewport"', `<meta http-equiv="content-security-policy" content="${CSP}"><meta name="viewport"`);
 fs.writeFileSync(D + '/index.html', page); for (const f of fs.readdirSync('samples')) fs.copyFileSync('samples/' + f, `${D}/samples/${f}`);
-console.log(jn, (js.length / 1024 | 0) + 'k', cn, (css.length / 1024 | 0) + 'k');
+console.log(jn, (js.length / 1024 | 0) + 'k', cn, (css.length / 1024 | 0) + 'k', pdfDir, pdf.map(([n, t]) => n + ' ' + (t.length / 1024 | 0) + 'k').join(' '));
 
 // Pin and verify the offline narrator. Only a reader who uses it downloads these files on web.
 const offline = D + '/voice/v1';
