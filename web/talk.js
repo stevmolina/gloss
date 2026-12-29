@@ -47,6 +47,12 @@ export function readTalk(r, lang) {
   const text = shorten(clean(r.text.slice(0, 40000)), lang);
   if (count(text, lang) < LEAST) return null;
   const glance = flat(typeof r.glance === 'string' ? clean(r.glance) : '', 300) || lead(text.split('\n')[0], lang)[0];
+  const link = r.link;
+  if (link && [link.from, link.to, link.why].every(x => typeof x === 'string' && x.trim())) {
+    const {from, to, why} = link;
+    if (from.length <= 36 && to.length <= 36 && why.length <= 160)
+      return {glance, text, link: {from: flat(from, 36), to: flat(to, 36), why: flat(why, 160)}};
+  }
   return {glance, text};
 }
 

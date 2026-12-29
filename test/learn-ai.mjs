@@ -20,7 +20,7 @@ const between = (s, a, b) => s.split(a)[1]?.split(b)[0] || '';
 
 const upTo = (t, n) => t.length <= n ? t : t.slice(0, t.lastIndexOf(' ', n)); // Whole words, as a real answer would have.
 // A spoken overview of the first chapter of The Time Machine, and of the book when only that has been read.
-export const HEARD = {glance: 'A host tells his dinner guests that time is a direction you could travel in.', text: `Here is the big idea. After dinner, a man we know only as the Time Traveller tells his guests that time is a direction. It is like length, or breadth, or height. And if it is a direction, you should be able to move along it.
+export const HEARD = {link: {from: 'A line in space', to: 'A path in time', why: 'The host asks whether we could move through time just as we move along a line.'}, glance: 'A host tells his dinner guests that time is a direction you could travel in.', text: `Here is the big idea. After dinner, a man we know only as the Time Traveller tells his guests that time is a direction. It is like length, or breadth, or height. And if it is a direction, you should be able to move along it.
 
 He starts small. Think of a cube, he says. It has length, breadth and thickness. But could a cube exist if it lasted for no time at all? It could not. So every real thing also stretches through time. That makes four directions, not three.
 

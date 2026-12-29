@@ -562,9 +562,15 @@ svg.sm{width:20px;height:20px}
 .selected button:disabled{opacity:.55}
 
 /* the spoken overview: the button stays in reach while the words go by */
-.ovbar{position:sticky;top:-9px;z-index:2;background:var(--slip);padding:14px 0 12px}
+.ovbar{position:sticky;top:-9px;z-index:2;background:var(--slip);padding:8px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ovbar .next{width:auto;margin:0;padding:0;border:0;font-size:14px;min-height:44px}
+.ovlink{margin:0 0 18px;padding:12px 14px;background:var(--now);border-radius:14px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.ovlink div{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;text-align:center;align-items:center}
+.ovlink span{font-size:21px;color:var(--acc)}
+.ovlink:dir(rtl) span{transform:scaleX(-1)}
+.ovlink figcaption{margin-top:6px;text-align:center;text-wrap:pretty}
 .ovw p{font-size:18px;line-height:1.65;padding:0 0 12px}
-.ovs{cursor:pointer;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ovs[data-a]{cursor:pointer;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .ovs.now{background:var(--now)}
 /* ---------- a chapter guide, the book map, and pictures of a whole chapter ---------- */
 #foot button{font:inherit;font-weight:600;color:var(--acc);padding:16px 12px;margin:-16px -12px}
