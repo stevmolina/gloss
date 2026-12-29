@@ -234,7 +234,7 @@ function kept() {
   }
   const el = $('#kept');
   if (!KEPT.length) {
-    el.innerHTML = `${keptHead()}${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
+    el.innerHTML = `${keptHead()}${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p><button class="btn" data-a="importOpen" style="margin-top:22px">Bring in highlights</button>`;
     return;
   }
   el.innerHTML = `${keptHead()}${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
@@ -995,6 +995,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.kb) document.
 // A trackpad turns pages with two fingers. One push is one turn.
 let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind && !side()) return; const n = Date.now(); if (n - wt > 260) wx = 0; wt = n; if (wx === null) return; wx += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0; if (Math.abs(wx) > 50) { next(Math.sign(wx)); wx = null; } }, {passive: true});
 
+import {setup as importer} from './import.js';
+const IMPORT = importer({S, $, dev, open, put, grow, closeSheet, toast, wait, books: () => BOOKS, kept: () => KEPT, chapter: chap, shown() { graphState = graph = null; S.item = ''; clearFilters(); }});
+Object.assign(KINDS, IMPORT.KINDS); Object.assign(A, IMPORT.A); EXP.push('import'); NAMES.import = 'Bring in highlights';
 /* ---------- what the other devices did ---------- */
 // Opens a book that is only on the shelf here. It comes from the account, and he can go on with something else meanwhile.
 async function bring(id) { const b = BOOKS[id]; S.want = id; const say = () => S.want === id && toast(`Getting ${b.t}${sync.st.down[id] > .02 ? `, ${Math.round(sync.st.down[id] * 100)}%` : '…'}`); say(); const t = setInterval(say, 700); try { await sync.fetchBook(id); } catch (e) { if (S.want === id) toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.code === 'none' ? 'This book is still on its way from your other device. Open Gloss there for a moment.' : e.code === 'net' ? 'You need a connection to get this book.' : e.message.length > 20 ? e.message : 'This book didn’t arrive. Try again in a moment.'); return false; } finally { clearInterval(t); } if (S.want !== id) return false; S.want = ''; $('#toast').hidden = true; return !BOOKS[id]?.away; }

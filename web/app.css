@@ -447,6 +447,10 @@ svg.sm{width:20px;height:20px}
 .two .note .pair{border-left:2.5px solid var(--acc);padding:2px 0 2px 16px;margin:0 0 20px}.two .note .pair p{font-size:17px;line-height:1.5}.two .note .pair small{display:block;color:var(--soft);font-size:14.5px;margin-top:6px}
 @media (hover:hover){.room :is(.lens,.ic,.chip,.quiet,.li,.next):hover{opacity:.72}.room .rg button:hover .cover,.room .hero:hover .cover,.trio button:hover .cover{transform:translateY(-2px)}.room .cover{transition:transform .2s}#act .lens:hover{background:var(--now)}.two .item:not(.sel):hover{background:color-mix(in srgb,var(--now) 50%,transparent)}}
 [data-look=clear].duo #sheet[data-snap=compact]{left:calc(50% + 9px);right:9px}.duo #sheet[data-snap=compact]{border-radius:var(--rs) var(--rs) 0 0}
+/* ---------- bringing highlights in ---------- */
+.steps{padding-left:20px;margin:0;font-size:16.5px;line-height:1.45}.steps li+li{margin-top:8px}
+.peek{margin:0 0 12px;font-size:16px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#sheet[data-kind=import] .actions{margin-top:0;padding-bottom:4px}#sheet[data-kind=import] .lv+.actions{position:sticky;bottom:0;background:var(--slip);box-shadow:0 34px 0 var(--slip),0 68px 0 var(--slip);padding-top:12px}#sheet[data-kind=import] .actions+.pts{margin-top:16px}
 /* the question box waits at the foot of the panel */
 .duo #sheet[data-snap=half]:is([data-kind=ask],[data-kind=pass][data-lens=explain]) #body{display:flex;flex-direction:column}.duo #sheet[data-snap=half]:is([data-kind=ask],[data-kind=pass][data-lens=explain]) #out{flex:1 0 auto;display:flex;flex-direction:column}.duo #sheet[data-snap=half] #x4{margin-top:auto;padding-top:14px}
 [data-look=harbour].room .shelf{grid-template-columns:repeat(auto-fit,minmax(176px,1fr))}

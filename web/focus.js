@@ -21,7 +21,7 @@ export function organize(root, items, books, render, start) {
     '<div class="focusMore"><select aria-label="Book" name="book"><option value="">All books</option>' +
     [...titles].map(([id,text]) => '<option value="'+esc(id)+'">'+esc(text)+'</option>').join('') + '</select>' +
     '<button class="quiet clear" type="button">Clear</button><button class="quiet practiceAll" type="button"></button>' +
-    '<button class="quiet exportAll" type="button" data-a="out">Export</button></div>';
+    '<button class="quiet exportAll" type="button" data-a="out">Export</button><button class="quiet exportAll" type="button" data-a="importOpen">Import</button></div>';
   const more = root.querySelector('.keptMore'), extra = bar.querySelector('.focusMore');
   const clear = bar.querySelector('.clear'), practice = bar.querySelector('.practiceAll'), out = bar.querySelector('.exportAll');
   const book = bar.querySelector('select'), query = bar.querySelector('input');
