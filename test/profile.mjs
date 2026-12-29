@@ -62,6 +62,12 @@ try {
     await a.tap('[data-a=pback]');
     ok(`${title} goes back, and the focus is on its row`, await a.ev(k => !!document.querySelector('#me [data-a=pd][data-k=answers]') && document.activeElement?.dataset.k === k, k));
   }
+  await a.page('reading');
+  const voices = await a.ev(() => [...document.querySelectorAll('#body select[data-c=voice] option')].map(o => o.value));
+  ok('Reading offers Automatic, the device voice and Kokoro', voices.slice(0, 3).join() === ',device,kokoro' && /Kokoro downloads about 125 MB/.test(await a.body()) && /Automatic sends short passages to Gemini/.test(await a.body()));
+  await a.p.selectOption('#body select[data-c=voice]', 'kokoro');
+  ok('the chosen voice is kept', await a.ev(() => S.voice === 'kokoro'));
+  await a.p.selectOption('#body select[data-c=voice]', ''); await a.tap('[data-a=pback]');
   await a.page('reading'); await a.tap('#body [data-a=look]');
   ok('Look opens with a way back to Reading', await a.p.isVisible('#body .lks') && /Reading/.test(await a.p.textContent('#body [data-a=pback]')));
   await a.tap('#body [data-a=setlook][data-k=slate]');
@@ -135,6 +141,20 @@ try {
   await a.openProfile(); ok('no sideways scroll in Profile', !await sideways());
   for (const k of ['sync', 'answers', 'reading', 'data', 'about']) { await a.page(k); ok('no sideways scroll in ' + k, !await sideways()); }
   await a.ev(() => { document.documentElement.style.fontSize = ''; }); await a.p.setViewportSize({width: 393, height: 852});
+
+  // Long titles stay clear of the plus and the avatar.
+  await a.p.setViewportSize({width: 375, height: 667}); await a.lib();
+  for (const [kind, name] of [['a long title', 'The Remarkable and Curious Voyages of a Very Patient Reader'], ['one long word', 'Pneumonoultramicroscopics']]) for (const look of ['clear', 'ink', 'slate', 'harbour']) {
+    const bad = await a.ev(([look_, name]) => {
+      const b = Object.values(BOOKS())[0], was = b.t; window.look(look_, 'paper'); b.t = name; view('lib'); document.querySelector('#lib').scrollTop = 0;
+      const buttons = [...document.querySelectorAll('.mee, #lib [data-a=add]')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), out = [], walk = document.createTreeWalker(document.querySelector('#lib'), NodeFilter.SHOW_TEXT);
+      for (let n; (n = walk.nextNode());) { if (!n.textContent.includes(name)) continue; const r = document.createRange(); r.selectNodeContents(n); let box = n.parentElement.getBoundingClientRect(); const clips = getComputedStyle(n.parentElement).overflow !== 'visible';
+        for (const q of r.getClientRects()) { const right = clips ? Math.min(q.right, box.right) : q.right; if (right > innerWidth + 1) out.push('off screen'); if (buttons.some(x => q.left < x.right && right > x.left && q.top < x.bottom && q.bottom > x.top)) out.push('under a button'); } }
+      b.t = was; return [...new Set(out)];
+    }, [look, name]);
+    ok(`${look}: ${kind} stays clear of the corner at 375${bad.length ? ' (' + bad.join() + ')' : ''}`, !bad.length);
+  }
+  await a.p.setViewportSize({width: 393, height: 852}); await a.ev(() => { window.look('clear', 'paper'); view('lib'); });
 
   // Every button with only a picture has a name.
   const nameless = () => a.ev(() => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length && !b.textContent.trim() && !b.getAttribute('aria-label')).map(b => b.outerHTML.slice(0, 80)));

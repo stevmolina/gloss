@@ -8,6 +8,8 @@
 .corner .mee>svg,.who .face svg{display:block;padding:7px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .corner .mee.dot:after{content:"";position:absolute;right:4px;top:4px;width:9px;height:9px;border-radius:50%;background:var(--pen);box-shadow:0 0 0 2px var(--bg)}
 [data-look=clear] #lib .hero h1{padding-right:100px}
+/* One very long word wraps instead of running under the corner or off the screen. */
+#lib .hero,#lib .hero h1,#lib .hero h2,#lib .under b,#lib .meta h1{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #lib.empty h1{margin-top:38px}
 [data-look=harbour] #lib:not(.empty)>.hero .cover{margin-top:42px}
 
