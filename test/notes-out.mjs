@@ -96,7 +96,7 @@ assert.equal(fileName(' ..a/b\\c:d*e?f"g<h>i|j#k^l[m]n\u0007. '), 'a b c d e f g
 const next = namer(), long = 'y'.repeat(100), got = [next('Same', 'Ann'), next('same', 'Ben'), next('SAME', 'Ben'), next('Same', 'Ben'), next(long), next(long), next(long, 'Z')];
 assert.deepEqual(got.slice(0, 4), ['Same', 'same (Ben)', 'SAME (Ben) 2', 'Same (Ben) 3']); assert.equal(new Set(got.map(x => x.toLowerCase())).size, got.length); assert.ok(got.every(x => x.length <= 100)); ok('file names are safe, short, never empty and different in more than capitals');
 // The same tag rule as the app's own list: its two lines are read from focus.js and run.
-const src = fs.readFileSync(new URL('../web/focus.js', import.meta.url), 'utf8'), theirs = new Function(src.match(/^const fold = .*$/m)[0] + src.match(/^const topics = .*$/m)[0] + 'return topics;')();
+const src = fs.readFileSync(new URL('../web/focus.js', import.meta.url), 'utf8'), theirs = new Function(src.match(/^const fold = .*$/m)[0] + src.match(/^(?:export )?(const topics = .*)$/m)[1] + 'return topics;')();
 for (const note of ['#One two #été #E\u0301te #a_b-c', 'no#tag x_#no (#yes) #1 ##double #-no', '', undefined]) assert.deepEqual(topics({note}), theirs({note}), String(note));
 ok('tags are read the same way as in the app');
 
