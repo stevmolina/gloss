@@ -168,7 +168,7 @@ async function detach(remove, how) {
   turn++; st.acct = null; Q.clear(); R.clear(); Who.user = null; useToken(''); if (N()) await N().token(server(), '').catch(() => {});
   if (remove) {
     for (const id in books()) delete books()[id]; L.kept().length = 0; await db.wipe();
-    for (const k of ['readLocal', 'moved', 'leaving', 'libview']) flag(k, null); await globalThis.caches?.delete('shared').catch(() => {});
+    for (const k of ['readLocal', 'moved', 'leaving', 'libview', 'gloss-comfort']) flag(k, null); await globalThis.caches?.delete('shared').catch(() => {});
   } else {
     const ops = [['kv', 'acct']]; for (const p of ['q:', 'qm:', 'r:']) for (const [k] of await db.under('kv', p)) ops.push(['kv', p + k]);
     // A book that was only on the shelf keeps its place and answers. Opening its file again fills it.

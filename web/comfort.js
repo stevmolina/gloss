@@ -16,7 +16,7 @@ export function partner(themes, dark, last) {
 }
 
 // ---------- time left ----------
-// Characters a minute, learned from pages he turned. A page seen for a moment or left lying open says nothing, nor does one with hardly any text.
+// Characters a minute, learned from the pages turned. A page seen for a moment or left lying open says nothing, nor does one with hardly any text.
 export function addTurn(list, chars, ms) {
   if (!(chars >= 100) || !(ms >= 3000 && ms <= 180000)) return list;
   return [...list, Math.round(chars / (ms / 60000))].slice(-40);
@@ -154,7 +154,7 @@ export function setup({S, $, dev, esc, chev, toast, native, looks, blocked, rela
     marginRow: () => `<p class="lbl over">Margins</p><div class="seg">${['Narrow', 'Normal', 'Wide'].map((n, i) => `<button data-a="margins" data-n="${i}" aria-pressed="${margins() === i}">${n}</button>`).join('')}</div>`,
     slider, aim, release,
     spoil,
-    // He turned on from the page `key`. `chars` counts what was on it.
+    // The reader turned on from the page `key`. `chars` counts what was on it.
     turned(key, chars) {
       if (seen?.key !== key || seen.spoilt || blocked()) return;
       seen.spoilt = true; // One page, one count.

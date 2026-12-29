@@ -99,9 +99,11 @@ export default async function app({PORT, TMP, ok, run, up, wait, ENV, shots}) {
     const firstLibrary = await a.stored('gloss'), samUid = await uidOf(a), others = sql('SELECT * FROM items WHERE user != ? ORDER BY user, kind, id', samUid);
     const dark = await device({w: 1180, h: 820, dark: true}); await dark.google('sam@example.com'); await dark.calm(); await toScreen2(dark); await dark.tap('[data-a=pback]'); await dark.tap('#body [data-a=keepbooks][data-n="0"]'); await dark.shot('delete-1-ipad-dark'); await dark.tap('#body [data-a=delnext]'); await dark.shot('delete-2-ipad-dark');
     await a.profile(); await a.tap('#me [data-a=delaccount]'); await a.tap('#body [data-a=keepbooks][data-n="0"]'); ok('Remove them can be chosen', /removed from this device too/.test(await a.body())); await a.shot('delete-1-remove-phone-light'); await a.tap('#body [data-a=delnext]'); ok('and the second screen says so', /are removed too/.test(await a.body()));
+    await a.ev(() => localStorage.setItem('gloss-comfort', JSON.stringify({...JSON.parse(localStorage.getItem('gloss-comfort') || '{}'), pace: {en: [900]}})));
     await a.restarted(() => a.p.click('#body [data-a=delgo]'));
     ok('it says the books are gone', /your books are removed from this device/.test(await a.toast())); s = await a.stored(samDb);
     ok('every store of that library is empty', ['books', 'secs', 'imgs', 'kept', 'ans'].every(n => !s[n].length) && !s.kv.some(k => k === 'acct' || /^((q|qm|r):|voice\/|meta:)/.test(k)), s);
+    ok('and what this device had learned about reading', await a.ev(() => !JSON.parse(localStorage.getItem('gloss-comfort') || '{}').pace));
     ok('and the account is gone', gone(samUid)); assert.deepEqual(sql('SELECT * FROM items WHERE user != ? ORDER BY user, kind, id', samUid), others); ok('no other account changed');
     assert.deepEqual(await a.stored('gloss'), firstLibrary); ok('the other library on this device was not touched');
     ok('the app starts as new, on the welcome screen', !!await a.p.$('#lib [data-a=nome]')); await a.tap('[data-a=nome]');
