@@ -1,3 +1,4 @@
+import {network,graphHtml,searchGraph,markdown} from './graph.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, bind} from './viz.js'; import {call, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
@@ -188,10 +189,28 @@ function lib() {
   el.scrollTop = 0; dev.classList.remove('past'); el.onscroll = () => dev.classList.toggle('past', S.look === 'ink' && el.scrollTop > H * .5);
 }
 function look(k, th) { const nt = /dusk|night/.test(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; S.theme = dev.dataset.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; const bg = L_().t.find(x => x[0] === S.theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, /dusk|night/.test(S.theme)); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
+let graphState, graph;
+function showGraph(key, start = 0) {
+  graphState = {key,start};
+  S.item = '';
+  kept();
+  $('#kept').scrollTop = 0;
+  ($('.gPlot [role=heading]') || $('[data-a=graphList]')).focus({preventScroll:true});
+}
 function kept() {
+  const toolbar = '<div class="gTools"><button class="quiet" data-a="' +
+    (graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
+    '</button>' + (KEPT.length ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+  if (graphState) {
+    graph = network(KEPT,BOOKS);
+    $('#kept').innerHTML = '<h1>Knowledge graph</h1>'+toolbar+graphHtml(graph,graphState,BOOKS);
+    const input = $('.gSearch input');
+    if (input) input.oninput = () => input.nextElementSibling.innerHTML = searchGraph(graph,input.value);
+    return;
+  }
   const l = [...KEPT].sort((a, b) => b.when - a.when), el = $('#kept'), src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
   const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
-  el.innerHTML = `<h1>Kept</h1>${l.length ? `<button class="quiet out" data-a="out">${I(IC.share)}Take these with you</button>` : ''}${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}${l.length ? '' : `<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`}`;
+  el.innerHTML = `<h1>Kept</h1>${toolbar}${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}${l.length ? '' : `<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`}`;
 }
 async function openBook(id, from, then) { closeSheet(); if (BOOKS[id].away && !await bring(id)) return; const c = from && (from.matches('.cover') ? from : $('.cover', from) || $('.hero .cover')); let cl;
   if (c && !calm) { const r = c.getBoundingClientRect(), d = dev.getBoundingClientRect(); cl = c.cloneNode(true); cl.id = 'clone'; Object.assign(cl.style, {left: r.left - d.left + 'px', top: r.top - d.top + 'px', width: r.width + 'px', height: r.height + 'px'}); dev.append(cl); const sx = Math.max(P / r.width, H / r.height), full = `translate(${d.left + W - P - r.left}px,${d.top + H / 2 - (r.top + r.height / 2)}px) scale(${sx})`; await cl.animate([{transform: 'none'}, {transform: full}], {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}).finished; cl.full = full; }
@@ -464,7 +483,7 @@ function quizAt() { const {q, i, right} = S.quiz, el = $('#qz'), x = q[i]; if (!
     body.scrollTop=0; grow(); return;
   }
   el.innerHTML = `<p class="muted">${i + 1} of ${q.length}</p><p class="say" style="font-weight:600;margin-top:4px">${esc(x.q)}</p><div class="opts">${x.options.map((o, n) => `<button data-a="ans" data-n="${n}">${esc(o)}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`; body.scrollTop = 0; grow(); }
-const md = () => { const l = KEPT.filter(k => S.scope === 'all' || k.b === S.scope), g = {}; l.sort((a, b) => a.s - b.s || a.a - b.a).forEach(k => (g[k.b] ??= []).push(k)); return Object.values(g).map(ks => `# ${ks[0].t}\n${ks[0].au || ''}\n\n${ks.map(k => `> ${k.text}\n${k.note ? `\n${k.note}\n` : ''}${k.link ? `\nLinked to [[${k.link.t}]]${k.link.why ? ': ' + k.link.why : ''}\n\n> ${k.link.text}\n` : ''}${k.ch ? `\n*${k.ch}*\n` : ''}`).join('\n')}`).join('\n\n'); };
+const md = () => markdown(KEPT.filter(k => S.scope === 'all' || k.b === S.scope), BOOKS);
 
 /* ---------- listening ---------- */
 const synth = window.speechSynthesis; let lock, tok = 0; synth?.getVoices(); if (synth) synth.onvoiceschanged = () => {};
@@ -492,6 +511,25 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
+  graphShow() { showGraph(); },
+  graphList() {
+    graphState = graph = null;
+    kept();
+    $('[data-a=graphShow]').focus();
+  },
+  graphJump(b) { showGraph(b.dataset.key); },
+  graphNext() { showGraph(graphState.key,graphState.start+4); },
+  graphPrev() { showGraph(graphState.key,graphState.start-4); },
+  async graphSource() {
+    const x = graph.nodes.get(graphState.key)?.source;
+    if (!x || !BOOKS[x.b] || (BOOKS[x.b].away && !await bring(x.b))) return;
+    const section = (await db.sec(x.b,x.s))?.text;
+    if (graph?.nodes.get(graphState.key)?.source !== x || S.kind || S.view !== 'kept' || !BOOKS[x.b]) return;
+    if (!section || x.a < 0 || x.a >= x.z || x.z > section.length ||
+        section.slice(x.a,x.z).replace(/\n/g,' ') !== x.text) return toast('Couldn’t locate this passage in the book');
+    S.ret = null;
+    openBook(x.b,null,{at:{s:x.s,o:x.a},f() { light(x.a,x.z); S.lens = null; open('pass','compact'); }});
+  },
   hear(b) {
     const reset = () => { b.textContent = 'Listen to recap'; };
     if (saying) { hush(); reset(); return; }
@@ -607,7 +645,20 @@ let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind &
 async function bring(id) { const b = BOOKS[id]; S.want = id; const say = () => S.want === id && toast(`Getting ${b.t}${sync.st.down[id] > .02 ? `, ${Math.round(sync.st.down[id] * 100)}%` : '…'}`); say(); const t = setInterval(say, 700); try { await sync.fetchBook(id); } catch (e) { if (S.want === id) toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.code === 'none' ? 'This book is still on its way from your other device. Open Gloss there for a moment.' : e.code === 'net' ? 'You need a connection to get this book.' : e.message.length > 20 ? e.message : 'This book didn’t arrive. Try again in a moment.'); return false; } finally { clearInterval(t); } if (S.want !== id) return false; S.want = ''; $('#toast').hidden = true; return !BOOKS[id]?.away; }
 const again = (f, el) => { const y = el.scrollTop, x = $('.shelf', el)?.scrollLeft; f(); el.scrollTop = y; if (x) $('.shelf', el).scrollLeft = x; };
 const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() { if (S.view === 'lib') again(lib, $('#lib')); ME.show(); }, answer(id) { if (id.includes('/review/') && S.view === 'lib') setTimeout(refreshReview, 0); if (S.t?.k !== id) TH.delete(id); }, filled(id) { forget(id); },
-  changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib') again(lib, $('#lib')); if (x.kept && S.view === 'kept' && !S.kind && !typing()) again(kept, $('#kept')); if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } ME.show(); },
+  changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib') again(lib, $('#lib')); if ((x.kept || graphState && (x.lib || x.gone?.length)) && S.view === 'kept' && !S.kind) {
+      const field = $('.gSearch input');
+      if (field && field === document.activeElement) {
+        const {value,selectionStart,selectionEnd} = field;
+        again(kept,$('#kept'));
+        const next = $('.gSearch input');
+        if (next) {
+          next.value = value;
+          next.oninput();
+          next.focus({preventScroll:true});
+          next.setSelectionRange(selectionStart,selectionEnd);
+        }
+      } else if (!typing()) again(kept, $('#kept'));
+    } if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } ME.show(); },
   // A newer place for the book that is open. The page stays where it is, and he can go there with one tap.
   place(b, p) { if (S.view !== 'reader' || S.book !== b.id || S.at?.s === p.s && S.at.o === p.o) return; const d = frac(b, p); S.far = p; if (S.ret || Math.abs(d - frac(b, {s: S.s, o: S.anchor})) < .002) return; toast(`Your other device is at ${Math.round(d * 100)}%`, '<button data-a="far">Go there</button>'); },
   gone(id) { clearTimeout(pend[id]); delete pend[id]; delete moved[id]; forget(id); if (S.ret?.book === id) { S.ret = null; $('#pill').hidden = true; } if (S.view === 'reader' && S.book === id) { stop(); closeSheet(); S.ret = null; S.book = null; view('lib'); toast('This book was removed on another device. Your notes stay.'); } else if (S.kind === 'book' && S.arg === id) closeSheet(); },
@@ -622,7 +673,7 @@ function size() { const p = document.createElement('div'); p.style.cssText = 'po
   // A page is about 30 letters m wide, which is 60 to 68 characters.
   const m = !ROOM ? W > 700 ? Math.round((W - 620) / 2) : W < 380 ? 24 : W > 420 ? 32 : 27 : Math.round(Math.max(WIDE ? P * .072 : 56, (P - 31 * Math.max(19, S.fs) * Z) / 2)), pad = ROOM ? Math.round(Math.max(W * .05, (W - 1200) / 2)) : W > 760 ? Math.round((W - 700) / 2) : 24;
   const v = {'--W': W, '--H': H, '--P': P, '--hero': ROOM ? clamp(H * (WIDE ? .35 : .33), 240, 400) : clamp(H * .37, 208, 330), '--m': m, '--pad': pad, '--st': Math.max(12, t), '--t': t, '--sb': Math.max(10, bt - 8)}; for (const k in v) dev.style.setProperty(k, v[k] + 'px'); dev.classList.toggle('room', ROOM); dev.classList.toggle('duo', WIDE);
-  if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!WIDE && S.item) open('item', 'half', S.item); } } }
+  if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!graphState && !WIDE && S.item) open('item', 'half', S.item); } } }
   if (!same && S.kind === 'pass') passage(); if (!same && S.kind === 'type') { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } layout(); if (S.kind) snapTo(S.snap); }
 let rz; const typing = () => S.kb || /INPUT|TEXTAREA/.test(document.activeElement?.tagName); 
 // The keyboard changes the height and must not move the text. Turning the iPad changes the width and always counts.

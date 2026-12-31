@@ -157,6 +157,29 @@ const T = {
       await t.p.waitForSelector('#tabs .mee');
       ok('skipping persists ' + width, await t.ev(() => document.querySelector('.mee').textContent === 'Sign in'));
     }
+  },
+  async graph(w) {
+    const a=await w.device('graph phone'), b=await w.device('graph tablet',820,1180);
+    await a.google();
+    await b.google('work@example.com');
+    await b.ev(()=>{Object.defineProperty(navigator.connection,'saveData',{value:true}); view('kept'); A.graphShow()});
+    const id=await a.sample(0);
+    await a.ev(async id=>{
+      const section=await dbx.sec(id,3);
+      const source=(a,z)=>({b:id,t:BOOKS()[id].t,s:3,a,z,text:section.text.slice(a,z).replaceAll('\n',' ')});
+      const k={...source(230,320),id:crypto.randomUUID(),when:Date.now(),note:'Two ideas',link:{...source(10,110),why:'Connection'}};
+      kept().push(k);
+      await dbx.many([['kept',k.id,k],...sync.row('kept',k.id)]);
+    },id);
+    await a.calm();
+    await b.ev(()=>sync.run());
+    await b.until(id=>BOOKS()[id]?.file,id);
+    w.ok('book waiting for download',await b.ev(id=>BOOKS()[id]?.away,id));
+    w.ok('open graph received note',await b.until(()=>document.querySelector('.gPlot')?.textContent.includes('Two ideas')));
+    await b.p.locator('.gPlot button').filter({hasText:'Links to'}).click();
+    w.ok('synced backlink',await b.ev(()=>document.querySelector('.gPlot').textContent.includes('Backlink')));
+    await b.p.click('[data-a=graphSource]');
+    w.ok('exact synced target',await b.until(()=>S.view==='reader' && S.s===3 && S.sel?.[0]===10 && S.sel[1]===110));
   }
 };
 const names = Object.keys(T).filter(k => !want.length || want.includes(k)), ENV = {welcome: {PASSWORD:''}, other: {SIGNUPS: 'open'}, files: {}, web: {}}; let bad = 0;
