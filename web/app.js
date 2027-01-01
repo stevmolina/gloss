@@ -1,3 +1,5 @@
+import {organize,practiceCards,clearFilters} from './focus.js';
+import {network,graphHtml,searchGraph,markdown} from './graph.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
 import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, bind} from './viz.js'; import {call, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
@@ -6,6 +8,7 @@ const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhon
 if (N) await plan.run('status').catch(() => {});
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const dev = $('#dev'), flow = $('#flow'), lift = $('#lift'), pager = $('#pager'), sheet = $('#sheet'), head = $('#head'), body = $('#body'), act = $('#act');
+import {selected} from './selected.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = (d, x = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${x}>${d.split('|').map(p => `<path d="${p}"/>`).join('')}</svg>`;
 const IC = {explain:'M9 18h6|M10 21h4|M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1 1 1 1.9h6c0-.9.3-1.3 1-1.9A6.5 6.5 0 0 0 12 3z',highlight:'M4 20.5h16|M8.5 13.5l7-9.5 4 3-7 9.5-4.5 .5z',translate:'M5 8l6 6|M4 14l6-6 2-3|M2 5h12|M7 2h1|M22 22l-5-10-5 10|M14 18h6',visualize:'M4 19V9|M10 19V5|M16 19v-7|M21 19H3',connect:'M8.7 15.2l6.6-6.4|M6.2 14.2a3.2 3.2 0 1 0 .1 0z|M17.8 3.5a3.2 3.2 0 1 0 .1 0z',list:'M4 6h16|M4 12h16|M4 18h10',type:'M2.5 18L7.5 5l5 13|M4.2 14h6.6|M21 18v-7.5|M21 14.2a3.3 3.8 0 1 0 0 .1',listen:'M4 15v-3a8 8 0 0 1 16 0v3|M4 14.5h3v6H6a2 2 0 0 1-2-2z|M20 14.5h-3v6h1a2 2 0 0 0 2-2z',ask:'M4 5h16v11h-9l-4 4v-4H4z',mark:'M7 4h10v16l-5-4-5 4z',back:'M15 5l-7 7 7 7',fwd:'M9 5l7 7-7 7',rew:'M12 6l-6 6 6 6|M19 6l-6 6 6 6',play:'M8 5l11 7-11 7z',pause:'M8.5 5v14|M15.5 5v14',look:'M12 3.5a8.5 8.5 0 1 0 .1 0z|M12 3.5v17|M12 7.5h7|M12 12h8.5|M12 16.5h7',grow:'M14 4.5h5.500V10|M10 19.5H4.5V14|M19.5 4.5L13.5 10.5|M4.5 19.5l6-6',shrink:'M19.5 10H14V4.5|M4.5 14H10v5.5|M14 10l6-6|M10 14l-6 6',mic:'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5.5 11a6.5 6.5 0 0 0 13 0|M12 17.5V21',up:'M12 19V5|M6 11l6-6 6 6',plus:'M12 5v14|M5 12h14',x:'M6.5 6.5l11 11|M17.5 6.5l-11 11',me:'M12 4a4 4 0 1 0 .1 0z|M4.500 20c.6-4 3.700-6 7.500-6s6.900 2 7.500 6',share:'M12 15V4|M8 7.500L12 3.500l4 4|M7 11H5v9.500h14V11h-2'};
@@ -153,13 +156,15 @@ async function saveMiss(id,x) {
   await putAns(key, schedule({s, a:x.a, q:x.q, options:x.options, answer:x.answer, why:x.why || '', quote:x.quote}, false));
 }
 function reviewCard(mode) {
-  const [key,v,source] = queue[0], b = BOOKS[key.slice(0,16)];
+  if (mode === 'loading') return put('',wait('Checking passages'));
+  const [key,v,source,last] = queue[0], b = BOOKS[key.slice(0,16)];
   if (!b) return closeSheet();
   const options = v.options.map((o,i) => '<button data-a="reveal" data-n="' + i + '">' + esc(o) + '</button>').join('');
   put('', '<div class="practice"><p class="muted">' + esc(b.t) + '</p><h3 class="serif">' + esc(v.q) + '</h3>' +
     (mode === 'answer' ? '<p class="say">' + esc(v.options[v.answer]) + '</p><p>' + esc(v.why) + '</p>' +
       (v.quote && v.quote !== v.options[v.answer] ? '<blockquote class="serif">' + esc(v.quote) + '</blockquote>' : '') +
-      source + '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div><button class="quiet" data-a="grade" data-retire="1">Retire question</button>' :
+      source + (practice ? last ? '<button class="btn" data-a="close">Done</button>' : '<div class="row-a"><button class="quiet" data-a="close">Done</button><button class="btn" data-a="nextPractice">Next</button></div>' :
+      '<div class="row-a"><button class="quiet" data-a="grade">Again</button><button class="btn" data-a="grade" data-got="1">Got it</button></div><button class="quiet" data-a="grade" data-retire="1">Retire question</button>') :
       '<p class="muted">Try saying it aloud first.</p>' + (!v.kept && mode === 'choices' ? '<div class="opts">' + options + '</div>' : v.kept ? '' : '<button class="quiet wide" data-a="choices">Show choices</button>') +
       '<button class="btn" data-a="reveal">Show answer</button>') + '</div>');
   grow();
@@ -190,10 +195,56 @@ function lib() {
   el.scrollTop = 0; dev.classList.remove('past'); el.onscroll = () => dev.classList.toggle('past', S.look === 'ink' && el.scrollTop > H * .5);
 }
 function look(k, th) { const nt = /dusk|night/.test(th || S.theme); if (k !== S.look) S.face = 0; S.look = k; dev.dataset.look = k; const t = L_().t; S.theme = dev.dataset.theme = (t.find(x => x[0] === (th || S.theme)) || t[nt ? t.length - 1 : 0])[0]; const bg = L_().t.find(x => x[0] === S.theme)[2]; document.documentElement.style.background = bg; N?.paint(bg, /dusk|night/.test(S.theme)); if (S.view === 'lib') lib(); if (S.view === 'kept') kept(); layout(); if (S.kind === 'look') KINDS.look(); if (S.kind) snapTo(S.snap); }
+let graphState, graph;
+function showGraph(key, start = 0) {
+  graphState = {key,start};
+  S.item = '';
+  kept();
+  $('#kept').scrollTop = 0;
+  ($('.gPlot [role=heading]') || $('[data-a=graphList]')).focus({preventScroll:true});
+}
 function kept() {
-  const l = [...KEPT].sort((a, b) => b.when - a.when), el = $('#kept'), src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
+  const toolbar = '<div class="gTools"><button class="quiet" data-a="' +
+    (graphState ? 'graphList">'+I(IC.list)+'List' : 'graphShow">'+I(IC.connect)+'Knowledge graph') +
+    '</button>' + (KEPT.length ? '<button class="quiet" data-a="out">'+I(IC.share)+'Export</button>' : '') + '</div>';
+  if (graphState) {
+    graph = network(KEPT,BOOKS);
+    $('#kept').innerHTML = '<h1>Knowledge graph</h1>'+toolbar+graphHtml(graph,graphState,BOOKS);
+    const input = $('.gSearch input');
+    if (input) input.oninput = () => input.nextElementSibling.innerHTML = searchGraph(graph,input.value);
+    return;
+  }
+  const el = $('#kept');
+  if (!KEPT.length) {
+    el.innerHTML = `<h1>Kept</h1>${toolbar}<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`;
+    return;
+  }
+  el.innerHTML = `<h1>Kept</h1>${toolbar}<div class="focusTools"></div><div class="focusResults"></div>`;
+  $('.gTools',el).insertAdjacentHTML('afterbegin','<button class="quiet" data-a="askKept">Ask Kept</button>');
+  organize(el,[...KEPT].sort((a,b) => b.when-a.when),BOOKS,keptList,startPractice);
+}
+function keptList(l) {
+  const src = k => `${esc(BOOKS[k.b]?.t || k.t)}${k.ch ? ', ' + esc(k.ch) : ''}. ${when(k.when)}`;
   const it = (k, x = '') => `<button class="item${x}" data-a="item" data-id="${k.id}"${x ? ' aria-current="true"' : ''}><q><i>${esc(k.text)}</i></q>${k.note ? `<b>${esc(k.note)}</b>` : ''}${k.link ? `<span class="pair"><q>${esc(k.link.text)}</q><small>${esc(k.link.t)}</small></span>` : ''}<small>${src(k)}</small></button>`, cur = WIDE && (l.find(k => k.id === S.item) || l[0]); if (S.item && !l.some(k => k.id === S.item)) S.item = '';
-  el.innerHTML = `<h1>Kept</h1>${l.length ? `<button class="quiet out" data-a="out">${I(IC.share)}Take these with you</button>` : ''}${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}${l.length ? '' : `<p class="say">Nothing here yet.</p><p class="muted" style="margin-top:8px">Hold a sentence while you read and tap Highlight. Answers and links you keep land here too.</p>`}`;
+  return `${cur ? `<div class="two"><div class="list">${l.map(k => it(k, k === cur ? ' sel' : '')).join('')}</div><div class="note"><div>${itemHtml(cur)}</div></div></div>` : l.length ? ROOM ? `<div class="cols">${l.map(k => it(k)).join('')}</div>` : l.map(k => it(k)).join('') : ''}`;
+}
+let practice;
+function startPractice(items) {
+  practice = practiceCards(items,BOOKS,() => KEPT);
+  open('review','full','loading');
+  nextPractice();
+}
+async function nextPractice() {
+  const session = practice;
+  if (queue.length) put('',wait('Checking passages'));
+  try {
+    const {value} = await session.next();
+    if (session !== practice || S.kind !== 'review') return;
+    if (value) { queue = [value]; reviewCard(); }
+    else { closeSheet(); toast('Open the matching books to check their passages'); }
+  } catch {
+    if (session === practice && S.kind === 'review') { closeSheet(); toast('Couldn’t load practice'); }
+  }
 }
 async function openBook(id, from, then) { closeSheet(); if (BOOKS[id].away && !await bring(id)) return; const c = from && (from.matches('.cover') ? from : $('.cover', from) || $('.hero .cover')); let cl;
   if (c && !calm) { const r = c.getBoundingClientRect(), d = dev.getBoundingClientRect(); cl = c.cloneNode(true); cl.id = 'clone'; Object.assign(cl.style, {left: r.left - d.left + 'px', top: r.top - d.top + 'px', width: r.width + 'px', height: r.height + 'px'}); dev.append(cl); const sx = Math.max(P / r.width, H / r.height), full = `translate(${d.left + W - P - r.left}px,${d.top + H / 2 - (r.top + r.height / 2)}px) scale(${sx})`; await cl.animate([{transform: 'none'}, {transform: full}], {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}).finished; cl.full = full; }
@@ -257,7 +308,7 @@ function snapTo(s) { if (!S.kind) return; if (WIDE && s === 'full') s = 'half'; 
   let v = vis(s); const kb = S.kb > 80 ? S.kb : 0; dev.style.setProperty('--kb', kb + 'px'); if (kb && !side()) v = Math.min(H - (b ? 0 : st() + 8), Math.max(v, kb + Math.min(340, H - kb - st() - 12))); S.vis = v; sheet.classList.remove('drag'); lift.classList.remove('drag'); lay(v); clearTimeout(shrink); const fit = () => body.style.height = Math.max(0, v - g - head.offsetHeight - (kb ? kb - 8 : 0)) + 'px'; v >= was || b || kb || WIDE ? fit() : shrink = setTimeout(fit, 430); body.inert = s === 'compact'; liftFor(); if (S.sel) handles(); }
 let gr; const grow = () => { if (gr) return; gr = setTimeout(() => { gr = 0; if (S.kind && S.snap !== 'compact' && !sheet.classList.contains('drag')) { const y = body.scrollTop; snapTo(S.snap); body.scrollTop = y; } }, 130); };
 function liftFor(v = S.vis) { let y = 0; if (WIDE) v = S.kb && S.kb + 8; if (S.sel && v && S.kind) { const cur = new DOMMatrix(getComputedStyle(lift).transform).m42, d = dev.getBoundingClientRect(), rs = onPage(); if (rs.length) { const bot = Math.max(...rs.map(r => r.bottom)) - d.top - cur, top = Math.min(...rs.map(r => r.top)) - d.top - cur; y = clamp(bot + 26 - (H - v), 0, Math.max(0, top - st() - clamp(H - v - st() - 64, 8, 76))); } } lift.style.transform = `translateY(${-y}px)`; pager.classList.toggle('up', y > 1); }
-function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
+function closeSheet() { if (!S.kind) return; const k = S.kind; if (k === 'review') { practice = null; queue = []; } if (k === 'ask') dropRec(); hush(); document.activeElement?.blur?.(); S.kind = S.snap = null; S.vis = 0; sheet.classList.remove('open', 'drag'); sheet.style.transform = WIDE && sheet.dataset.snap === 'compact' ? `translateY(${H}px)` : ''; dev.classList.remove('split'); bar(); sheet.parentNode.style.setProperty('--v', '0px'); $('#scrim').classList.remove('on'); lift.classList.remove('drag'); lift.style.transform = ''; pager.classList.remove('up'); dark(); if (S.view === 'reader') { if (k === 'resume') layout(); else settle(); $('#player').classList.toggle('off', !S.play); if (k === 'resume') hint(); pager.focus({preventScroll: true}); } if (S.view === 'kept') kept(); }
 let sd;
 drag(sheet, {start(p, e) { sd = {in: body.contains(e.target), st: body.scrollTop, on: 0, v: S.vis, sc: body.scrollHeight > body.clientHeight + 2, s: S.snap}; return !S.kb && !e.target.closest('input,textarea,select,pre'); },
   move(dx, dy) { if (side()) { if (!sd.on && Math.hypot(dx, dy) > 9) { sd.on = !big() && dx > Math.abs(dy) * 1.5 ? 2 : -1; if (sd.on > 0) sheet.classList.add('drag'); } if (sd.on !== 2) return false; sheet.style.transform = `translateX(${Math.max(0, dx)}px)`; return true; }
@@ -391,7 +442,7 @@ async function compareSources(k) {
   }
   return sources.join('');
 }
-const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
+const itemHtml = k => `<p class="say serif" style="font-size:20px">${esc(k.text)}</p><p class="muted" style="margin:8px 0 16px">${esc(k.t)}${k.ch ? ', ' + esc(k.ch) : ''}</p><textarea data-c="note" data-id="${k.id}" rows="4" aria-label="Your note" placeholder="Add a note or #topic">${esc(k.note || '')}</textarea>${k.link ? `<button class="next" data-a="contrast" data-id="${k.id}">Compare passages${chev}</button><details><summary>Saved connection</summary><p>${esc(k.link.why)}</p></details>` : ''}${BOOKS[k.b] ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review this passage${chev}</button>` : ''}<div class="row-a">${BOOKS[k.b] ? `<button class="btn" data-a="toitem" data-id="${k.id}">Open in the book</button>` : ''}<button class="quiet" data-a="rmitem" data-id="${k.id}">Remove</button></div>`;
 const KINDS = {
   review: reviewCard,
   study() {
@@ -466,7 +517,7 @@ function quizAt() { const {q, i, right} = S.quiz, el = $('#qz'), x = q[i]; if (!
     body.scrollTop=0; grow(); return;
   }
   el.innerHTML = `<p class="muted">${i + 1} of ${q.length}</p><p class="say" style="font-weight:600;margin-top:4px">${esc(x.q)}</p><div class="opts">${x.options.map((o, n) => `<button data-a="ans" data-n="${n}">${esc(o)}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`; body.scrollTop = 0; grow(); }
-const md = () => { const l = KEPT.filter(k => S.scope === 'all' || k.b === S.scope), g = {}; l.sort((a, b) => a.s - b.s || a.a - b.a).forEach(k => (g[k.b] ??= []).push(k)); return Object.values(g).map(ks => `# ${ks[0].t}\n${ks[0].au || ''}\n\n${ks.map(k => `> ${k.text}\n${k.note ? `\n${k.note}\n` : ''}${k.link ? `\nLinked to [[${k.link.t}]]${k.link.why ? ': ' + k.link.why : ''}\n\n> ${k.link.text}\n` : ''}${k.ch ? `\n*${k.ch}*\n` : ''}`).join('\n')}`).join('\n\n'); };
+const md = () => markdown(KEPT.filter(k => S.scope === 'all' || k.b === S.scope), BOOKS);
 
 /* ---------- listening ---------- */
 const synth = window.speechSynthesis; let lock, tok = 0; synth?.getVoices(); if (synth) synth.onvoiceschanged = () => {};
@@ -494,6 +545,25 @@ window.launchQueue?.setConsumer(async p => { if (p.files.length) addFiles(await 
 /* ---------- actions ---------- */
 const reask = t => { t.ex = null; LENS.explain(); };
 const A = {
+  graphShow() { showGraph(); },
+  graphList() {
+    graphState = graph = null;
+    kept();
+    $('[data-a=graphShow]').focus();
+  },
+  graphJump(b) { showGraph(b.dataset.key); },
+  graphNext() { showGraph(graphState.key,graphState.start+4); },
+  graphPrev() { showGraph(graphState.key,graphState.start-4); },
+  async graphSource() {
+    const x = graph.nodes.get(graphState.key)?.source;
+    if (!x || !BOOKS[x.b] || (BOOKS[x.b].away && !await bring(x.b))) return;
+    const section = (await db.sec(x.b,x.s))?.text;
+    if (graph?.nodes.get(graphState.key)?.source !== x || S.kind || S.view !== 'kept' || !BOOKS[x.b]) return;
+    if (!section || x.a < 0 || x.a >= x.z || x.z > section.length ||
+        section.slice(x.a,x.z).replace(/\n/g,' ') !== x.text) return toast('Couldn’t locate this passage in the book');
+    S.ret = null;
+    openBook(x.b,null,{at:{s:x.s,o:x.a},f() { light(x.a,x.z); S.lens = null; open('pass','compact'); }});
+  },
   hear(b) {
     const reset = () => { b.textContent = 'Listen to recap'; };
     if (saying) { hush(); reset(); return; }
@@ -532,7 +602,8 @@ const A = {
       closeSheet(); toast('Saved for tomorrow');
     } catch { toast('Couldn’t save. Try again.'); }
   },
-  review() { queue = [...$('#reviewSlot').cards]; if (queue.length) open('review','full'); },
+  nextPractice,
+  review() { practice = null; queue = [...$('#reviewSlot').cards]; if (queue.length) open('review','full'); },
   choices() { reviewCard('choices'); },
   reveal(b) {
     reviewCard('answer');
@@ -568,7 +639,24 @@ const A = {
   async keepans(b) { const t = S.t, k = isKept(); if (k?.note) { delete k.note; await putKept(k); } else await keep({note: parts(t.ex.txt).a}); draws(t); },
   redraw() { S.again = S.t.viz?.kind || ''; S.t.viz = undefined; LENS.visualize(); }, source() { const c = S.t.con; if (BOOKS[c.b]) { stop(); jump({b: c.b, s: c.s, o: c.a, z: c.z}); } },
   async keeplink(b) { const c = S.t.con, k = isKept(); if (k?.link) { delete k.link; await putKept(k); b.textContent = 'Keep the link'; } else { await keep({link: {why: c.why, b: c.b, s: c.s, a: c.a, z: c.z, text: c.text, t: BOOKS[c.b]?.t || ''}}); b.textContent = 'Link kept'; } },
-  async back() { const r = S.ret; $('#pill').hidden = true; closeSheet(); dark(); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (!r.sel && r.kind !== 'ask') dark(); },
+  askKept() {
+    selected(dev,()=>KEPT,()=>BOOKS,answerLang(),async(k,restore)=>{
+      const scroll = $('#kept').scrollTop;
+      S.ret = {restore:()=>{view('kept'); $('#kept').scrollTop=scroll; restore()}};
+      await openBook(k.b,null,{at:{s:k.s,o:k.a},f(){
+        light(k.a,k.z);
+        $('#pill').textContent = 'Back to answer';
+      }});
+    });
+  },
+  async back() {
+    if (S.ret?.restore) {
+      const {restore} = S.ret;
+      stop(); closeSheet(); dark(); S.ret = null; $('#pill').hidden = true;
+      $('#reader').classList.remove('away');
+      return restore();
+    }
+    const r = S.ret; $('#pill').hidden = true; closeSheet(); dark(); await fade(async () => { S.book = r.book; S.ret = null; $('#reader').classList.remove('away'); $('#tt').textContent = B().t; await renderSec(r.s); layout(r.o); }); if (r.sel) { light(...r.sel); if (!onPage().length) go(pageOf(r.sel[0]), false); S.lens = null; if (r.kind === 'pass') { open('pass', 'compact'); lens(r.lens || 'explain', true); S.tall = r.tall; snapTo(r.snap || 'half'); } } else if (r.kind === 'ask') open('ask', 'half'); if (!r.sel && r.kind !== 'ask') dark(); },
   tonote() { const a = S.arg; jump({b: S.book, s: a.s, o: a.o}); }, nextsec() { closeSheet(); goSec(S.s + 1); }, quiz: () => open('quiz', 'full'), study: () => open('study','half'),
   practice(b) { open('quiz','full',{cards:!!b.dataset.cards,whole:!!b.dataset.whole}); },
   flip() {
@@ -608,8 +696,36 @@ let wx = 0, wt = 0; pager.addEventListener('wheel', e => { if (!ROOM || S.kind &
 // Opens a book that is only on the shelf here. It comes from the account, and he can go on with something else meanwhile.
 async function bring(id) { const b = BOOKS[id]; S.want = id; const say = () => S.want === id && toast(`Getting ${b.t}${sync.st.down[id] > .02 ? `, ${Math.round(sync.st.down[id] * 100)}%` : '…'}`); say(); const t = setInterval(say, 700); try { await sync.fetchBook(id); } catch (e) { if (S.want === id) toast(e.name === 'QuotaExceededError' ? 'This device is out of space for books.' : e.code === 'none' ? 'This book is still on its way from your other device. Open Gloss there for a moment.' : e.code === 'net' ? 'You need a connection to get this book.' : e.message.length > 20 ? e.message : 'This book didn’t arrive. Try again in a moment.'); return false; } finally { clearInterval(t); } if (S.want !== id) return false; S.want = ''; $('#toast').hidden = true; return !BOOKS[id]?.away; }
 const again = (f, el) => { const y = el.scrollTop, x = $('.shelf', el)?.scrollLeft; f(); el.scrollTop = y; if (x) $('.shelf', el).scrollLeft = x; };
-const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() { if (N) plan.run('status').then(() => ME.show()).catch(() => {}); if (S.view === 'lib') again(lib, $('#lib')); ME.show(); }, answer(id) { if (id.includes('/review/') && S.view === 'lib') setTimeout(refreshReview, 0); if (S.t?.k !== id) TH.delete(id); }, filled(id) { forget(id); },
-  changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib') again(lib, $('#lib')); if (x.kept && S.view === 'kept' && !S.kind && !typing()) again(kept, $('#kept')); if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } ME.show(); },
+let libraryAccount = Who.user?.acct;
+const LIB = {books: () => BOOKS, kept: () => KEPT, native: N?.account, flush, who() {
+    if (libraryAccount !== Who.user?.acct) {
+      libraryAccount = Who.user?.acct;
+      graphState = graph = null;
+      clearFilters();
+      for (const dialog of $$('dialog.drill[open]')) dialog.close();
+      if (practice) closeSheet();
+      if (S.ret?.restore) { S.ret = null; $('#pill').hidden = true; }
+      S.item = '';
+      plan.bound = null;
+      plan.occupied = false;
+      if (S.view === 'kept') kept();
+      else $('#kept').replaceChildren();
+    }
+    if (N) plan.run('status').then(() => ME.show()).catch(() => {}); if (S.view === 'lib') again(lib, $('#lib')); ME.show(); }, answer(id) { if (id.includes('/review/') && S.view === 'lib') setTimeout(refreshReview, 0); if (S.t?.k !== id) TH.delete(id); }, filled(id) { forget(id); },
+  changed(x) { if ((x.lib || x.gone?.length) && S.view === 'lib') again(lib, $('#lib')); if ((x.kept || graphState && (x.lib || x.gone?.length)) && S.view === 'kept' && !S.kind) {
+      const field = $('.gSearch input');
+      if (field && field === document.activeElement) {
+        const {value,selectionStart,selectionEnd} = field;
+        again(kept,$('#kept'));
+        const next = $('.gSearch input');
+        if (next) {
+          next.value = value;
+          next.oninput();
+          next.focus({preventScroll:true});
+          next.setSelectionRange(selectionStart,selectionEnd);
+        }
+      } else if (!typing()) again(kept, $('#kept'));
+    } if (x.page && S.view === 'reader') { if (!S.sel) paint(); foot(); } ME.show(); },
   // A newer place for the book that is open. The page stays where it is, and he can go there with one tap.
   place(b, p) { if (S.view !== 'reader' || S.book !== b.id || S.at?.s === p.s && S.at.o === p.o) return; const d = frac(b, p); S.far = p; if (S.ret || Math.abs(d - frac(b, {s: S.s, o: S.anchor})) < .002) return; toast(`Your other device is at ${Math.round(d * 100)}%`, '<button data-a="far">Go there</button>'); },
   gone(id) { clearTimeout(pend[id]); delete pend[id]; delete moved[id]; forget(id); if (S.ret?.book === id) { S.ret = null; $('#pill').hidden = true; } if (S.view === 'reader' && S.book === id) { stop(); closeSheet(); S.ret = null; S.book = null; view('lib'); toast('This book was removed on another device. Your notes stay.'); } else if (S.kind === 'book' && S.arg === id) closeSheet(); },
@@ -624,7 +740,7 @@ function size() { const p = document.createElement('div'); p.style.cssText = 'po
   // A page is about 30 letters m wide, which is 60 to 68 characters.
   const m = !ROOM ? W > 700 ? Math.round((W - 620) / 2) : W < 380 ? 24 : W > 420 ? 32 : 27 : Math.round(Math.max(WIDE ? P * .072 : 56, (P - 31 * Math.max(19, S.fs) * Z) / 2)), pad = ROOM ? Math.round(Math.max(W * .05, (W - 1200) / 2)) : W > 760 ? Math.round((W - 700) / 2) : 24;
   const v = {'--W': W, '--H': H, '--P': P, '--hero': ROOM ? clamp(H * (WIDE ? .35 : .33), 240, 400) : clamp(H * .37, 208, 330), '--m': m, '--pad': pad, '--st': Math.max(12, t), '--t': t, '--sb': Math.max(10, bt - 8)}; for (const k in v) dev.style.setProperty(k, v[k] + 'px'); dev.classList.toggle('room', ROOM); dev.classList.toggle('duo', WIDE);
-  if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!WIDE && S.item) open('item', 'half', S.item); } } }
+  if (!same) { dev.classList.add('still'); requestAnimationFrame(() => requestAnimationFrame(() => dev.classList.remove('still'))); if (S.view === 'lib') lib(); if (S.view === 'kept') { if (S.kind === 'item' && WIDE) { S.item = S.arg; closeSheet(); } else { kept(); if (!graphState && !WIDE && S.item && !S.kind) open('item', 'half', S.item); } } }
   if (!same && S.kind === 'pass') passage(); if (!same && S.kind === 'type') { const y = body.scrollTop; KINDS.type(); body.scrollTop = y; } layout(); if (S.kind) snapTo(S.snap); }
 let rz; const typing = () => S.kb || /INPUT|TEXTAREA/.test(document.activeElement?.tagName); 
 // The keyboard changes the height and must not move the text. Turning the iPad changes the width and always counts.
