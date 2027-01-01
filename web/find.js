@@ -52,12 +52,16 @@ export function around(text, a, z, upTo = text.length) {
   return {before, hit: tidy(text.slice(a, z)), after};
 }
 
-const ROWS = 60, TURNS = 3, TABS = [['ch', 'Guide'], ['hl', 'Highlights'], ['bm', 'Bookmarks']];
+const ROWS = 60, TURNS = 3, TABS = [
+  ['ch', 'Guide', 'M4 6h16M4 12h16M4 18h10'], ['hl', 'Highlights', 'M4 20h16M7 15l9-9 3 3-9 9H7z'],
+  ['bm', 'Bookmarks', 'M7 4h10v16l-5-4-5 4z'], ['st', 'Study', 'M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5']
+];
+const TOOLS = [['recapnow', 'Catch me up', 'What you’ve read so far'], ['study', 'Quiz', 'Questions and flashcards'], ['overview', 'Overview', 'This chapter or the book in short'], ['map', 'Map', 'How the chapters connect']];
 
 export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books, kept, place, frac, chapIx, bulb, seen, pageOf, guide}) {
   const sheet = $('#sheet'), head = $('#head', sheet), body = $('#body', sheet);
   let F = null, token = 0, timer = 0;
-  const fresh = id => ({book: id, tab: 'ch', q: '', res: null, shown: ROWS, open: new Set(), top: 0, cache: new Map(), part: 1, picked: false, ach: null, list: false, g: null, gerr: false, details: {}, greq: 0, tbusy: false, terr: ''});
+  const fresh = id => ({book: id, tab: 'ch', q: '', res: null, shown: ROWS, open: new Set(), top: 0, cache: new Map(), part: 1, picked: false, ach: null, g: null, gerr: false, details: {}, greq: 0});
   const searching = () => [...F.q.trim()].length >= 2;
   const pct = (b, p) => Math.round(frac(b, p) * 100);
   const say = t => `<p class="muted fnone">${t}</p>`;
@@ -66,11 +70,12 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
   function toc() {
     const b = B();
     if (F?.book !== b.id) F = fresh(b.id);
-    else Object.assign(F, {g:null, gerr:false, details:{}, ach:null, tbusy:false, terr:''});
+    else Object.assign(F, {g:null, gerr:false, details:{}, ach:null, picked:false});
+    // The tools lead somewhere else, so the next opening starts at the guide again.
+    if (F.tab === 'st') F.tab = 'ch';
     const top = F.top;
     put(`<div class="fhead"><div class="guideTop"><h3>${esc(b.t)}</h3><button data-a="gsearch" aria-label="Search book" aria-expanded="${!!F.q}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button></div>
-      <form class="askf fsearch${F.q ? ' has' : ''}" data-f="find" role="search"><input type="text" name="q" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="120" aria-label="Search this book" placeholder="Search this book" value="${esc(F.q)}"><button type="button" class="fx" data-a="fclear" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></form>
-      <div class="seg">${TABS.map(([k, n]) => `<button data-a="ftab" data-k="${k}" aria-pressed="${F.tab === k}">${n}</button>`).join('')}</div></div>`, '<div id="fbody"></div>');
+      <form class="askf fsearch${F.q ? ' has' : ''}" data-f="find" role="search"><input type="text" name="q" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="120" aria-label="Search this book" placeholder="Search this book" value="${esc(F.q)}"><button type="button" class="fx" data-a="fclear" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></form></div>`, `<div id="fbody"></div><div class="fbar" role="group" aria-label="In this book">${TABS.map(([k, n, d]) => `<button data-a="ftab" data-k="${k}" aria-pressed="${F.tab === k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${n}</span></button>`).join('')}</div>`);
     paint();
     if (searching() && F.res?.q !== F.q) search();
     // Back where the list was for a search. Without one, the chapter being read is in view.
@@ -89,48 +94,37 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
     }, 60);
   }
   function paint() {
-    const el = $('#fbody', body), seg = $('.seg', head);
-    if (!el || !seg || S.kind !== 'toc') return;
-    seg.hidden = searching();
+    const el = $('#fbody', body), bar = $('.fbar', body);
+    if (!el || !bar || S.kind !== 'toc') return;
+    bar.hidden = searching();
     // A search that is still running leaves the list as it is.
     if (searching()) { if (F.res) el.innerHTML = results(); return; }
-    el.innerHTML = {ch: chapterList, hl: highlightList, bm: bookmarkList}[F.tab](B());
+    el.innerHTML = {ch: chapterList, hl: highlightList, bm: bookmarkList, st: toolList}[F.tab](B());
   }
   function chapterRows(b, cur) {
     return b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(+c.d || 0, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span><i>${pct(b, c)}%</i></button>${bulb(b, i)}</div>`).join('') || say('This book has no list of chapters.');
   }
-  function chips() {
-    return `<div class="chips fchips"><button class="chip" data-a="study">Quiz</button><button class="chip" data-a="recapnow">Catch me up</button><button class="chip" data-a="map">Map</button><button class="chip" data-a="overview">Overview</button></div>`;
-  }
+  const toolList = () => TOOLS.map(([a, n, d]) => `<button class="li ftool" data-a="${a}"><span><b>${n}</b><small>${d}</small></span>${chev}</button>`).join('');
   function chapterList(b) {
     const cur = chapIx(b, S.s, S.anchor);
-    if (!b.toc?.length) return chips() + say('This book has no list of chapters.');
-    const toggle = `<button class="quickindex" data-a="alist">${F.list ? '← Study guide' : 'Index ↗'}</button>`;
-    if (F.list) return toggle + chapterRows(b, cur);
-    if (F.gerr || F.g?.view.flat?.length === 0) return toggle + chapterRows(b, cur) + chips();
+    if (!b.toc?.length) return say('This book has no list of chapters.');
+    // Without a guide, the plain list of chapters still gets the reader around.
+    if (F.gerr || F.g?.view.flat?.length === 0) return chapterRows(b, cur);
     if (!F.g) loadGuide(b);
-    return toggle + guideHtml(b) + chips();
+    return guideHtml(b);
   }
-  // The study guide: a short thesis, the connected parts of the book, and every title of the open part. Tapping a title reveals its explanation, example and reading link.
+  // The study guide: a short thesis when one is saved, the parts of the book as a strip, and every title of the open part over the full width. Tapping a title reveals its explanation, example and reading link.
   function guideHtml(b) {
     if (!F.g) return `<section class="atlas" data-atlas><p class="athe muted">Getting the guide…</p></section>`;
-    const v = F.g.view, thesis = F.tbusy ? `<p class="athe muted">Describing this book…</p>`
-      : v.thesis ? `<p class="athe" data-atlas-thesis>${esc(v.thesis)}</p>`
-      : F.g.write ? `<p class="athe muted">${F.terr ? ` ${esc(F.terr)}` : ''} <button type="button" class="aread" data-a="athesis">Describe this book</button></p>`
-      : `<p class="athe muted">Choose a chapter to explore.</p>`;
-    const stops = (v.parts || []).map(p => {
-      const on = F.part === p.n;
-      const btn = `<button type="button" class="astop${p.here ? ' here' : ''}" data-a="apart" data-part="${p.n}" aria-pressed="${on}" aria-label="Part ${p.n} of ${v.parts.length}, ${esc(p.label)}${p.here ? ', you are here' : ''}"><span class="adot" aria-hidden="true">${p.n}</span><span class="alab"><b>${esc(p.label)}</b>${p.here ? '<small>Here</small>' : ''}</span></button>`;
-      if (!on) return btn;
-      const rows = p.rows.map(r => rowHtml(b, r)).join('');
-      return btn + `<div class="aopen" data-atlas-point data-part="${p.n}"><p class="akind">Part ${p.n} · ${esc(p.known ? p.name : p.range)}</p>${p.known && p.span ? `<p class="aspan">${esc(p.span)}</p>` : ''}${rows}</div>`;
-    }).join('');
-    const flat = v.flat ? v.flat.map(r => rowHtml(b, r)).join('') : '';
-    return `<section class="atlas" data-atlas>${thesis}${v.parts ? `<div class="apath" style="--parts:${v.parts.length}" role="group" aria-label="Parts of the book, from start to end"><i class="aline" aria-hidden="true"></i>${stops}</div>` : flat}</section>`;
+    const v = F.g.view, thesis = v.thesis ? `<p class="athe" data-atlas-thesis>${esc(v.thesis)}</p>` : '', rows = l => l.map(r => rowHtml(b, r)).join('');
+    if (!v.parts) return `<section class="atlas" data-atlas>${thesis}${rows(v.flat)}</section>`;
+    const p = v.parts.find(p => p.n === F.part) || v.parts[0];
+    const strip = v.parts.map(q => `<button type="button" class="astop${q.here ? ' here' : ''}" data-a="apart" data-part="${q.n}" aria-pressed="${q === p}" aria-label="Part ${q.n} of ${v.parts.length}, ${esc(q.label)}${q.here ? ', you are here' : ''}"><span class="adot" aria-hidden="true">${q.n}</span></button>`).join('');
+    return `<section class="atlas" data-atlas>${thesis}<div class="apath" role="group" aria-label="Parts of the book, from start to end">${strip}</div><div class="aopen" data-atlas-point data-part="${p.n}"><p class="akind">${esc(p.label)}</p>${p.span ? `<p class="aspan">${esc(p.span)}</p>` : ''}${rows(p.rows)}</div></section>`;
   }
   function rowHtml(b, r) {
-    const open = F.ach === r.i;
-    return `<div class="ach" data-atlas-row><button type="button" data-a="achap" data-n="${r.i}" aria-expanded="${open}"><span><b>${esc(r.t)}</b></span><i class="amark" aria-hidden="true"></i></button>${open ? detailHtml(b, r) : ''}</div>`;
+    const open = F.ach === r.i, here = r.k === F.g.cur;
+    return `<div class="ach" data-atlas-row><button type="button" data-a="achap" data-n="${r.i}" aria-expanded="${open}"><span><b>${esc(r.t)}</b>${here ? '<small class="here">You are here</small>' : ''}</span><i class="amark" aria-hidden="true"></i></button>${open ? detailHtml(b, r) : ''}</div>`;
   }
   function detailHtml(b, r) {
     const d = F.details[r.k], read = `<button type="button" class="aread" data-a="aread" data-n="${r.i}" data-atlas-read aria-label="Read ${esc(r.t)}">Read ↗</button>`;
@@ -163,11 +157,11 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
     guide.about(b, r.k).then(d => {
       if (F !== f || f.book !== b.id) return;
       f.details[r.k] = {...f.details[r.k], ...d, busy: 0};
-      if (S.kind === 'toc' && !f.list && F.ach === r.i) { repaint(); grow(); }
+      if (S.kind === 'toc' && F.ach === r.i) { repaint(); grow(); }
     }, e => {
       if (F !== f || f.book !== b.id) return;
       f.details[r.k] = {...f.details[r.k], busy: 0, error: e?.message || 'That didn’t work.'};
-      if (S.kind === 'toc' && !f.list && F.ach === r.i) { repaint(); grow(); }
+      if (S.kind === 'toc' && F.ach === r.i) { repaint(); grow(); }
     });
   }
   const inOrder = (a, b) => a.s - b.s || a.o - b.o;
@@ -294,10 +288,11 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
         e.setAttribute('aria-expanded', String(show));
         if (show) head.querySelector('input').focus();
         else { token++; clearTimeout(timer); F.res = null; head.querySelector('input').parentNode.classList.remove('has'); F.q = ''; head.querySelector('input').value = ''; paint(); }
+        grow(); // The header is another height now, and the list ends where the sheet does.
       },
       ftab(e) {
         F.tab = e.dataset.k;
-        for (const t of head.querySelectorAll('[data-a=ftab]')) t.setAttribute('aria-pressed', t === e);
+        for (const t of body.querySelectorAll('[data-a=ftab]')) t.setAttribute('aria-pressed', t === e);
         paint(); body.scrollTop = 0; grow();
       },
       fclear() { const i = $('.fsearch input', head); i.value = F.q = ''; i.parentNode.classList.remove('has'); F.res = null; token++; clearTimeout(timer); paint(); i.focus(); },
@@ -318,7 +313,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
       chap(e) { const c = B().toc[+e.dataset.n]; return moveTo(c.s, c.o); },
       apart(e) {
         F.part = +e.dataset.part; F.picked = true; F.ach = null;
-        repaint(); grow();
+        paint(); body.scrollTop = 0; grow();
       },
       achap(e) {
         const n = +e.dataset.n;
@@ -333,22 +328,6 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
         });
       },
       aread(e) { const c = B().toc[+e.dataset.n]; return c && moveTo(c.s, c.o); },
-      alist() { F.list = !F.list; repaint(); body.scrollTop = 0; grow(); },
-      athesis() {
-        const f = F, b = B();
-        if (!f || f.tbusy) return;
-        f.tbusy = true; f.terr = ''; repaint();
-        guide.thesis(b).then(async () => {
-          if (F !== f || f.book !== b.id) return;
-          f.g = null; f.part = 1; f.ach = null; f.picked = false;
-          f.tbusy = false;
-          if (S.kind === 'toc') { repaint(); grow(); }
-        }, e => {
-          if (F !== f || f.book !== b.id) return;
-          f.tbusy = false; f.terr = e?.message || 'That didn’t work.';
-          if (S.kind === 'toc') { repaint(); grow(); }
-        });
-      },
       bmark(e) { const m = B().marks[+e.dataset.n]; return moveTo(m.s, m.o); },
       async fhl(e) {
         const k = kept().find(x => x.id === e.dataset.id && x.b === S.book);

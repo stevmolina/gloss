@@ -2,7 +2,7 @@
 // Everything made here is saved like the other answers, so it opens again without a connection. Nothing is made without a tap.
 import * as db from './store.js'; import * as sync from './sync.js'; import {esc} from './covers.js'; import {draw, sketch, bind, tidy, PICTURES} from './viz.js'; import {levels, fold, fromText, okLevels, state, hold, isOpen, openTo, shut} from './levels.js';
 import {call, inLevels, K, AiError, paras, rank, toks} from './ai.js'; import {hashOf} from './epub.js';
-import {before, bare, chapters, chapterAt, chapterText, readGuide, readChapter, fromGuide, joinGuide, readClaims, readProven, fromClaims, readMap, readOver, partsOf, guideView, uses, promptsOf, newPrompt, okPrompt, saved} from './guide.js';
+import {before, bare, chapters, chapterAt, chapterText, readGuide, readChapter, fromGuide, joinGuide, readClaims, readProven, fromClaims, readMap, readOver, partsOf, guideView, rangeOf, uses, promptsOf, newPrompt, okPrompt, saved} from './guide.js';
 import {words as wordsOf} from './thread.js';
 
 export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, closeSheet, snapTo, toast, jump, stop, wait, fail, rich, B, books, kept, place, ctx, quote, pageOf, seen, answerLang, putAns, run, scrollEnd, openBook, view, light, saveSettings, locked, calm}) {
@@ -115,7 +115,7 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
     const name = k => l.find(c => c.k === k)?.t || '', isRead = c => passed(b, c, at);
     const one = c => { const r = isRead(c), n = (r || all) && nodes[c.k]; return `<li class="mn${r ? '' : ' un'}${c.k === cur ? ' here' : ''}" data-k="${c.k}"><button data-a="guide" data-k="${c.k}"><b>${esc(c.t)}</b>${c.k === cur ? '<small>You are here</small>' : ''}${n ? `<p>${esc(n.i)}</p>${n.on.length ? `<small class="mon">Builds on ${n.on.map(k => `“${esc(name(k))}”`).join(' and ')}${n.how ? ': ' + esc(n.how) : ''}</small>` : ''}` : ''}</button></li>`; }, list = l => `<ol class="mns">${l.map(one).join('')}</ol>`;
     // The name of a part can already say too much, so a part nobody has started shows only which chapters it has.
-    const part = (p, i) => { const from = p.list[0].n, to = p.list.at(-1).n, range = from === to ? `Chapter ${from}` : `Chapters ${from} to ${to}`, known = p.t && (all || p.list.some(c => isRead(c) || c.k === cur)), dots = `<span class="dots" aria-hidden="true">${p.list.length > 14 ? `<u style="--p:${p.list.filter(isRead).length / p.list.length * 100}%"></u>` : p.list.map(c => `<i class="${c.k === cur ? 'h' : isRead(c) ? 'r' : ''}"></i>`).join('')}</span>`;
+    const part = (p, i) => { const range = rangeOf(p.list, l), known = p.t && (all || p.list.some(c => isRead(c) || c.k === cur)), dots = `<span class="dots" aria-hidden="true">${p.list.length > 14 ? `<u style="--p:${p.list.filter(isRead).length / p.list.length * 100}%"></u>` : p.list.map(c => `<i class="${c.k === cur ? 'h' : isRead(c) ? 'r' : ''}"></i>`).join('')}</span>`;
       return fold('m.' + i, `<b>${known ? esc(p.t) : range}</b>`, (known && p.i && (all || p.list.some(isRead)) ? `<p class="say">${esc(p.i)}</p>` : '') + list(p.list), dots + (p.list.some(c => c.k === cur) ? 'You are here' : known ? range : '')); };
     const parts = partsOf(l, over);
     el.innerHTML = `<div class="gl"><p class="say">${esc(over?.glance || (read ? `You have read ${read} of the ${l.length} chapters.` : `This book has ${l.length} chapters. When you finish one, its main idea can go here.`))}</p></div>`
@@ -150,7 +150,7 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
       const m = saved('map', await db.get('ans', mapKey(b.id)))?.map || {open: 0, nodes: {}};
       const o = saved('over', await db.get('ans', overKey(b.id)))?.over, open = !!m.open;
       // A sentence made with the chapters ahead in view is only shown with them.
-      return {view: guideView(l.filter(c => c.i >= 0), o && (open || !o.open) ? o : null, m.nodes || {}, {read, cur, open}), read: [...read], cur, open, write: K.on};
+      return {view: guideView(l.filter(c => c.i >= 0), o && (open || !o.open) ? o : null, m.nodes || {}, {read, cur, open}), read: [...read], cur, open};
     },
     // One chapter's explanation and example: from its saved guide, or written once on tap. The chapter prompts never spoil what comes later.
     async about(b, k) {
@@ -159,18 +159,6 @@ export function setup({past, shownOf, S, $, $$, IC, I, chev, open, put, grow, cl
       if (g) return pick(g);
       if (!K.on) return {locked: 1};
       return {...pick((await makeGuide(b, c, key(b.id, c))).ch), fresh: 1};
-    },
-    // The book's main idea: from its saved overview, or written once on tap from the titles alone. Nothing ahead is read for it.
-    async thesis(b) {
-      const k = overKey(b.id), l = chapters(b);
-      const o = saved('over', await db.get('ans', k))?.over, open = saved('map', await db.get('ans', mapKey(b.id)))?.map?.open ? 1 : 0;
-      if (o && (open || !o.open)) return {over: o};
-      if (!K.on) return {locked: 1};
-      const got = await inLevels('bookmap', {title: b.t, author: b.a, desc: b.d, titles: l.map(c => c.t), chapters: [], known: [], answerLang: answerLang()}, {read: r => ({over: readOver(r, l)}), older: 'map', old: () => ({over: null})});
-      if (!got.over) throw new AiError('odd');
-      const over = {...got.over, open: 0};
-      if (books()[b.id]) await putAns(k, {qa: [], over});
-      return {over};
     },
     shut: () => locked()
   };

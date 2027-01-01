@@ -747,29 +747,30 @@ svg.sm{width:20px;height:20px}
 .pabout{font-size:17px;line-height:1.45;color:var(--soft);border-left:3px solid var(--pen);padding-left:14px;margin-bottom:16px}.prev{list-style:none;padding:0;margin:12px 0}.prev li{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.4}.prev b{flex:none;width:58px;font-size:14px;line-height:22px}.asked{margin:18px 0 2px}.pfoot{padding-bottom:12px;margin-top:18px!important}
 
 /* ---------- contents: search, highlights, bookmarks ---------- */
-.fhead{padding:2px 22px 6px}.fhead h3{margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.fhead .askf{margin-top:10px}.fhead .seg{margin:10px 0 2px}
+.fhead{padding:2px 22px 6px}.fhead h3{margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.fhead .askf{margin-top:10px}
 .fsearch input{font-size:16.5px}.fsearch .fx{visibility:hidden}.fsearch.has .fx{visibility:visible}
 /* The sheet keeps its height while the lists and the results change. */
 #fbody{min-height:calc(var(--H)*.6)}
-.fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px 0 6px;gap:8px}.fchips::-webkit-scrollbar{display:none}.fchips .chip{flex:1 0 auto;text-align:center;font-size:14px;padding:0 10px}
-/* Book map inside Contents. Thesis, then connected stops from start to end. */
-#fbody{container-type:inline-size}
+/* One bar for everything in the sheet. It stays at the bottom while the list moves under it. */
+#sheet[data-kind=toc] #body,.duo #sheet[data-kind=toc]:not([data-snap=compact]) #body{padding-bottom:0}#sheet[data-kind=toc] #fbody{flex:1 0 auto;padding-bottom:16px}
+.fbar{position:sticky;bottom:0;z-index:5;flex:none;display:flex;margin:0 -22px;padding:5px 10px max(12px,calc(var(--sb) - 2px));background:var(--slip);border-top:1px solid var(--line)}.fbar[hidden]{display:none}
+.fbar button{flex:1;min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--soft)}
+.fbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fbar [aria-pressed=true]{color:var(--acc)}
+#sheet[data-snap=screen] .fbar{margin:0 -24px}:is(.room #sheet[data-snap=screen],.duo #sheet) .fbar{margin:0;padding-left:0;padding-right:0}
+#fbody>:is(.li,.lig):first-child{border-top:0}
+.ftool{min-height:66px;text-align:left}.ftool>span{flex:1}.ftool svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--soft);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* The guide. A thesis when there is one, the parts from start to end, then the chapters of one part. */
+.apath{position:relative;display:flex;justify-content:space-between;margin:4px 0 6px}
+.apath:before{content:"";position:absolute;left:22px;right:22px;top:50%;height:1.5px;background:var(--line)}
+.astop{position:relative;width:44px;height:44px;display:grid;place-items:center}
+.adot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--slip);box-shadow:inset 0 0 0 1.5px var(--line),0 0 0 5px var(--slip);font-size:14px;font-weight:650;color:var(--soft)}
+.astop.here .adot{box-shadow:inset 0 0 0 1.5px var(--acc),0 0 0 5px var(--slip);color:var(--acc)}
+.astop[aria-pressed=true] .adot{background:var(--acc);color:var(--slip)}
+.akind{margin:0;padding:4px 0 10px;font-size:14.5px;font-weight:650}.akind+.aspan{margin:-6px 0 10px}
 .atlas{margin:2px 0 4px}.athe{font:500 18px/1.4 var(--disp);letter-spacing:-.012em;margin:2px 0 18px;text-wrap:pretty}
-.apath{position:relative;display:grid;grid-template-columns:repeat(var(--parts,5),minmax(0,1fr));align-items:start;gap:4px 6px}
-.aline{position:absolute;z-index:0;left:8%;right:8%;top:15px;height:1px;background:var(--line);pointer-events:none}
-.astop,.aopen{position:relative;z-index:1}
-.astop{grid-row:1;grid-column:var(--part,auto);display:flex;flex-direction:column;align-items:center;gap:6px;min-height:68px;padding:0 1px 4px;text-align:center;background:transparent}
-.astop[data-part="1"]{--part:1}.astop[data-part="2"]{--part:2}.astop[data-part="3"]{--part:3}.astop[data-part="4"]{--part:4}.astop[data-part="5"]{--part:5}
-.adot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--slip);box-shadow:inset 0 0 0 1.5px var(--line);font-size:12px;font-weight:650;color:var(--soft)}
-.astop[aria-pressed=true] .adot{box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
-.astop.here:not([aria-pressed=true]) .adot{box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink)}
-.alab b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
-.alab small{display:block;margin-top:2px;font-size:11px;font-weight:600;color:var(--soft)}
-.astop[aria-pressed=true] .alab b{color:var(--acc)}
-.aopen{grid-column:1/-1;grid-row:2;padding:12px 0 2px}
-.akind{margin:0;font-size:12.5px;font-weight:650;letter-spacing:.01em;color:var(--soft)}
 .apoint{margin:4px 0 0;font-size:16.5px;line-height:1.45;text-wrap:pretty}
-.aspan{margin:3px 0 8px;font-size:13px;color:var(--soft)}
+.aspan{margin:0;font-size:14px;color:var(--soft)}
 .ach{border-top:1px solid var(--line)}
 .ach>button{display:flex;align-items:center;width:100%;min-height:48px;padding:8px 0;text-align:left;font-weight:600;font-size:15.5px}
 .ach>button b{display:block;font-weight:600}.ach>button small{display:block;margin-top:1px;font-weight:550;font-size:13px;color:var(--soft)}
@@ -777,15 +778,6 @@ svg.sm{width:20px;height:20px}
 .adet{padding:0 0 12px}.adet p{margin:0 0 8px;font-size:15.5px;line-height:1.45}
 .adet [data-atlas-example]{color:var(--soft)}
 .adet .btn{min-height:46px;margin-top:4px}
-.alist{display:flex;align-items:center;width:100%;min-height:44px;margin-top:6px;border-top:1px solid var(--line);color:var(--soft);font-weight:600;font-size:14.5px}
-.alist[aria-expanded=true]{color:var(--ink)}
-@container (max-width:520px){
-  .apath{display:flex;flex-direction:column;gap:0}
-  .aline{left:15px;right:auto;top:18px;bottom:18px;width:1px;height:auto}
-  .astop{flex-direction:row;align-items:center;width:100%;min-height:48px;padding:4px 0;text-align:left;gap:12px}
-  .alab b{font-size:15.5px;-webkit-line-clamp:1}
-  .aopen{padding:2px 0 8px 42px}
-}
 [data-look=ink] .adot{border-radius:0}
 .fnone,.fcount{padding:12px 0}.ffar{font:650 14.5px/1.3 var(--ui);color:var(--soft);border-top:2px solid var(--line);padding-top:18px;margin-top:14px}.fch{font-size:14px;font-weight:650;color:var(--soft);margin:14px 0 4px}
 .li.fr{min-height:52px;text-align:left}.fline,.fhid{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}.fhid{font-size:15px;font-weight:600;color:var(--acc)}.fline mark{background:var(--mark);color:var(--markink);border-radius:2px}
@@ -822,18 +814,12 @@ svg.sm{width:20px;height:20px}
 
 /* ---------- Study guide: chapter list with a map ---------- */
 /* Slim header while the book map is shown: title, search and tabs stay, smaller. */
-#sheet:has([data-atlas]) .fhead h3{font-size:19px;margin-bottom:6px}
 #sheet:has([data-atlas]) .fsearch{min-height:46px;margin-top:10px}
 #sheet:has([data-atlas]) .fsearch input{height:44px;font-size:16px}
-#sheet:has([data-atlas]) .seg{margin:6px 0 12px}
-#sheet:has([data-atlas]) .seg button{min-height:40px;font-size:14.5px}
-/* Tools stay, quiet: one calm row under the map. */
-#sheet:has([data-atlas]) .fchips{margin:10px 0 2px}
-#sheet:has([data-atlas]) .fchips .chip{min-height:40px;font-size:14px;padding:0 14px}
 /* Editorial thesis: serif, calm, narrower. */
 #sheet:has([data-atlas]) .athe{font-size:17px;line-height:1.5;margin:0 0 16px;max-width:34em}
 /* Chapter rows: title only until tapped. */
-.ach>button{gap:12px;align-items:center;min-height:46px;padding:10px 0}
+.ach>button{gap:12px;align-items:center;min-height:54px;padding:10px 0}
 .ach>button>span{flex:1;min-width:0}
 .ach>button b{font-size:16.5px;line-height:1.35}
 .ach>button .here{color:var(--acc);font-weight:650;font-size:12.5px;display:block;margin-top:2px}
@@ -849,19 +835,15 @@ svg.sm{width:20px;height:20px}
 .adet .aex{margin:0 0 4px;font-size:15px;line-height:1.5;color:var(--soft);text-wrap:pretty}
 .aread{background:none;border:0;padding:8px 16px 8px 0;margin:0;min-height:44px;color:var(--acc);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center}
 .aread:active{opacity:.7}
-/* Full index stays secondary: one quiet line at the foot. */
-#sheet:has([data-atlas]) .alist{justify-content:center;color:var(--faint);font-size:14px;font-weight:550}
 [data-look=ink] .amark{border-radius:0}
 
-.quickindex{float:right;position:relative;z-index:3;font-size:14px;color:var(--acc);padding:3px 4px 12px 18px;font-weight:600;background:none}
-.quickindex+.lig{clear:both}
 #sheet .guideTop{display:flex;align-items:center;gap:12px}
-#sheet .guideTop h3{flex:1;margin:0;font:650 20px/1.3 var(--ui)}
-.guideTop button{display:grid;place-items:center;min-height:44px;min-width:40px;color:var(--acc);background:transparent;font-size:15px}
+#sheet .guideTop h3{flex:1;min-width:0;margin:0;font:650 19px/1.3 var(--ui)}
+.guideTop button{display:grid;place-items:center;min-height:44px;min-width:44px;color:var(--soft);background:transparent;font-size:15px}
+/* Title, search and full screen share one line. */
+#dev:not(.duo) #sheet[data-kind=toc]:not([data-snap=screen]) .guideTop{margin-top:-8px;padding-right:36px;gap:2px}
+#dev:not(.duo) #sheet[data-kind=toc]:not([data-snap=screen]) #ex{top:38px}
+#sheet[data-kind=toc] #xt{opacity:0!important}
 #sheet .guideTop:has([aria-expanded=false])+.askf{display:none}
-#sheet .guideTop~.seg{margin-top:5px}
 #sheet .alnav .abtn{text-align:center;justify-content:center;display:flex;align-items:center}
-#sheet .astop[aria-pressed=true] .adot{background:var(--acc);color:var(--slip)}
-#sheet .alab b{font-size:13px}
-@media(max-width:600px){#sheet .alab b{font-size:11px}}
 .atlas .adet .aex i{display:block;font:600 11px/1.5 var(--ui);letter-spacing:.08em;text-transform:uppercase;margin:12px 0 3px;color:var(--soft)}

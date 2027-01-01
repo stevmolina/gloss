@@ -78,4 +78,7 @@ const bare12 = guideView(twelve, null, {}, {});
 assert.equal(bare12.thesis, ''); assert.equal(bare12.parts.length, 3, 'without an overview the chapters are shared out evenly');
 assert.ok(bare12.parts.every(p => p.label.startsWith('Chapter') && !p.known && p.span === ''));
 assert.equal(guideView([], null, {}).flat.length, 0, 'a book with no chapters stays empty');
+const numbered = ['Introduction', ...Array.from({length: 15}, (_, i) => `${i + 1}. Title`), 'Conclusion'].map((t, i) => ({t, k: `0.${i}`, n: i + 1, i}));
+assert.deepEqual(guideView(numbered, null, {}).parts.map(p => p.label), ['Chapters 1 to 2', 'Chapters 3 to 6', 'Chapters 7 to 9', 'Chapters 10 to 13', 'Chapters 14 to 15'], 'a part goes by the numbers in its titles');
+assert.equal(guideView(numbered.map(c => ({...c, t: c.n === 9 ? '1. Again' : c.t})), null, {}).parts[0].label, 'Chapters 1 to 3', 'numbers that start again are counted instead');
 ok('the contents guide maps real chapters to parts, and hides part names and ideas ahead');

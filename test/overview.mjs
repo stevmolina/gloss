@@ -60,7 +60,7 @@ async function device({w = 393, h = 852, old, out} = {}) {
     sample: async n => { await p.evaluate(n => A.sample({dataset: {n}}), String(n)); await p.waitForFunction(() => S.view === 'reader' && S.pages > 0); await wait(200); await p.evaluate(() => S.kind && closeSheet()); return p.evaluate(() => S.book); },
     open: async id => { await p.evaluate(async id => { await A.open({dataset: {id}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet(); }, id); await wait(300); },
     // Contents, then the line for the overview, as a reader does it.
-    overview: async (loading = false) => { await p.evaluate(() => S.kind && closeSheet()); await wait(120); await p.evaluate(() => open('toc', 'half')); await p.tap('[data-a=overview]'); if (!loading) await p.waitForFunction(() => document.querySelector('#ov') && !document.querySelector('#ov .wait')); await wait(150); },
+    overview: async (loading = false) => { await p.evaluate(() => S.kind && closeSheet()); await wait(120); await p.evaluate(() => open('toc', 'half')); await p.tap('.fbar [data-k=st]'); await p.tap('[data-a=overview]'); if (!loading) await p.waitForFunction(() => document.querySelector('#ov') && !document.querySelector('#ov .wait')); await wait(150); },
     ready: () => p.waitForSelector('#ov .gl'),
     label: () => p.textContent('.ovbar .chip'), now: () => p.evaluate(() => [...document.querySelectorAll('.ovs')].findIndex(e => e.classList.contains('now'))), sounds: () => p.evaluate(() => playing.size + (speechSynthesis.speaking ? 1 : 0)),
     fits: async why => assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sheet *')].filter(e => e.getClientRects().length && !e.closest('svg')).map(e => e.getBoundingClientRect()).filter(r => r.width && (r.right > innerWidth + 1 || r.left < -1)).length), 0, why)};
@@ -70,7 +70,7 @@ async function device({w = 393, h = 852, old, out} = {}) {
 try {
   // ---------- 1. a chapter, partly read ----------
   const a = await device(), id = await a.sample(0); await a.ev(async () => { await goSec(2); go(2, false); }); await wait(300);
-  await a.ev(() => open('toc', 'half')); const contents = await a.p.locator('.fchips .chip').allTextContents(); assert.deepEqual(contents.slice(2, 4), ['Map', 'Overview']);
+  await a.ev(() => open('toc', 'half')); await a.tap('.fbar [data-k=st]'); assert.deepEqual(await a.p.locator('.ftool b').allTextContents(), ['Catch me up', 'Quiz', 'Overview', 'Map']);
   await a.overview(); await a.ready(); let t = await a.text(); assert.match(t, /A path in time/); assert.match(t, /The book so far instead/); assert.equal(await a.label(), 'Listen');
   await a.tap('.ovs >> nth=0'); assert.equal(await a.sounds(), 0); assert.equal(a.narrated.length, 0); assert.equal(await a.p.getAttribute('#sheet', 'aria-label'), 'Overview');
   const place = await a.ev(async () => { const all = text(), o = rects && S.page; return {page: o, first: all.slice(0, 40), end: all.slice(-60), here: all.slice(S.anchor, S.anchor + 60)}; });

@@ -20,7 +20,7 @@ try {
   await a.deep('g.digest'); await a.p.waitForSelector('#gdig .gl'); await a.ready(); t = await seenNow(a); assert.match(t, /time is a direction like the other three/); assert.match(t, /They push back/, 'a short answer is just read'); ok('another kind of picture, and the whole chapter in short');
 
   // ---------- 2. the map ----------
-  await a.ev(async () => { closeSheet(); await goSec(5); }); await wait(300); await a.contents(); await a.tap('[data-a=map]'); await a.p.waitForSelector('.bmap'); await wait(500); let n = a.asked.length;
+  await a.ev(async () => { closeSheet(); await goSec(5); }); await wait(300); await a.contents(); await a.tap('.fbar [data-k=st]'); await a.tap('[data-a=map]'); await a.p.waitForSelector('.bmap'); await wait(500); let n = a.asked.length;
   assert.equal(await a.p.locator('.bmap>.pt').count(), 5); assert.equal(await a.p.locator('.mn').count(), 17); await a.tap('[data-a=mapfill]'); await a.p.waitForSelector('.mn p', {state: 'attached'}); await a.ready();
   const sent = a.asked[n]; assert.equal(sent.task, 'bookmap'); assert.deepEqual(sent.chapters.map(c => c.number), [1, 2, 3]); none(a, n, 'days and years race', 'an unread chapter is not sent');
   t = await seenNow(a); assert.match(t, /A man travels far into the future/); assert.match(t, /The claim/); assert.doesNotMatch(t, /What lies below|The way back|Introduction/, 'a part nobody started has no name, and chapters wait for a tap'); assert.doesNotMatch(await a.text(), /SECRET/); assert.equal(await a.p.locator('.bmap>.pt').count(), 4);

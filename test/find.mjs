@@ -30,43 +30,50 @@ try {
   const place = () => ev(() => { const b = BOOKS()[S.book]; return {s: b.pos.s, o: b.pos.o}; }), here = () => ev(() => ({s: S.s, page: S.page}));
   const shown = s => ev(s => { const e = document.querySelector(s); return !!e && !e.hidden && getComputedStyle(e).visibility !== 'hidden' && !!e.getClientRects().length; }, s);
   const search = async q => { if (await p.getAttribute('[data-a=gsearch]', 'aria-expanded') !== 'true') await tap('[data-a=gsearch]'); await p.fill('.fsearch input', q); await p.waitForSelector('.fcount'); await wait(400); };
-  const index = async () => { await contents(); if (await p.locator('[data-a=chap]').count()) return; if (await p.isVisible('[data-a=fclear]')) await tap('[data-a=fclear]'); await tap('[data-a=alist]'); await p.waitForSelector('[data-a=chap]'); };
+  // To a chapter as a reader does it: its part, its title, then Read.
+  const jump = async n => {
+    await contents(); if (await p.isVisible('[data-a=fclear]')) await tap('[data-a=fclear]'); await tap('.fbar [data-k=ch]'); await p.waitForSelector('.astop');
+    const row = p.locator(`[data-a=achap][data-n="${n}"]`);
+    for (let i = 0; i < await p.locator('.astop').count() && !await row.count(); i++) await p.locator('.astop').nth(i).tap();
+    await row.tap(); await p.locator('[data-atlas-read]').tap();
+  };
   const sheetHtml = () => ev(() => document.querySelector('#body').innerHTML);
   await ev(() => A.sample({dataset: {n: '0'}})); await p.waitForFunction(() => S.view === 'reader' && S.pages > 0); await wait(200); await ev(() => S.kind && closeSheet());
   const ch = await ev(() => BOOKS()[S.book].toc.map((c, i) => ({...c, i})).filter(c => c.s > 1));
   await ev(async s => { await goSec(s); go(1, false); }, ch[2].s); await wait(200);
 
   await contents();
-  assert.deepEqual(await p.locator('.fhead .seg button').allTextContents(), ['Guide', 'Highlights', 'Bookmarks']); assert.equal(await p.getAttribute('.fsearch input', 'placeholder'), 'Search this book'); assert.equal(await p.getAttribute('.fsearch input', 'enterkeyhint'), 'search');
-  assert.deepEqual(await ev(() => [...document.querySelectorAll('.fchips button')].map(b => b.dataset.a)), ['study', 'recapnow', 'map', 'overview']);
-  ok('contents has the search, three lists and today’s three actions on one line');
+  assert.deepEqual(await p.locator('.fbar button').allTextContents(), ['Guide', 'Highlights', 'Bookmarks', 'Study']); assert.equal(await p.getAttribute('.fsearch input', 'placeholder'), 'Search this book'); assert.equal(await p.getAttribute('.fsearch input', 'enterkeyhint'), 'search');
+  assert.equal(await p.locator('#sheet :is(.seg,.chips)').count(), 0, 'one set of buttons, not two');
+  const low = () => ev(() => { const r = document.querySelector('.fbar').getBoundingClientRect(), b = document.querySelector('#body').getBoundingClientRect(); return Math.abs(r.bottom - b.bottom) < 1.5 && r.width > 0 && [...document.querySelectorAll('.fbar button')].every(e => e.offsetHeight >= 44); });
+  await p.waitForSelector('[data-atlas]'); await wait(500); assert.ok(await low()); await ev(() => document.querySelector('#body').scrollTop = 9999); await wait(100); assert.ok(await low(), 'the bar stays while the list moves'); await ev(() => document.querySelector('#body').scrollTop = 0);
+  await tap('.fbar [data-k=st]'); assert.deepEqual(await ev(() => [...document.querySelectorAll('#fbody button')].map(b => b.dataset.a)), ['recapnow', 'study', 'overview', 'map']); assert.ok(await low(), 'also under a short list');
+  await contents(); assert.equal(await p.getAttribute('.fbar [data-k=ch]', 'aria-pressed'), 'true', 'it opens at the guide again');
+  ok('contents has the search, and one bar at the bottom for the guide, highlights, bookmarks and the four study tools');
 
   // ---------- the study guide ----------
   await p.waitForSelector('[data-atlas]');
   const stops = await p.locator('.astop').count(); assert.ok(stops >= 2 && stops <= 5);
   assert.ok(await p.locator('[data-a=achap]').count() > 0); assert.equal(await p.locator('[data-atlas-detail]').count(), 0);
-  assert.match(await p.textContent('.athe'), /\S/);
+  assert.match(await p.textContent('.akind'), /\S/); assert.deepEqual(await ev(() => { const b = document.querySelector('#fbody').getBoundingClientRect(), r = document.querySelector('.ach').getBoundingClientRect(); return [r.left - b.left, b.right - r.right].map(Math.round); }), [0, 0], 'chapters use the whole width');
   await p.locator('.astop').nth(1).tap(); await wait(200); assert.ok(await p.locator('[data-a=achap]').count() > 0);
   const an = await p.locator('[data-a=achap]').first().getAttribute('data-n'), gs = await ev(n => BOOKS()[S.book].toc[+n].s, an);
   await p.locator('[data-a=achap]').first().tap(); await p.waitForSelector('[data-atlas-detail] [data-atlas-read]');
   await p.locator('[data-atlas-detail] [data-atlas-read]').tap(); await p.waitForFunction(s => S.s === s && !S.kind, gs); await wait(200);
   assert.equal((await place()).s, gs);
-  await contents(); await p.waitForSelector('[data-atlas]'); await tap('[data-a=alist]'); await p.waitForSelector('[data-a=chap]');
-  assert.ok(await p.locator('[data-a=chap]').count() > 5); assert.match(await p.textContent('.li.sel'), /You are here.*%/); assert.ok(await p.locator('.lig [data-a=guide]').count() > 5);
-  await tap('[data-a=alist]'); await p.waitForSelector('[data-atlas]');
-  ok('the guide maps the parts, one title opens its reading link, and the full index stays one tap away');
+  ok('the guide shows the parts, and one title opens its reading link');
   // After a low sheet (the one a marked passage opens), Contents still starts where it should.
-  const opened = async s => { await ev(async s => { closeSheet(); await goSec(s); go(0, false); const l = sents()[1]; light(l.a, l.z); S.lens = null; open('pass', 'compact'); }, s); await wait(600); await ev(() => closeSheet()); await wait(600); await ev(() => open('toc', 'half')); await wait(700); await index(); return ev(() => { const b = document.querySelector('#body').getBoundingClientRect(), e = document.querySelector('#body .li.sel').getBoundingClientRect(); return {top: document.querySelector('#body').scrollTop, seen: e.top >= b.top && e.bottom <= b.bottom}; }); };
-  assert.deepEqual(await opened(ch[2].s), {top: 0, seen: true}); const far = await opened(ch[9].s); assert.ok(far.top > 0 && far.seen, JSON.stringify(far));
+  const opened = async s => { await ev(async s => { closeSheet(); await goSec(s); go(0, false); const l = sents()[1]; light(l.a, l.z); S.lens = null; open('pass', 'compact'); }, s); await wait(600); await ev(() => closeSheet()); await wait(600); await ev(() => open('toc', 'half')); await wait(700); await p.waitForSelector('.ach .here'); return ev(() => ({top: document.querySelector('#body').scrollTop, row: +document.querySelector('.ach:has(.here) button').dataset.n, here: document.querySelector('.astop.here').getAttribute('aria-pressed')})); };
+  for (const k of [2, 9]) assert.deepEqual(await opened(ch[k].s), {top: 0, row: ch[k].i, here: 'true'});
   await ev(async s => { closeSheet(); await goSec(s); go(1, false); }, ch[2].s); await wait(200); await contents();
-  ok('contents keeps its top in view when the chapter being read fits, and scrolls to it when it does not');
+  ok('contents opens at its top, on the part being read, with the chapter marked');
 
   // ---------- no spoilers ----------
   const before = await place();
   await search('Weena'); assert.match(await p.textContent('.fcount'), /^\d+ found$/);
   assert.equal(await p.locator('.fr mark').count(), 0); assert.ok(await p.locator('.fr .fhid').count() > 5); assert.match(await p.textContent('#body'), /Further on in the book/);
   assert.doesNotMatch(await sheetHtml(), /weena|little (woman|creature)/i); assert.equal(await ev(() => [...document.querySelectorAll('#sheet [aria-label], #sheet [title]')].filter(e => /weena/i.test(e.getAttribute('aria-label') + e.title)).length), 0);
-  assert.equal(await p.locator('.fr').count() <= 60, true); assert.equal(await shown('.fhead .seg'), false); ok('matches further on are counted, and their words are not in the page');
+  assert.equal(await p.locator('.fr').count() <= 60, true); assert.equal(await shown('.fbar'), false); ok('matches further on are counted, and their words are not in the page');
   await search('the'); const n = +(await p.textContent('.fcount')).split(' ')[0]; assert.ok(n > 60); assert.equal(await p.locator('.fr').count(), 60); await tap('[data-a=fmore]'); assert.equal(await p.locator('.fr').count(), 120); ok('60 rows, then more');
   // The last words before the place and the first after it: the line stops at the place, and a match across it is hidden.
   const edge = await ev(async () => { closeSheet(); await goSec(S.s); go(1, false); const b = BOOKS()[S.book]; open('toc', 'half'); const end = (() => { closeSheet(); const t = text(); let a = S.anchor; while (a < t.length && pageOf(a) <= S.page) a++; return a; })(); return {end, text: text(), s: S.s}; });
@@ -83,23 +90,23 @@ try {
   await tap('#pill'); await wait(300); assert.deepEqual(await here(), at); assert.deepEqual(await place(), before); ok('the first tap shows a hidden match, the second goes there, and the place is kept');
   await contents(); await wait(150); assert.equal(await p.inputValue('.fsearch input'), 'Weena'); assert.equal(await p.locator('.fr mark').count(), 1); assert.equal(await ev(() => document.querySelector('#body').scrollTop), 90); ok('coming back keeps the search, its results and the scroll');
   await c.setOffline(true); await search('Morlocks'); assert.match(await p.textContent('.fcount'), /found/); await c.setOffline(false); ok('search works without a connection');
-  await tap('[data-a=fclear]'); assert.equal(await p.inputValue('.fsearch input'), ''); assert.equal(await shown('.fhead .seg'), true); await tap('[data-a=alist]'); await p.waitForSelector('[data-a=chap]'); assert.ok(await p.locator('[data-a=chap]').count());
+  await tap('[data-a=fclear]'); assert.equal(await p.inputValue('.fsearch input'), ''); assert.equal(await shown('.fbar'), true); await p.waitForSelector('[data-atlas]');
 
   // ---------- the chapters move the place, and there is a way back ----------
-  await p.locator(`[data-a=chap][data-n="${ch[5].i}"]`).tap(); await p.waitForFunction(s => S.s === s && !S.kind, ch[5].s); await wait(200);
+  await jump(ch[5].i); await p.waitForFunction(s => S.s === s && !S.kind, ch[5].s); await wait(200);
   assert.equal((await place()).s, ch[5].s); assert.equal(await shown('#was'), true); assert.equal(await shown('#pill'), false); assert.equal(await p.textContent('#was'), 'Back to where you were');
   const box = await ev(() => { const a = document.querySelector('#was').getBoundingClientRect(), t = document.querySelector('#pager').getBoundingClientRect(), f = document.querySelector('#foot').getBoundingClientRect(); return {h: a.height, bottom: a.bottom, top: t.top, foot: f.top}; }); assert.ok(box.h >= 44 && box.bottom <= box.top && box.bottom < box.foot, JSON.stringify(box));
-  await index(); await p.locator(`[data-a=chap][data-n="${ch[7].i}"]`).tap(); await p.waitForFunction(s => S.s === s && !S.kind, ch[7].s); await wait(200);
+  await jump(ch[7].i); await p.waitForFunction(s => S.s === s && !S.kind, ch[7].s); await wait(200);
   await tap('#was'); await p.waitForFunction(s => S.s === s, before.s); await wait(300); assert.deepEqual(await place(), before); assert.equal(await shown('#was'), false); ok('a chapter jump moves the place, and one tap goes back to the first place');
-  await index(); await p.locator(`[data-a=chap][data-n="${ch[5].i}"]`).tap(); await p.waitForFunction(s => S.s === s && !S.kind, ch[5].s); await wait(200);
+  await jump(ch[5].i); await p.waitForFunction(s => S.s === s && !S.kind, ch[5].s); await wait(200);
   for (let i = 0; i < 2; i++) { await ev(() => next(1)); await wait(100); assert.equal(await shown('#was'), true); } await ev(() => next(1)); await wait(150); assert.equal(await shown('#was'), false); assert.equal(await ev(() => S.from), null); ok('three page turns and the way back leaves');
-  await ev(async s => { await goSec(s); go(0, false); }, ch[5].s); await index(); await p.locator(`[data-a=chap][data-n="${ch[5].i}"]`).tap(); await wait(500); assert.equal(await shown('#was'), false); ok('no way back is offered to the page that is showing');
+  await ev(async s => { await goSec(s); go(0, false); }, ch[5].s); await jump(ch[5].i); await wait(500); assert.equal(await shown('#was'), false); ok('no way back is offered to the page that is showing');
   // Looking ahead has its own pill, and the two never show together.
-  await index(); await p.locator(`[data-a=chap][data-n="${ch[3].i}"]`).tap(); await wait(400); assert.equal(await shown('#was'), true);
+  await jump(ch[3].i); await wait(400); assert.equal(await shown('#was'), true);
   await contents(); await search('Weena'); await p.locator('.fr').first().tap(); if (!await ev(() => !S.kind)) await p.locator('.fr mark').first().tap(); await p.waitForFunction(() => !S.kind); await wait(300); assert.equal(await shown('#pill'), true); assert.equal(await shown('#was'), false); await tap('#pill'); await wait(300); assert.equal(await shown('#was'), true); ok('the two pills never show together');
   // A jump from Contents or from the search ends reading aloud, as a chapter tap always has.
   const aloud = () => ev(() => { speechSynthesis.speak = () => {}; speechSynthesis.cancel = () => {}; A.listen(); return !!S.play; });
-  assert.ok(await aloud()); await index(); await p.locator(`[data-a=chap][data-n="${ch[4].i}"]`).tap(); await p.waitForFunction(s => S.s === s && !S.kind, ch[4].s); assert.equal(await ev(() => S.play), null);
+  assert.ok(await aloud()); await jump(ch[4].i); await p.waitForFunction(s => S.s === s && !S.kind, ch[4].s); assert.equal(await ev(() => S.play), null);
   assert.ok(await aloud()); await contents(); await search('Weena'); await p.locator('.fr').first().tap(); if (await ev(() => !!S.kind)) await p.locator('.fr mark').first().tap(); await p.waitForFunction(() => !S.kind); await wait(300); assert.equal(await ev(() => S.play), null); ok('a jump from contents or search stops reading aloud');
   await ev(() => A.leave()); await wait(200); assert.equal(await ev(() => S.from), null); await ev(async () => { await A.open({dataset: {id: Object.keys(BOOKS())[0]}, matches: () => false, querySelector: () => null}); if (S.kind) closeSheet(); }); await wait(300); assert.equal(await shown('#was'), false);
   await contents(); assert.equal(await p.inputValue('.fsearch input'), ''); ok('closing the book forgets the search and the way back');
@@ -118,8 +125,8 @@ try {
 
   // ---------- narrow, with large text ----------
   await p.setViewportSize({width: 375, height: 667}); await ev(() => document.documentElement.style.fontSize = document.querySelector('#dev').style.fontSize = '24px'); await wait(300);
-  const wide = () => ev(() => ['#body', '#head', '#sheet', '.fchips'].filter(s => { const e = document.querySelector(s); return e && e.scrollWidth > e.clientWidth + 1; }));
-  await contents(); for (const k of ['ch', 'hl', 'bm']) { await tap(`[data-k=${k}]`); assert.deepEqual(await wide(), [], k); } await search('time'); assert.deepEqual(await wide(), []); ok('nothing scrolls sideways at 375 px with 24px root text');
+  const wide = () => ev(() => ['#body', '#head', '#sheet', '.fbar'].filter(s => { const e = document.querySelector(s); return e && e.scrollWidth > e.clientWidth + 1; }));
+  await contents(); for (const k of ['ch', 'hl', 'bm', 'st']) { await tap(`[data-k=${k}]`); assert.deepEqual(await wide(), [], k); } await search('time'); assert.deepEqual(await wide(), []); ok('nothing scrolls sideways at 375 px with 24px root text');
   await p.setViewportSize({width: 393, height: 852}); await ev(() => document.documentElement.style.fontSize = document.querySelector('#dev').style.fontSize = ''); await wait(300);
 
   // ---------- the text is not on this device ----------
