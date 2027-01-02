@@ -4,9 +4,12 @@ dist
 .git
 test
 dist-app
+dist-mac
+mac
 build-ios
 ios
 .github
 .env*
 compose.yml
 README.md
+build-mac

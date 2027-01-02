@@ -1,14 +1,14 @@
 // Taking highlights, thoughts and saved answers out of the app: the sheet, and saving or sharing the files.
 // The files are made when the sheet opens or the choice changes, never inside the tap: a phone only lets a tap share for a moment.
 import {zipSync, strToU8} from 'fflate'; import {esc} from './covers.js'; import {fold} from './levels.js'; import * as db from './store.js';
-import {notesOut, threads} from './notes-out.js'; import * as notes from './thread.js';
+import {saveFile} from './mac.js'; import {notesOut, threads} from './notes-out.js'; import * as notes from './thread.js';
 
 // Everything under a highlight goes with it: thoughts, tags, questions with their answers, and connections.
 const under = k => ({tags: notes.tags(k), asks: notes.thread(k).filter(x => x.y === 'ask'), links: notes.links(k), thoughts: notes.thoughts(k).map(x => x.txt)});
 
 export function setup({S, $, open, put, grow, toast, body, kept, books}) {
   let made = null, run = 0;
-  const phone = () => __APP__ || matchMedia('(pointer:coarse)').matches && !!navigator.share && !!navigator.canShare;
+  const phone = () => __APP__ && !__MAC__ || !__APP__ && matchMedia('(pointer:coarse)').matches && !!navigator.share && !!navigator.canShare;
   const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const file = (data, name, type) => new File([data], name, {type});
 
@@ -37,8 +37,10 @@ export function setup({S, $, open, put, grow, toast, body, kept, books}) {
 
   const can = list => { try { return !!navigator.canShare?.({files: list}); } catch { return false; } };
   // Only says "Share" where the tap will share. In the iPhone app a download does nothing, so it always shares there.
-  const way = (f, loose) => __APP__ || phone() && (can([f]) || !!loose && can(loose())) ? 'Share' : 'Save';
+  const way = (f, loose) => __APP__ && !__MAC__ || phone() && (can([f]) || !!loose && can(loose())) ? 'Share' : 'Save';
   function save(f) {
+    // The Mac app asks where to save it. Closing that panel is not a failure.
+    if (__MAC__) return saveFile(f, f.name).then(name => name && toast(`Saved “${name}”.`), () => toast('That didn’t save. Try again, or copy one long note.'));
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       toast(`Saved. Look for “${f.name}” in your downloads.`);

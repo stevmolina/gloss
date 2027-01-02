@@ -1,7 +1,9 @@
 import AuthenticationServices
 import Capacitor
 import Security
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Signing in, for web/native.js: the system's own sign-in window, and a safe place for what the server gives back.
 @objc(AccountPlugin)
