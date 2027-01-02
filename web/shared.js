@@ -460,7 +460,7 @@ export function setup(X) {
     a.show ??= T.me?.showPlace ?? true;
     const sees = (d, words) => `<li class="li">${icon(d)}<span><b>${words}</b></span></li>`;
     const report = a.reported ? 'Reported. Thank you.' : a.sure === 'report' ? 'Tap again to report this invitation' : 'Report';
-    return `<div class="shjoin">${coverOf(c, 'height:132px')}<p class="muted">${esc(first(by))} invited you to read</p><h3>${esc(c.t)}</h3><p class="muted">${esc(c.a)}</p>
+    return `<div class="shjoin">${coverOf(c, 'height:96px')}<p class="muted">${esc(first(by))} invited you to read</p><h3>${esc(c.t)}</h3><p class="muted">${esc(c.a)}</p>
         <div class="shin">${TOG.faces(others, 5)}<span class="muted">${esc(list(others.map(first)))} ${others.length === 1 ? 'is' : 'are'} in it</span></div></div>
       <h4>What the others will see</h4>
       <ul class="shsees">${sees(ICON.person, 'Your name and picture')}${sees(ICON.write, 'What you write here')}

@@ -7,7 +7,7 @@
 .room #pals>.corner{display:none}
 .shh{display:flex;align-items:center;gap:12px;margin:0 0 20px}
 #dev .shh h1{flex:1;min-width:0;margin:0}
-.shadd{flex:none;gap:8px;min-height:44px;padding:0 16px;font-size:15px}
+.shadd{flex:none;min-height:44px;padding:0 18px 0 16px;font-size:15px}
 #pals section{margin:0 0 30px}
 #pals section h2{margin-bottom:8px}
 .shsay{margin:0 0 16px;overflow-wrap:anywhere}
@@ -59,7 +59,7 @@
 .shs h3{overflow-wrap:anywhere}
 .shs h4{font-size:15px;font-weight:650;margin:24px 0 4px}
 .shs .li{text-align:left}
-.shs .li>span:not(.shround){flex:1;min-width:0;overflow-wrap:anywhere}
+.shs .li>span:not(.shround,.fc){flex:1;min-width:0;overflow-wrap:anywhere}
 .shs button:disabled{opacity:.45;cursor:default}
 .shs .actions{margin-top:16px;display:flex;flex-direction:column;gap:10px}
 .shs .sherr{margin-top:12px}
@@ -80,12 +80,12 @@
 .shm{display:flex;align-items:center;gap:12px;min-height:56px}
 .shwho{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:56px;text-align:left}
 .shm>.fc,.shwho>.fc{--fz:40px}
-.shm>span,.shwho>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.shm>span:not(.fc),.shwho>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .shm b{display:block;font-weight:600;font-size:16.5px;line-height:1.3}.shm small{display:block;color:var(--soft);font-size:14px}
 .shm>.quiet{flex:none;min-height:44px;padding:0 14px;font-size:14.5px}
 .shbig{margin-top:14px;flex:none}
-.shahead{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin-top:8px;padding:8px 14px;border-radius:var(--r);background:var(--now);text-align:left;font-size:15px}
-.shahead span{flex:1;min-width:0}.shahead b{font-weight:600;color:var(--acc);text-align:right}
+.shahead{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin-top:8px;padding:8px 14px;border-radius:var(--r);background:var(--now);text-align:left;font-size:15px}
+.shahead span{flex:1;min-width:0;line-height:1.3}.shahead b{font-weight:600;color:var(--acc);text-align:right}
 [data-look=ink] .shahead{border-radius:0}
 .shrows{margin-top:24px}
 .shmore{display:block;min-width:56px;min-height:44px;margin:0 auto;letter-spacing:2px;color:var(--soft);text-align:center}
@@ -99,9 +99,9 @@
 [data-look=ink] .shsw>i,[data-look=ink] .shsw>i:after{border-radius:0}
 
 .shjoin{display:flex;flex-direction:column;align-items:center;text-align:center;overflow-wrap:anywhere}
-.shjoin>*{max-width:100%}.shjoin>.cover{margin-bottom:16px;flex:none}
-.shin{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:12px}.shin .fc{--fz:28px}
-.shsees{list-style:none;padding:0}.shsees .li{justify-content:flex-start;min-height:52px}.shsees .li>.shico{color:var(--soft)}
+.shjoin>*{max-width:100%}.shjoin>.cover{margin-bottom:12px;flex:none}
+.shin{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:8px}.shin .fc{--fz:28px}
+.shsees{list-style:none;padding:0}.shsees .li{justify-content:flex-start;min-height:48px;padding:6px 0}.shsees .li>.shico{color:var(--soft)}
 .shreport{min-height:44px;color:var(--soft);font-size:14px;text-align:center}
 
 /* On the covers of shared books. */
