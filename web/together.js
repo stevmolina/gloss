@@ -491,15 +491,16 @@ function reading(bookId, here, r) {
   return true;
 }
 
-export function moved(book, pos, f) {
+// `end` is the last character on the page. Everything on a page that was turned to has been reached.
+export function moved(book, pos, f, end = pos?.o) {
   if (!book || !pos) return;
-  const here = {s: pos.s, o: pos.o, f}, r = record(book);
+  const here = {s: pos.s, o: Math.max(pos.o, end), f}, r = record(book);
   if (!reading(book.id, here, r)) {
     if (!far.has(book.id)) saveFar(book.id, r); // or the jumped-to place would become the starting point
     return;
   }
   saveFar(book.id, {...(after(here, r) ? here : r), done: r.done || f >= DONE});
-  place(book.id, here);
+  place(book.id, {s: pos.s, o: pos.o, f});
 }
 function saveFar(id, {s, o, f, done}) {
   const old = far.get(id);

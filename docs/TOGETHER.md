@@ -90,7 +90,8 @@ export const replies = noteId => [Note], unreadIn = circleId => n, unread = () =
 export const isNew = note => bool, sawThread = id => void;
 export const furthest = book => {s, o};             // the furthest place read, kept on the device per book ('tog:far:<id>')
 export const ahead = (book, note) => bool, reveal = id => void, revealed = id => bool;
-export const moved = (book, pos, f) => void;        // call on every page turn. Keeps the furthest place; sends the place at most every 4 s
+export const moved = (book, pos, f, end) => void; // end: last character on the page.
+                                                           // call on every page turn. Keeps the furthest place; sends the place at most every 4 s
 export const copy = circle => Promise;              // download the shared file and put it in my library
 export const when = t => '5 min ago';
 ```
