@@ -214,6 +214,11 @@ async function main() {
   r = await eve.op('join', {code: inv.code}); ok('joining befriends and asks into the book', r.c === c && r.by.id === ana.id && (await eve.state()).circles[0].members.find(m => m.id === eve.id).state === 'asked' && (await eve.state()).friends[0].id === ana.id, r);
   ok('twice is the same', (await eve.op('join', {code: inv.code})).c === c && sql(DATA, 'SELECT uses FROM tog_invites')[0].uses === 1);
   await ana.op('unfriend', {id: eve.id}); await ana.op('remove', {c, id: eve.id}); ok('an old link does not undo a removal', (await eve.op('join', {code: inv.code})).error === 'expired' && !(await eve.state()).circles.length);
+  // Someone added by name never used the link, and it must not bring them back either.
+  await ana.op('ask', {id: eve.id}); await eve.op('answer', {id: ana.id, yes: true}); const live = await ana.op('invite', {c});
+  await ana.op('add', {c, people: [eve.id]}); ok('added by name', (await eve.state()).circles.some(x => x.id === c)); await ana.op('remove', {c, id: eve.id});
+  ok('a link that still works does not let a removed person back in', !(await eve.op('join', {code: live.code})).c && !(await eve.state()).circles.some(x => x.id === c));
+  await ana.op('unfriend', {id: eve.id}); await ana.op('uninvite', {code: live.code});
   const late = await signIn(P, 'late@example.com', 'Late');
   sql(DATA, 'UPDATE tog_invites SET uses = 10'); ok('ten uses and it is full', (await late.op('join', {code: inv.code})).error === 'full');
   sql(DATA, 'UPDATE tog_invites SET uses = 0, made = ?', Date.now() - 8 * 864e5); ok('after a week it has expired', (await late.op('join', {code: inv.code})).error === 'expired' && (await anon.get('/api/invite/' + inv.code)).status === 404);

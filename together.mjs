@@ -7,7 +7,7 @@ const LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', GID = new RegExp(`^GL-[${LET
 const HANDLE = /^[a-z0-9][a-z0-9_.]{2,19}$/, RESERVED = new Set(['gloss', 'admin', 'support', 'help', 'owner', 'system', 'root', 'me', 'everyone']);
 const BOOK = /^[0-9a-f]{16}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMOJI = ['❤️', '😂', '😮', '🤔', '👏', '💯'];
-const MOST = {friends: 200, asks: 50, circles: 100, members: 12, notes: 5000, rows: 10000, mine: 20000, invites: 20, uses: 10, events: 200, reports: 200};
+const MOST = {friends: 200, asks: 50, circles: 100, members: 12, notes: 5000, rows: 10000, mine: 20000, invites: 20, uses: 10, events: 200, reports: 200, bytes: 20e6};
 const PAGE = {notes: 1000, bytes: 2e6}; // One answer carries no more than this; the next one goes on from there.
 const PIC = 300 * 1024, DOWNLOAD = 1048576;
 const OPS = 300, LOOKUPS = 20; // Per account and minute. Lookups are the ones that could be used to guess.
@@ -314,6 +314,8 @@ export function together({db, q, tx, env, head, cors, exists, read, json, give, 
     const txt = y === 'line' ? '' : text(op.txt, 4000, 'txt', {min: 1, lines: true});
     const at = Number.isFinite(op.at) && op.at > 0 ? Math.min(Math.round(op.at), Date.now()) : Date.now();
     if (count('SELECT count(*) n FROM tog_notes WHERE c = ? AND gone = 0', c) >= MOST.notes || count('SELECT count(*) n FROM tog_notes WHERE c = ?', c) >= MOST.rows || count('SELECT count(*) n FROM tog_notes WHERE user = ?', u) >= MOST.mine) throw no('full');
+    // What one person writes takes room on the server, as their books do.
+    if (count('SELECT coalesce(sum(octet_length(txt) + octet_length(text)), 0) n FROM tog_notes WHERE user = ?', u) >= MOST.bytes) throw no('full');
     q('INSERT INTO tog_notes(id, c, user, y, s, a, z, text, pre, post, txt, up, at, rev) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, c, u, y, s, a, z, quote, pre, post, txt, up, at, nextRev());
     const here = others(c, u);
     if (!parent) { for (const x of here) event(x, y, u, c, id); return; }
@@ -472,7 +474,10 @@ export function together({db, q, tx, env, head, cors, exists, read, json, give, 
     },
     remove(w, op) {
       const c = owned(w.id, op.c).id, p = byGid(op.id);
-      if (p && p.user !== w.id && member(c, p.user)) part(c, p.user, false);
+      if (!p || p.user === w.id || !member(c, p.user)) return;
+      part(c, p.user, false);
+      // A link to this book that still works must not let them back in.
+      q('INSERT INTO tog_uses SELECT hash, ?, 1 FROM tog_invites WHERE c = ? ON CONFLICT DO UPDATE SET joined = 1').run(p.user, c);
     },
     stop(w, op) {
       if (!circle(op.c)) return;
