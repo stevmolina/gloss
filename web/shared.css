@@ -1,0 +1,120 @@
+/* Reading together: the Friends tab, sharing, one shared book, invitations, activity, faces on covers. */
+.shico{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fcs .fc.more{background:var(--now);color:var(--soft);font-size:calc(var(--fz)*.42)}
+
+/* The tab. */
+#pals>.corner{align-self:flex-end;justify-content:flex-end;margin:-12px -12px 0 0}
+.room #pals>.corner{display:none}
+.shh{display:flex;align-items:center;gap:12px;margin:0 0 20px}
+#dev .shh h1{flex:1;min-width:0;margin:0}
+.shadd{flex:none;min-height:44px;padding:0 18px 0 16px;font-size:15px}
+#pals section{margin:0 0 30px}
+#pals section h2{margin-bottom:8px}
+.shsay{margin:0 0 16px;overflow-wrap:anywhere}
+.shoff{margin:-8px 0 18px}
+.shmain{max-width:420px}
+.shrow{display:flex;gap:8px;margin-top:10px}
+.shrow>*{flex:1;min-width:0;min-height:44px}
+.shinv{display:flex;gap:16px;align-items:center;padding:16px;margin:0 0 14px;border-radius:var(--rs);background:var(--now)}
+.shinv .cover{flex:none}
+.shinv>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#dev .shinv .quiet{background:var(--bg);padding:0 8px}
+#dev #pals .shinv .btn{width:auto;min-height:44px;margin:0;padding:0 8px;font-size:16px}
+[data-look=ink] .shinv{border-radius:0}
+
+.shbook{display:flex;gap:16px;align-items:flex-start;width:100%;padding:16px 0;border-top:1px solid var(--line);text-align:left}
+#pals h2+.shbook{border-top:0;padding-top:8px}
+.shbook>.cover{flex:none;margin-top:3px}
+.shinfo{display:block;flex:1;min-width:0}
+.shinfo>b{display:block;font-weight:600;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.shinfo>.fcs{display:flex;margin:7px 0 2px}.shinfo>.fcs .fc{--fz:22px}
+.shinfo small{display:block;color:var(--soft);font-size:14.5px;overflow-wrap:anywhere}
+.shinfo em,.shev em{font-style:normal;font-weight:650;color:var(--acc);margin-left:8px;white-space:nowrap}
+
+/* The line from start to end, with everyone on it. */
+.shline{--sz:20px;--step:13px;position:relative;display:block;height:28px;margin:2px 1px}
+.shline.big{--sz:28px;--step:17px;height:40px;margin:16px 3px 6px}
+.shtrk{position:absolute;left:0;right:0;top:calc(50% - 1.5px);height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.shtrk i{display:block;height:100%;background:var(--ink)}
+#dev .shline .fc.shdot{--fz:var(--sz);position:absolute;top:calc(50% - var(--sz)/2);
+  left:clamp(calc(var(--k)*var(--step)),calc(var(--x)*(100% - var(--sz)) + (var(--k) - (var(--n) - 1)/2)*var(--step)),calc(100% - var(--sz) - (var(--n) - 1 - var(--k))*var(--step)))}
+#dev .shline .fc.shme{z-index:1;box-shadow:0 0 0 2px var(--ink)}
+
+/* Lines of activity and comments. */
+.shev{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:52px;padding:8px 0;text-align:left}
+.shev>.fc{--fz:32px;margin-top:2px}
+.shev>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.shev>span>span{display:block;font-size:15.5px;line-height:1.35}
+.shev small{display:block;color:var(--soft);font-size:13.5px;margin-top:1px}
+#dev .shq>span>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shch{font-size:14px;font-weight:650;color:var(--soft);margin:16px 0 2px;overflow-wrap:anywhere}
+
+.shempty{display:flex;flex-direction:column;align-items:center;align-self:center;text-align:center;padding:8vh 0;max-width:340px}
+.shempty h2{margin:18px 0 6px}.shempty p{margin-bottom:24px}
+.shdraw{width:200px;height:92px;flex:none;fill:none;stroke:var(--soft);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#dev.room .shcols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 clamp(32px,5vw,64px);align-items:start}
+.room .shempty{padding-top:12vh}
+
+/* Sheets. */
+.shs h3{overflow-wrap:anywhere}
+.shs h4{font-size:15px;font-weight:650;margin:24px 0 4px}
+.shs .li{text-align:left}
+.shs .li>span:not(.shround,.fc){flex:1;min-width:0;overflow-wrap:anywhere}
+.shs button:disabled{opacity:.45;cursor:default}
+.shs .actions{margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.shs .sherr{margin-top:12px}
+.shf>.fc,.shround{--fz:40px;flex:none}
+.shround{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--now)}
+.shround svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shck{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint)}
+.shf[aria-pressed=true] .shck{background:var(--ink);color:var(--bg);box-shadow:none}
+.shck svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.shlink small{user-select:text;-webkit-user-select:text}
+.shpick .cover{flex:none;width:37px}
+.shpick>i svg,.shs .li.go>i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.seg.shhow{margin:16px 0 8px}.shhow button{padding:4px 6px;line-height:1.2;text-align:center}
+.shwhy{min-height:2.9em}
+
+.shtop{display:flex;gap:16px;align-items:center}.shtop>.cover{flex:none}.shtop>div{min-width:0;overflow-wrap:anywhere}
+.seg.shwhich{margin:14px 0 0;flex-wrap:wrap}.shwhich button{min-width:0;padding:4px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 40%}
+.shm{display:flex;align-items:center;gap:12px;min-height:56px}
+.shwho{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:56px;text-align:left}
+.shm>.fc,.shwho>.fc{--fz:40px}
+.shm>span:not(.fc),.shwho>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.shm b{display:block;font-weight:600;font-size:16.5px;line-height:1.3}.shm small{display:block;color:var(--soft);font-size:14px}
+.shm>.quiet{flex:none;min-height:44px;padding:0 14px;font-size:14.5px}
+.shbig{margin-top:14px;flex:none}
+.shahead{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin-top:8px;padding:8px 14px;border-radius:var(--r);background:var(--now);text-align:left;font-size:15px}
+.shahead span{flex:1;min-width:0;line-height:1.3}.shahead b{font-weight:600;color:var(--acc);text-align:right}
+[data-look=ink] .shahead{border-radius:0}
+.shrows{margin-top:24px}
+.shmore{display:block;min-width:56px;min-height:44px;margin:0 auto;letter-spacing:2px;color:var(--soft);text-align:center}
+.shchoice{margin:0 0 12px}.shchoice .quiet{padding:6px 10px;line-height:1.2;text-align:center}
+.shrm{padding-left:8px}.shrm>.fc{--fz:32px}
+
+/* A switch: the row says what it is, the pill how it is set. */
+.shsw>i{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--faint);transition:background .2s}
+.shsw>i:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--slip);transition:transform .2s}
+.shsw[aria-pressed=true]>i{background:var(--acc)}.shsw[aria-pressed=true]>i:after{transform:translateX(18px)}
+[data-look=ink] .shsw>i,[data-look=ink] .shsw>i:after{border-radius:0}
+
+.shjoin{display:flex;flex-direction:column;align-items:center;text-align:center;overflow-wrap:anywhere}
+.shjoin>*{max-width:100%}.shjoin>.cover{margin-bottom:12px;flex:none}
+.shin{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:8px}.shin .fc{--fz:28px}
+.shsees{list-style:none;padding:0}.shsees .li{justify-content:flex-start;min-height:48px;padding:6px 0}.shsees .li>.shico{color:var(--soft)}
+.shreport{min-height:44px;color:var(--soft);font-size:14px;text-align:center}
+
+/* On the covers of shared books. */
+.shfc{position:absolute;left:5px;bottom:5px;z-index:1;display:flex;pointer-events:none}
+#dev .shfc .fc{--fz:22px}
+#dev .shfc .fc img{object-fit:cover;object-position:center;height:100%}
+#dev :is(.rows,.names) .shfc{left:2px;bottom:2px}
+#dev :is(.rows,.names) .shfc .fc{--fz:18px}
+#dev :is(.rows,.names) .shfc .fc+.fc{display:none}
+#clone .shfc{display:none}
+.shsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Who invited you, on the welcome screen. */
+#lib.welcome .shwel{color:var(--ink);font-weight:600;font-size:1.15rem;overflow-wrap:anywhere}
+
+@media (prefers-reduced-motion:reduce){.shsw>i,.shsw>i:after{transition:none}}

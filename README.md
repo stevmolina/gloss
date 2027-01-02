@@ -34,6 +34,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | What the companion is asked to do | `prompts.mjs` |
 | Server: static files and `/api/ai` | `server.mjs` |
 | Server: sign-in, limits, sync, book files | `account.mjs` |
+| Server: profiles, friends, books read together | `together.mjs` |
 | Sync on the device, how a book is packed for it | `web/sync.js`, `web/pack.js` |
 | Signing in, sync state, server sheet | `web/me.js` |
 | Profile and its screens | `web/profile.js` |
@@ -48,10 +49,27 @@ The layout follows the size of the window, not the device. Under 700 points it i
 
 ## Accounts and sync
 
-- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the owner can use the server’s AI key. Other readers can connect their own plan in the iOS app. Old access codes no longer work.
+- **Who can sign in.** The addresses in `OWNERS` (with Google) and whoever knows `PASSWORD` open one and the same library, the owner's, with no limits. Everyone else is refused unless `SIGNUPS=open`, or `SIGNUPS=invited` and they sign in through an invite link; they then get their own library with sync and `USER_STORAGE_MB` of space. Only the owner can use the server’s AI key. Other readers can connect their own plan in the iOS app. Old access codes no longer work.
 - **What syncs.** Books and covers, place, finished, bookmarks, highlights, thoughts, tags, questions, pictures and connections under them, voice notes, saved answers, history and earlier versions, chapter summaries, chapter guides, book maps, saved prompts, and the look, colours, typeface, line spacing, reading speed and language. Text size, the voice, and how answers open stay with each device, because they depend on it.
 - **How.** Every change is saved on the device first and sent when there is a connection. The server numbers each item it stores, and a device asks for everything after the last number it saw. For the same item the newest change wins; a deletion leaves a mark, so an old device can't bring it back.
 - **Where.** One SQLite file and one file per book, in `DATA` (`/data` in the container).
+
+## Reading together
+
+Readers can have a profile, add friends and read a book with them. Nothing is public: there is no feed and no search by name, and a person is found only by their exact alias or Gloss ID. The rules are in `docs/TOGETHER.md`.
+
+| Who | Sees |
+|---|---|
+| A friend, or someone you asked or who asked you | Your name, alias, Gloss ID, line about yourself, colour and picture. Never your email address. |
+| Someone invited to a book, before joining | Its title, author and description, who invites them and the members’ names and pictures. The book’s file too, if its owner switched that on. No comments and no places. |
+| The members of a book | Also the comments, shared lines and reactions, and your latest place unless you hide it. |
+| Someone with an invite link | Your name, alias and colour, and the book’s title and author. |
+
+Highlights and notes of your own stay private. Only what you write or share in a book goes to its members. Blocking someone ends the friendship, takes each out of the other’s books, and hides each from the other.
+
+- **What the server stores.** In the same SQLite file as the accounts: profiles, pictures (your own, and a copy of your Google picture, so that other people’s devices never ask Google), friendships and blocks, the books read together, comments, the latest place in each, recent activity and invite links (only a hash of each code). The backup above covers it all.
+- **Invite links** work for 7 days and up to 10 people. With `SIGNUPS=invited` they also let a new person make an account with Google. `off` is still the default.
+- **Reports are yours to handle** if you run the server. They are in the `reports` table (when, who reported, which person, comment or book, and why), and the log says `report` with the row’s number. Nothing else tells you, so look now and then: `sqlite3 gloss.db 'SELECT * FROM reports'`.
 
 ## Deleting and downloading
 
@@ -135,7 +153,7 @@ Devices that are ahead of a restored copy send it what it is missing.
 
 Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/`.
 
-Checks: `node test/pictures.mjs rules` and `URL_=... node test/pictures.mjs app [size] [theme]` (pictures of what the book describes, and the map), `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one), and `FAKE=<address of fake-ai> node test/live.mjs` (a live call with a stand-in for the voice service). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
+Checks: `node test/pictures.mjs rules` and `URL_=... node test/pictures.mjs app [size] [theme]` (pictures of what the book describes, and the map), `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google), `node test/together.mjs` (reading together, and who may see what) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one), and `FAKE=<address of fake-ai> node test/live.mjs` (a live call with a stand-in for the voice service). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
 
 ## iPhone and iPad app
 

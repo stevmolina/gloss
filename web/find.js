@@ -58,7 +58,7 @@ const ROWS = 60, TURNS = 3, TABS = [
 ];
 const TOOLS = [['recapnow', 'Catch me up', 'What you’ve read so far'], ['study', 'Quiz', 'Questions and flashcards'], ['overview', 'Overview', 'This chapter or the book in short'], ['map', 'Map', 'How the chapters connect'], ['places', 'Places', 'A map of where it happens']];
 
-export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books, kept, place, frac, chapIx, bulb, seen, pageOf, guide}) {
+export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books, kept, place, frac, chapIx, bulb, seen, pageOf, guide, mates}) {
   const sheet = $('#sheet'), head = $('#head', sheet), body = $('#body', sheet);
   let F = null, token = 0, timer = 0;
   const fresh = id => ({book: id, tab: 'ch', q: '', res: null, shown: ROWS, open: new Set(), top: 0, cache: new Map(), part: 1, picked: false, ach: null, g: null, gerr: false, details: {}, greq: 0});
@@ -102,7 +102,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
     el.innerHTML = {ch: chapterList, hl: highlightList, bm: bookmarkList, st: toolList}[F.tab](B());
   }
   function chapterRows(b, cur) {
-    return b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(+c.d || 0, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span><i>${pct(b, c)}%</i></button>${bulb(b, i)}</div>`).join('') || say('This book has no list of chapters.');
+    return b.toc.map((c, i) => `<div class="lig"><button class="li${i === cur ? ' sel' : ''}" data-a="chap" data-n="${i}" style="padding-left:${Math.min(+c.d || 0, 3) * 16}px"><span><b>${esc(c.t)}</b>${i === cur ? '<small>You are here</small>' : ''}</span>${mates(i)}<i>${pct(b, c)}%</i></button>${bulb(b, i)}</div>`).join('') || say('This book has no list of chapters.');
   }
   const toolList = () => TOOLS.map(([a, n, d]) => `<button class="li ftool" data-a="${a}"><span><b>${n}</b><small>${d}</small></span>${chev}</button>`).join('');
   function chapterList(b) {
@@ -124,7 +124,7 @@ export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, 
   }
   function rowHtml(b, r) {
     const open = F.ach === r.i, here = r.k === F.g.cur;
-    return `<div class="ach" data-atlas-row><button type="button" data-a="achap" data-n="${r.i}" aria-expanded="${open}"><span><b>${esc(r.t)}</b>${here ? '<small class="here">You are here</small>' : ''}</span><i class="amark" aria-hidden="true"></i></button>${open ? detailHtml(b, r) : ''}</div>`;
+    return `<div class="ach" data-atlas-row><button type="button" data-a="achap" data-n="${r.i}" aria-expanded="${open}"><span><b>${esc(r.t)}</b>${here ? '<small class="here">You are here</small>' : ''}</span>${mates(r.i)}<i class="amark" aria-hidden="true"></i></button>${open ? detailHtml(b, r) : ''}</div>`;
   }
   function detailHtml(b, r) {
     const d = F.details[r.k], read = `<button type="button" class="aread" data-a="aread" data-n="${r.i}" data-atlas-read aria-label="Read ${esc(r.t)}">Read ↗</button>`;

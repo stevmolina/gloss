@@ -7,7 +7,7 @@ import {levels, fold, readLevels, fromText, allText, openTo, isOpen, state, shut
 const ADD = [['say', 'Thought'], ['tag', 'Tag'], ['ask', 'Ask'], ['pic', 'Picture'], ['link', 'Connect']], ASKS = ['Explain this', 'Why does it matter?', 'Give me an example'];
 const short = (s, n) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s;
 
-export function setup({made, S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked, books, kept, keptAgain, unkeep, putKept, place, soFar, chap, cover, answerLang, lang, calm}) {
+export function setup({made, S, $, IC, I, body, chev, put, open, grow, toast, jump, openBook, light, view, wait, fail, rich, locked, together, books, kept, keptAgain, unkeep, putKept, place, soFar, chap, cover, answerLang, lang, calm}) {
   Object.assign(IC, {say: 'M4 20h4.500L19 9.500l-4.500-4.500L4 15.500z|M12.500 7l4.500 4.500', tag: 'M4 4h8l8.500 8.500-8 8L4 12z|M8.300 8.200v.1', pic: IC.visualize, link: IC.connect});
   // `mode` is the form that is open, `edit` the thought it changes, and `trail` the highlights he came through.
   let id = '', mode = '', edit = '', near = [], trail = [], sure = 0; const busy = new Map();
@@ -43,7 +43,7 @@ export function setup({made, S, $, IC, I, body, chev, put, open, grow, toast, ju
     return `<div class="card" data-id="${k.id}">${trail.length ? `<button class="crumb" data-a="cback">${I(IC.back)}Back</button>` : ''}<button class="say serif cq" data-a="cwhole" aria-expanded="${isOpen('c.whole')}"><span>${esc(k.text)}</span></button><p class="muted csrc">${esc(title(k))}${k.ch ? ', ' + esc(k.ch) : ''}</p>`
       + (tags.length || said.length ? `<div class="ctags">${tags.map(t => mode === 'tag' ? `<button data-a="cuntag" data-t="${esc(t)}" aria-label="Remove the tag ${esc(t)}">#${esc(t)}${I(IC.x)}</button>` : `<button data-a="cadd" data-k="tag">#${esc(t)}</button>`).join('')}${said.map(t => `<span>#${esc(t)}</span>`).join('')}</div>` : '')
       + `<ul class="pts cth">${l.map(x => LINE[x.y](x, k)).join('')}</ul>${doing(k)}`
-      + (mode ? `<div class="cform" data-k="${mode}">${FORM[mode](k)}</div>` : `<div class="cmore">${(here ? `<button class="next" data-a="cclose2">Explain or translate it${chev}</button>` : book(k) && k.z > k.a ? `<button class="next" data-a="toitem" data-id="${k.id}">Open in the book${chev}</button>` : '')}<button class="next" data-a="graphAt" data-id="${k.id}">See it in the graph${chev}</button>${book(k) && k.z > k.a ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review it tomorrow${chev}</button>` : ''}<button class="next" data-a="rmitem" data-id="${k.id}">Remove the highlight</button></div>${busy.has(k.id) ? '' : bar()}`) + '</div>';
+      + (mode ? `<div class="cform" data-k="${mode}">${FORM[mode](k)}</div>` : `<div class="cmore">${(here ? `<button class="next" data-a="cclose2">Explain or translate it${chev}</button>` : book(k) && k.z > k.a ? `<button class="next" data-a="toitem" data-id="${k.id}">Open in the book${chev}</button>` : '')}<button class="next" data-a="graphAt" data-id="${k.id}">See it in the graph${chev}</button>${book(k) && k.z > k.a ? `<button class="next" data-a="makeCard" data-id="${k.id}">Review it tomorrow${chev}</button>` : ''}${together(k)}<button class="next" data-a="rmitem" data-id="${k.id}">Remove the highlight</button></div>${busy.has(k.id) ? '' : bar()}`) + '</div>';
   }
   // Draws the card again where it is, without moving what he looks at.
   function again(show) {

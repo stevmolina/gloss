@@ -16,7 +16,7 @@ run('test/fake-ai.mjs', ['20', 'demo'], {PORT: port + 1});
 // The earlier server with today's app in front of it, as when the app is updated first or the server is taken back.
 function oldServer() {
   const from = path.dirname(OLD), to = path.join(tmp, 'oldserver'); fs.mkdirSync(to);
-  for (const f of ['server.mjs', 'account.mjs', 'chatgpt.mjs', 'prompts.mjs', 'package.json']) if (fs.existsSync(path.join(from, f))) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  for (const f of ['server.mjs', 'account.mjs', 'together.mjs', 'chatgpt.mjs', 'prompts.mjs', 'package.json']) if (fs.existsSync(path.join(from, f))) fs.copyFileSync(path.join(from, f), path.join(to, f));
   fs.cpSync('dist', path.join(to, 'dist'), {recursive: true}); fs.symlinkSync(path.resolve('node_modules'), path.join(to, 'node_modules')); return to;
 }
 

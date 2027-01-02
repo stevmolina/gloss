@@ -271,7 +271,7 @@ final class GlossUITests: XCTestCase {
         app.buttons["Profile, Sign in"].firstMatch.tap()
         signInWithPassword(); openAccount(); see("Synced just now", within: 40); sleep(1); shot("43-password-signed-in")
         openRow("Data"); see("no limit", within: 25)
-        app.terminate(); app.launch(); sleep(3); openAccount(); button("password").tap(); see("Sync now"); shot("44-still-signed-in-after-a-restart")
+        app.terminate(); app.launch(); sleep(3); openAccount(); openRow("Sync"); see("Sync now"); shot("44-still-signed-in-after-a-restart")
     }
 
     private func openAccount() {

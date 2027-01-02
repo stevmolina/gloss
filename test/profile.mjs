@@ -39,7 +39,7 @@ try {
   // Never signed in.
   let v = await a.avatar();
   ok('the avatar says how to sign in, with no dot', v.label === 'Profile, Sign in' && !v.dot);
-  ok('the bottom bar is Library and Kept', await a.ev(() => [...document.querySelectorAll('#tabs button')].filter(b => b.getClientRects().length).map(b => b.textContent).join()) === 'Library,Kept');
+  ok('the bottom bar is Library, Kept and Friends', await a.ev(() => [...document.querySelectorAll('#tabs button')].filter(b => b.getClientRects().length).map(b => b.textContent).join()) === 'Library,Kept,Friends');
   ok('the empty library has a plus and no look button', await a.p.isVisible('#lib [data-a=add][aria-label="Add a book"]') && !await a.p.$('[data-a=look][aria-label="Change the look"]'));
   await a.openProfile();
   let t = await a.body();
@@ -186,7 +186,7 @@ try {
 
   // Somebody who is not the owner, and an iPad.
   const g = await device(820, 1180); await g.google('guest@example.com', 'Sam Guest'); await g.calm();
-  ok('on an iPad the plus and avatar end the top bar', await g.ev(() => [...document.querySelectorAll('#tabs button')].filter(b => b.getClientRects().length).length === 4 && !document.querySelector('#lib .corner') && document.querySelector('#tabs .mee').getBoundingClientRect().right > innerWidth * .85));
+  ok('on an iPad the plus and avatar end the top bar', await g.ev(() => [...document.querySelectorAll('#tabs button')].filter(b => b.getClientRects().length).length === 5 && !document.querySelector('#lib .corner') && document.querySelector('#tabs .mee').getBoundingClientRect().right > innerWidth * .85));
   await g.ev(() => view('kept')); await wait(200); ok('in Kept too', await g.p.isVisible('#tabs .mee'));
   await g.page('answers'); ok('a guest on the web reads where ChatGPT works', /Sign in to ChatGPT in the Gloss app on your iPhone or iPad\./.test(await g.body()));
   await g.page('data'); ok('Data has no address row', !await g.p.$('#body [data-a=server]'));
