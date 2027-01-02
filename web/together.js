@@ -12,7 +12,7 @@ const STATE = 'tog:state', QUEUE = 'tog:queue', SAW = 'tog:saw', FAR = 'tog:far:
 const FAST = 8000, SLOW = 45000, LONGEST = 120000, PLACE_EVERY = 4000, BATCH = 50, DONE = .98;
 const LATEST = new Set(['place', 'hide', 'seen']); // only the newest per circle is worth sending
 const SILENT = new Set(['place', 'seen']); // sent by itself while reading, so a refusal says nothing
-const LATER = new Set(['rate', 'net', 'server', 'failed', 'out', 'origin']);
+const LATER = new Set(['rate', 'slow', 'net', 'server', 'failed', 'out', 'origin']);
 const ASKING = new Set(['find', 'handle']); // questions change nothing, so there is nothing to refresh
 
 const empty = () => ({me: null, friends: [], asks: {in: [], out: []}, blocked: [], circles: [], notes: new Map(), log: [], seen: 0, invites: false});
@@ -237,6 +237,7 @@ async function pull(mine) {
   const mineNow = new Set(base.circles.filter(c => joined(c)).map(c => c.id));
   for (const [id, n] of base.notes) if (!mineNow.has(n.c)) { base.notes.delete(id); changed = true; }
   if (offline(false)) changed = true;
+  if (r.more) again = true; // a long list comes in parts
   reached(true);
   if (!changed) return;
   rebuild(); saveState(); emit();
@@ -334,11 +335,13 @@ export const SAY = {
   expired: 'This invitation has expired. Ask for a new one.',
   full: 'This is full. There is no room for more people.',
   rate: 'That was a lot at once. Try again in a minute.',
+  slow: 'That was a lot at once. Try again in a minute.',
   net: 'You need a connection for that.',
   none: 'This is no longer available.',
   gone: 'This is no longer available.',
-  limit: 'You have reached the limit.',
-  friends: 'You can only share with friends.',
+  friend: 'You can only share with friends.',
+  me: 'That’s you.',
+  bio: 'Keep it under 160 characters.',
   owner: 'Only the person who shared this book can do that.',
   pic: 'That picture can’t be used.',
   storage: 'This device is out of space.',
