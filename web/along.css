@@ -1,0 +1,81 @@
+/* Where everyone is while reading. See web/along.js. */
+.al-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Faces beside the title. The title keeps the room that is left, and at least 120 px. */
+#top .al-top{display:flex;align-items:center;justify-content:center;flex:none;min-width:44px;height:44px;padding:0 4px}
+#top .al-top span{overflow:visible}
+#top .al-top .fc{--fz:26px;font-size:10.5px;color:color-mix(in srgb,var(--tc) 72%,var(--ink))}
+#top:has(.al-top) #tt{flex:1;min-width:120px;text-align:center;padding:0 6px}
+@media (max-width:389px){#top .al-top .fc:nth-child(3){display:none}}
+
+/* Small dots over the slider. They never catch the finger. */
+.al-dots{position:absolute;inset:0;pointer-events:none}
+#scrub .al-dot{position:absolute;top:-2px;width:14px;height:14px;margin-left:-7px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--tc);color:var(--bg);font:700 8.5px/1 var(--ui);box-shadow:0 0 0 1.5px var(--bg)}
+
+/* Someone on this page: above the text, in the outer corner. */
+.al-mark{position:absolute;top:calc(var(--st) + 12px);right:var(--m);pointer-events:none;animation:al-in .2s ease}
+.al-mark.left{left:var(--m);right:auto}
+.al-mark .fc{--fz:18px;display:flex}
+.al-mark[hidden]{display:none}
+.split .al-mark:not(.left){right:calc(50% + var(--m))}
+@keyframes al-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.al-mark{animation:none}}
+
+/* Reading along: a slim bar above the text and a thin ring in their colour. */
+.al-bar{position:absolute;z-index:3;top:calc(var(--st) - 6px);left:0;right:0;margin:0 auto;width:min(360px,calc(100% - 2*var(--m)));height:44px;display:flex;align-items:center;gap:10px;padding-left:10px;border-radius:var(--rb,var(--r));background:var(--slip);box-shadow:0 0 0 1px var(--line),0 4px 14px -6px rgba(var(--shade),.25);font-size:14.5px}
+.al-bar[hidden],.al-ring[hidden]{display:none}
+.al-bar .fc{--fz:26px;display:flex}
+.al-bar p{flex:1;min-width:0;margin:0;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.al-bar button{flex:none;min-width:60px;height:44px;padding:0 14px;font-weight:600;font-size:14.5px;color:var(--acc)}
+#top:not(.off)~.al-bar{top:calc(var(--st) + 46px)}
+.split .al-bar{right:50%;width:min(360px,calc(50% - 2*var(--m)))}
+.al-ring{position:absolute;z-index:5;inset:3px;border:2px solid var(--tc);border-radius:30px;pointer-events:none}
+.room .al-ring{border-radius:18px}
+/* A message must not lie on the way back. */
+#reader:not([hidden]):has(#pill:not([hidden]))~#toast{bottom:calc(var(--sb) + 100px)}
+
+/* The whole book as one line, with everyone on it. */
+.al-off{margin:-4px 0 6px}
+.al-line{flex:none;height:44px;padding:0 13px;margin:2px 0 6px}
+.al-track{position:relative;top:21px;height:3px;border-radius:3px;background:var(--line)}
+.al-track i{position:absolute;left:0;top:0;height:3px;border-radius:3px;background:var(--ink)}
+.al-track u{position:absolute;top:-3px;width:1.5px;height:9px;margin-left:-.75px;background:var(--faint)}
+.al-pin{position:absolute;top:1.5px;transform:translate(-50%,-50%);display:flex}
+.al-pin .fc{--fz:22px;background:color-mix(in srgb,var(--tc) 20%,var(--slip));box-shadow:0 0 0 1.5px var(--tc),0 0 0 3px var(--slip)}
+.al-pin.me .fc{box-shadow:0 0 0 1.5px var(--ink),0 0 0 3px var(--slip)}
+
+/* Who is where. */
+.al-list{list-style:none;margin:0;padding:0}
+.al-row{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:start;padding:13px 0;border-top:1px solid var(--line)}
+.al-row>.fc{--fz:36px;margin:2px 0 0 2px}
+.al-row>div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.al-row b{font-weight:600;font-size:16.5px;line-height:1.3}
+.al-row div span{font-size:15px;line-height:1.4}
+.al-row small{font-size:13.5px;color:var(--soft);line-height:1.4}
+.al-row small.al-live{color:var(--acc);font-weight:600}
+.al-act{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.al-show{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:4px 0 -8px;font-size:15px;color:var(--soft)}
+.al-show i{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--faint);transition:background .2s}
+.al-show i:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--slip);transition:transform .2s}
+.al-show[aria-pressed=true] i{background:var(--ink)}
+.al-show[aria-pressed=true] i:after{transform:translateX(18px)}
+@media (prefers-reduced-motion:reduce){.al-show i,.al-show i:after{transition:none}}
+[data-look=ink] :is(.al-show i,.al-show i:after,.al-bar){border-radius:0}
+
+/* Going further than I have read. */
+.al-ask{display:flex;gap:14px;align-items:flex-start;padding:4px 36px 0 2px}
+.al-ask .fc{--fz:40px;margin-top:2px}
+.al-ask p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+
+/* Contents: their face at the end of the chapter they are in. */
+.al-at{flex:none;display:flex;margin-left:auto}
+.al-at:empty{display:none}
+.al-at .fc{--fz:20px;font-size:8.5px}
+
+/* The end of a chapter: one quiet line. */
+.al-end{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:8px 0 0;text-align:left;font-size:14.5px;line-height:1.4;color:var(--soft)}
+.al-end .fcs{flex:none}
+.al-end .fc{--fz:22px}
+.al-end>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.al-end svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#alEnd:empty{display:none}
