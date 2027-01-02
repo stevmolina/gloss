@@ -3,15 +3,19 @@ import {planAnswer} from './chatgpt.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib';
 import {TASKS, TALK, LOOK} from './prompts.mjs'; import {accounts} from './account.mjs';
 for (const k in process.env) if (process.env[k] === '') delete process.env[k]; // A line left empty in .env means the default.
-const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = AI_BASE.includes('.googleapis.com') ? 'gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash' : '', DAILY = 1500, DATA = './data'} = process.env;
+const {PORT = 8080, AI_KEY, AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai', FAST = 'gemini-3.5-flash-lite', DEEP = 'gemini-3-flash-preview', SPARE = AI_BASE.includes('.googleapis.com') ? 'gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash' : '', DAILY = 1500, DATA = './data', LANDING} = process.env;
 const NARRATOR = 'gemini-3.8-flash-tts', GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
-const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {wasm:'application/wasm', html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
+const ROOT = path.resolve(import.meta.dirname, 'dist'), T = {wasm:'application/wasm', html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json', webmanifest:'application/manifest+json', png:'image/png', webp:'image/webp', svg:'image/svg+xml', woff2:'font/woff2', epub:'application/epub+zip'};
 // A call goes straight from the device to the voice service. A stand-in on this computer is allowed for the checks.
 const TALKER = process.env.TALKER || 'gemini-live-1', HERE = process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1'].includes(URL.parse(AI_BASE)?.hostname);
 const VOICE = AI_BASE === GEMINI + '/openai' ? 'wss://generativelanguage.googleapis.com' : HERE ? new URL(AI_BASE).origin.replace('http', 'ws') : '';
 const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'${VOICE ? ' ' + new URL(VOICE).origin : ''}; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;
 const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)', 'x-robots-tag': 'noindex'};
-const files = {}; (function walk(d) { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p); continue; } const b = fs.readFileSync(p), e = path.extname(p).slice(1); files['/' + path.relative(ROOT, p)] = {b, e, tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"', br: /^(html|js|css|json|svg|webmanifest)$/.test(e) ? zlib.brotliCompressSync(b, {params:{[zlib.constants.BROTLI_PARAM_QUALITY]: 5}}) : null}; } })(ROOT);
+const files = {}; function walk(d, root = ROOT, at = '/') { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p, root, at); continue; } const b = fs.readFileSync(p), e = path.extname(p).slice(1); files[at + path.relative(root, p)] = {b, e, tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"', br: /^(html|js|css|json|svg|webmanifest)$/.test(e) ? zlib.brotliCompressSync(b, {params:{[zlib.constants.BROTLI_PARAM_QUALITY]: 5}}) : null}; } } walk(ROOT);
+// With LANDING=on, a first visit to / shows the page in site/ that says what Gloss is. Everyone who already reads here gets the reader: signed in, back from signing in (?signedin), or through the page's own button (?read).
+// The service worker keeps / as the reader, for reading offline. It asks with fetch, never as a page, so it is never given the landing.
+const SITE = path.resolve(import.meta.dirname, 'site'); if (LANDING === 'on') walk(SITE, SITE, '/site/');
+const landing = (req, u) => LANDING === 'on' && u.pathname === '/' && (req.headers['sec-fetch-dest'] || 'document') === 'document' && !['read', 'signedin', 'signin', 'shared'].some(q => u.searchParams.has(q)) && !acct.who(req);
 
 
 // The iPhone app's pages live at capacitor://localhost, so it may read answers from here. No other site may.
@@ -161,13 +165,14 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/api/ai') return ai(req, res).catch(e => { console.log('error', e.message); if (!res.headersSent) res.writeHead(500, cors(req)); res.end(); });
   if (await acct.handle(req, res, u, from(req))) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-  let k = u.pathname === '/' ? '/index.html' : /^\/(privacy|support)$/.test(u.pathname) ? u.pathname + '.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
+  let k = landing(req, u) ? '/site/index.html' : u.pathname === '/' ? '/index.html' : /^\/(privacy|support)$/.test(u.pathname) ? u.pathname + '.html' : u.pathname, f = Object.hasOwn(files, k) && files[k]; if (!f) { res.writeHead(404, HEAD); return res.end('Not found'); }
   let {b, br, tag} = f;
 
 
   const h = {...HEAD, 'content-type': T[f.e] || 'application/octet-stream', 'cache-control': k.startsWith('/a/') || f.e === 'woff2' ? 'public, max-age=31536000, immutable' : 'no-cache'};
   if (tag) { h.etag = tag; if (req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); } }
   if (br && /\bbr\b/.test(req.headers['accept-encoding'] || '')) { h['content-encoding'] = 'br'; h.vary = 'accept-encoding'; b = br; }
+  if (LANDING === 'on' && u.pathname === '/') h.vary = 'accept-encoding, cookie, sec-fetch-dest';
   h['content-length'] = b.length; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : b);
 }).listen(PORT, () => console.log('gloss on', PORT));
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => { acct.close(); process.exit(0); }); server.closeIdleConnections(); setTimeout(() => process.exit(0), 8000).unref(); });
