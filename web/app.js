@@ -1037,7 +1037,7 @@ async function fade(f) { const r = $('#reader'); if (!calm) await r.animate([{op
 dev.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, e); }); dev.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,pre')) e.preventDefault(); });
 /* ---------- reading together (docs/TOGETHER.md) ---------- */
 const X = {S, $, $$, I, IC, chev, esc, dev, sheet, head, body, pager, calm, put, open, grow, toast, closeSheet, snapTo, view, jump, openBook, light, dark, quote, go, seen, pageOf, firstOn, rects, drift, at, mark, clamp, cover, frac, chap, chapIx, flush, addFiles, corner: () => ME.corner(), words,
-  B, books: () => BOOKS, text: () => text, anchor: () => S.anchor, room: () => ROOM, wide: () => WIDE, P: () => P, W: () => W, H: () => H, side, lastOn, reading, chrome, signIn: () => open('me', 'half'), lib: () => S.view === 'lib' && again(lib, $('#lib')), paint: () => S.view === 'reader' && !S.sel && paint(), native: N};
+  B, books: () => BOOKS, text: () => text, anchor: () => S.anchor, room: () => ROOM, wide: () => WIDE, P: () => P, W: () => W, H: () => H, side, lastOn, reading, chrome, signIn: () => open('me', 'half'), lib: () => S.view === 'lib' && again(lib, $('#lib')), paint: () => S.view === 'reader' && !S.sel && paint(), native: N, people: () => PEOPLE};
 TOG.start({toast, books: () => BOOKS, native: N, add: addShared}); PEOPLE = people(X); SHARED_ = sharing(X); MARGIN = margins(X); ALONG = along(X);
 for (const m of [PEOPLE, SHARED_, MARGIN, ALONG]) { Object.assign(KINDS, m.KINDS); Object.assign(A, m.A); Object.assign(FORMS, m.FORMS); Object.assign(CH, m.CH); Object.assign(NAMES, m.NAMES); EXP.push(...(m.EXP || [])); }
 import {setup as takeOut} from './export.js';
@@ -1122,7 +1122,7 @@ $('#top').innerHTML = `<button class="ic" data-a="leave" aria-label="Library">${
 $('#player').innerHTML = `<button class="pb" data-a="rew" aria-label="Back one sentence">${I(IC.rew)}</button><button class="pb" id="pp" data-a="pp"></button><button class="pb" data-a="rate" aria-label="Speed">1×</button><button class="pb" data-a="sleep"></button><button class="pb" data-a="stop">Done</button><button class="pb ask" data-a="voice">${I(IC.mic)}Ask</button>`;
 SLEEP.paint();
 (async () => {
-  const q = new URLSearchParams(location.search), si = q.get('signin'); if (q.has('signedin')) sync.stay(); if (location.search) history.replaceState(null, '', '/');
+  const q = new URLSearchParams(location.search), si = q.get('signin'); if (q.has('signedin')) sync.stay(); if (q.has('join')) SHARED_.arrive(q.get('join')); if (location.search) history.replaceState(null, '', '/');
   try { const [set, own, bs, ks, h, facts] = await Promise.all([db.get('kv', 'set'), db.get('kv', 'prompts'), db.all('books'), db.all('kept'), db.get('kv', 'hinted'), db.under('kv', 'meta:'), notes.load()]); Object.assign(S, set, own);
     // The old picker could only choose system voices. Keep the old setting on
     // disk until the reader chooses a voice or saves new preferences.
