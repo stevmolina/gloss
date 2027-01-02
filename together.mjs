@@ -7,7 +7,7 @@ const LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', GID = new RegExp(`^GL-[${LET
 const HANDLE = /^[a-z0-9][a-z0-9_.]{2,19}$/, RESERVED = new Set(['gloss', 'admin', 'support', 'help', 'owner', 'system', 'root', 'me', 'everyone']);
 const BOOK = /^[0-9a-f]{16}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMOJI = ['❤️', '😂', '😮', '🤔', '👏', '💯'];
-const MOST = {friends: 200, asks: 50, circles: 100, members: 12, notes: 5000, rows: 10000, invites: 20, uses: 10, events: 200, reports: 200};
+const MOST = {friends: 200, asks: 50, circles: 100, members: 12, notes: 5000, rows: 10000, mine: 20000, invites: 20, uses: 10, events: 200, reports: 200};
 const PAGE = {notes: 1000, bytes: 2e6}; // One answer carries no more than this; the next one goes on from there.
 const PIC = 300 * 1024, DOWNLOAD = 1048576;
 const OPS = 300, LOOKUPS = 20; // Per account and minute. Lookups are the ones that could be used to guess.
@@ -47,6 +47,7 @@ export function together({db, q, tx, env, head, cors, exists, read, json, give, 
     CREATE INDEX IF NOT EXISTS tog_members_user ON tog_members(user);
     CREATE TABLE IF NOT EXISTS tog_notes(id TEXT PRIMARY KEY, c TEXT NOT NULL, user TEXT NOT NULL, y TEXT NOT NULL, s INTEGER NOT NULL, a INTEGER NOT NULL, z INTEGER NOT NULL, text TEXT NOT NULL, pre TEXT NOT NULL, post TEXT NOT NULL, txt TEXT NOT NULL, up TEXT, at INTEGER NOT NULL, ed INTEGER, gone INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS tog_notes_rev ON tog_notes(c, rev);
+    CREATE INDEX IF NOT EXISTS tog_notes_user ON tog_notes(user);
     CREATE TABLE IF NOT EXISTS tog_reacts(note TEXT NOT NULL, user TEXT NOT NULL, e TEXT NOT NULL, PRIMARY KEY(note, user, e));
     CREATE TABLE IF NOT EXISTS tog_rev(k INTEGER PRIMARY KEY, n INTEGER NOT NULL);
     INSERT OR IGNORE INTO tog_rev VALUES(1, 0);
@@ -293,19 +294,21 @@ export function together({db, q, tx, env, head, cors, exists, read, json, give, 
     }
     const y = op.y;
     if (!['note', 'line', 'reply'].includes(y)) throw no('y');
-    const s = int(op.s, 1e6, 's'), a = int(op.a, 1e9, 'a'), z = int(op.z, 1e9, 'z');
-    if (z < a) throw no('z');
-    const quote = text(op.text, 1000, 'text', {min: y === 'line' ? 1 : 0, lines: true});
-    const pre = text(op.pre, 32, 'pre'), post = text(op.post, 32, 'post');
-    const txt = y === 'line' ? '' : text(op.txt, 4000, 'txt', {min: 1, lines: true});
     let up = null, parent = null;
     if (y === 'reply') {
       parent = reachable(u, op.up);
       if (parent.c !== c || parent.y === 'reply') throw no('up');
       up = parent.id;
     }
+    // A reply may come without a place of its own. It gets its root's, so that it can be sorted and held back like it.
+    const from = parent && op.s === undefined && op.a === undefined && op.z === undefined ? parent : op;
+    const s = int(from.s, 1e6, 's'), a = int(from.a, 1e9, 'a'), z = int(from.z, 1e9, 'z');
+    if (z < a) throw no('z');
+    const quote = text(op.text, 1000, 'text', {min: y === 'line' ? 1 : 0, lines: true});
+    const pre = text(op.pre, 32, 'pre'), post = text(op.post, 32, 'post');
+    const txt = y === 'line' ? '' : text(op.txt, 4000, 'txt', {min: 1, lines: true});
     const at = Number.isFinite(op.at) && op.at > 0 ? Math.min(Math.round(op.at), Date.now()) : Date.now();
-    if (count('SELECT count(*) n FROM tog_notes WHERE c = ? AND gone = 0', c) >= MOST.notes || count('SELECT count(*) n FROM tog_notes WHERE c = ?', c) >= MOST.rows) throw no('full');
+    if (count('SELECT count(*) n FROM tog_notes WHERE c = ? AND gone = 0', c) >= MOST.notes || count('SELECT count(*) n FROM tog_notes WHERE c = ?', c) >= MOST.rows || count('SELECT count(*) n FROM tog_notes WHERE user = ?', u) >= MOST.mine) throw no('full');
     q('INSERT INTO tog_notes(id, c, user, y, s, a, z, text, pre, post, txt, up, at, rev) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, c, u, y, s, a, z, quote, pre, post, txt, up, at, nextRev());
     const here = others(c, u);
     if (!parent) { for (const x of here) event(x, y, u, c, id); return; }
@@ -524,8 +527,12 @@ export function together({db, q, tx, env, head, cors, exists, read, json, give, 
     report(w, op) {
       const why = text(op.why, 500, 'why', {min: 1, lines: true});
       let about = null, note = null, c = null;
-      // Only what the reporter can actually see can be reported, and only by name of what it is.
-      if (op.note !== undefined) { const n = reachable(w.id, op.note); note = n.id; c = n.c; about = n.user; }
+      // A comment or a circle only by someone in it. A block does not stop a report: people often block first.
+      if (op.note !== undefined) {
+        const n = noteRow(match(op.note, UUID, 'note').toLowerCase());
+        if (!n || member(n.c, w.id)?.state !== 'in') throw no('none', 404);
+        note = n.id; c = n.c; about = n.user;
+      }
       if (op.c !== undefined) c = inside(w.id, op.c, ['in', 'asked']).circle.id;
       if (op.id !== undefined) { const p = byGid(op.id); if (!p) throw no('nobody', 404); about = p.user; }
       if (!about && !c) throw no('none', 404);
