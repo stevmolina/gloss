@@ -1,6 +1,7 @@
 // Accounts, and what keeps one person's devices the same. Reading works without any of it.
+// Reading together (together.mjs) shares the database and is reached through here.
 // Everything is in DATA: one SQLite file, and one file per uploaded book. During a deploy two servers share both for a moment.
-import {provider} from './chatgpt.mjs';
+import {provider} from './chatgpt.mjs'; import {together} from './together.mjs';
 import {DatabaseSync} from 'node:sqlite'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import {pipeline} from 'node:stream/promises';
 
 const MIN = 6e4, DAY = 864e5, MB = 1048576, STEP = 4 * MB, IDLE = 180 * DAY, GOOGLE = 'https://accounts.google.com';
@@ -17,8 +18,8 @@ const OWN = new Set(['pos', 'mark', 'sum', 'ans', 'file', 'meta']), BIG = {book:
 const bad = (code, status = 400, more) => Object.assign(new Error(code), {code, status, more});
 
 export function accounts({env, app: APP, head, cors}) {
-  const DATA = env.DATA || './data', BOOKS = path.join(DATA, 'books'), URL_ = (env.PUBLIC_URL || `http://localhost:${env.PORT || 8080}`).replace(/\/+$/, ''), OWNERS = new Set(list(env.OWNERS)), OPEN = env.SIGNUPS === 'open', PW = env.PASSWORD || '', ROOM = whole(env.USER_STORAGE_MB, 500, 'USER_STORAGE_MB') * MB;
-  if (env.SIGNUPS && !/^(off|open)$/.test(env.SIGNUPS)) throw new Error('SIGNUPS must be off or open'); if (PW && PW.length < 10) throw new Error('PASSWORD is too short. Use 10 characters or more.');
+  const DATA = env.DATA || './data', BOOKS = path.join(DATA, 'books'), URL_ = (env.PUBLIC_URL || `http://localhost:${env.PORT || 8080}`).replace(/\/+$/, ''), OWNERS = new Set(list(env.OWNERS)), OPEN = env.SIGNUPS === 'open', INVITED = env.SIGNUPS === 'invited', PW = env.PASSWORD || '', ROOM = whole(env.USER_STORAGE_MB, 500, 'USER_STORAGE_MB') * MB;
+  if (env.SIGNUPS && !/^(off|open|invited)$/.test(env.SIGNUPS)) throw new Error('SIGNUPS must be off, open or invited'); if (PW && PW.length < 10) throw new Error('PASSWORD is too short. Use 10 characters or more.');
   if (!env.GOOGLE_CLIENT_ID !== !env.GOOGLE_CLIENT_SECRET) throw new Error('Google sign-in needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
   // The tests have their own small Google. It is only ever this same machine, and never in production, whatever the settings say.
   const FAKE = env.TEST_GOOGLE || ''; if (FAKE && (env.NODE_ENV === 'production' || !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(FAKE))) throw new Error('TEST_GOOGLE is only for tests on this machine');
@@ -58,29 +59,32 @@ export function accounts({env, app: APP, head, cors}) {
   function session(w) { const t = secret(), now = Date.now(); q('INSERT INTO sessions VALUES(?, ?, ?, ?, ?, ?, ?)').run(sha(t), w.user, w.proof, w.email || null, w.name || null, now, now); return t; }
   const stored = u => q(`SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE user = ?1) + (SELECT coalesce(sum(octet_length(v)), 0) + count(*) * ${ROW} FROM items WHERE user = ?1) n`).get(u).n, pending = (u, id, s) => q('SELECT coalesce(sum(size), 0) n FROM parts WHERE user = ? AND NOT (id = ? AND sha = ?)').get(u, id, s).n;
   const account = id => INSTANCE.slice(0, 16) + '.' + id;
-  const me = u => ({gloss: 1, kinds: NEWER, methods: {google: !!G, password: !!PW}, signups: OPEN, user: u && {acct: account(u.id), name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
+  const me = u => ({gloss: 1, kinds: NEWER, methods: {google: !!G, password: !!PW}, signups: OPEN, ...(INVITED ? {invited: true} : {}), user: u && {together: 1, acct: account(u.id), name: u.name || '', email: u.email || '', owner: u.owner, ai: u.owner, ...(u.owner && {answers: provider(u)}), stored: stored(u.id), ...(u.owner ? {} : {room: ROOM})}});
 
   // ---------- signing in ----------
-  function person({email, name, sub}) {
+  function person({email, name, sub, invite}) {
     if (OWNERS.has(email)) { q('INSERT OR IGNORE INTO users(id, made) VALUES(\'owner\', ?)').run(Date.now()); return {user: 'owner', proof: 'google', email, name}; }
-    const u = q('SELECT id FROM users WHERE sub = ?').get(sub); if (!u && !OPEN) return null; const id = u?.id || crypto.randomUUID(); q('INSERT INTO users(id, sub, email, name, made) VALUES(?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name').run(id, sub, email, name, Date.now()); return {user: id, proof: 'google', email, name};
+    const u = q('SELECT id FROM users WHERE sub = ?').get(sub); // A new person needs open sign-ups, or an invite that still works.
+    const welcome = !u && !OPEN && INVITED ? tog.welcome(invite) : null; if (!u && !OPEN && !welcome) return null; const id = u?.id || crypto.randomUUID(); q('INSERT INTO users(id, sub, email, name, made) VALUES(?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name').run(id, sub, email, name, Date.now()); welcome?.(id); return {user: id, proof: 'google', email, name};
   }
   const go = (res, to, set) => { res.writeHead(302, {...head, location: to, 'cache-control': 'no-store', ...(set ? {'set-cookie': set} : {})}); res.end(); }, back = (res, app, how, set) => go(res, app ? 'gloss://signed-in?' + how : '/?' + how.replace(/^error=/, 'signin='), set);
   function toGoogle(req, res, u) {
     if (!G) throw bad('google', 404); const app = u.searchParams.get('app') === '1' ? u.searchParams.get('c') || '' : null; if (app !== null && !/^[\w-]{43}$/.test(app)) throw bad('app');
-    const state = secret(), verifier = secret(), nonce = secret(), c = secret(); q('INSERT INTO flows VALUES(?, ?, ?, ?, ?, ?)').run(sha(state), sha(c), verifier, nonce, app, Date.now());
+    const state = secret(), verifier = secret(), nonce = secret(), c = secret(); q('INSERT INTO flows VALUES(?, ?, ?, ?, ?, ?)').run(sha(state), sha(c), verifier, nonce, app, Date.now()); if (INVITED) tog.startFlow(sha(state), u.searchParams.get('invite'));
     go(res, `${G.ask}?${new URLSearchParams({client_id: G.id, redirect_uri: URL_ + '/auth/google/callback', response_type: 'code', scope: 'openid email profile', state, nonce, code_challenge: s256(verifier), code_challenge_method: 'S256', prompt: 'select_account'})}`, cookie(req, 'gloss_flow', c, 600));
   }
   async function fromGoogle(req, res, u) {
-    if (!G) throw bad('google', 404); const p = u.searchParams, c = cookies(req).gloss_flow, f = q('DELETE FROM flows WHERE hash = ? RETURNING *').get(sha(p.get('state') || '')), app = f?.app, off = cookie(req, 'gloss_flow', '', 0);
+    if (!G) throw bad('google', 404); const p = u.searchParams, c = cookies(req).gloss_flow, f = q('DELETE FROM flows WHERE hash = ? RETURNING *').get(sha(p.get('state') || '')), invite = tog.takeFlow(sha(p.get('state') || '')), app = f?.app, off = cookie(req, 'gloss_flow', '', 0);
     // The answer must belong to a sign-in that this same browser started a moment ago, and it counts once.
     if (!f || !c || !same(sha(c), f.cookie) || Date.now() - f.made > 10 * MIN) return back(res, app, 'error=expired', off); if (p.get('error') || !p.get('code')) return back(res, app, p.get('error') === 'access_denied' ? 'error=cancelled' : 'error=failed', off);
     let id; try { const r = await fetch(G.token, {method: 'POST', signal: AbortSignal.timeout(10000), body: new URLSearchParams({grant_type: 'authorization_code', code: p.get('code'), client_id: G.id, client_secret: G.secret, redirect_uri: URL_ + '/auth/google/callback', code_verifier: f.verifier})}); if (!r.ok) throw new Error('token ' + r.status); id = JSON.parse(Buffer.from((await r.json()).id_token.split('.')[1], 'base64url')); } catch (e) { console.log('sign-in failed', e.message); return back(res, app, 'error=failed', off); }
     // The token came straight from Google over a private line, so the line vouches for it. What it says is still checked.
     if (![G.iss, G.iss.replace('https://', '')].includes(id.iss) || id.aud !== G.id || !(id.exp * 1000 > Date.now() - MIN) || id.nonce !== f.nonce || !id.sub) return back(res, app, 'error=failed', off); if (id.email_verified !== true || !id.email) return back(res, app, 'error=unverified', off);
-    const w = tx(() => person({email: String(id.email).toLowerCase(), name: String(id.name || '').slice(0, 100), sub: String(id.sub)})); if (!w) return back(res, app, 'error=closed', off);
-    if (app) { const code = secret(); q('INSERT INTO codes VALUES(?, ?, ?, ?)').run(sha(code), app, JSON.stringify(w), Date.now()); return back(res, app, 'code=' + code, off); }
-    back(res, app, 'signedin=1', [off, cookie(req, NAME(req), session(w), 34560000)]);
+    const w = tx(() => person({email: String(id.email).toLowerCase(), name: String(id.name || '').slice(0, 100), sub: String(id.sub), invite})); if (!w) return back(res, app, 'error=closed', off);
+    if (app) { const code = secret(); q('INSERT INTO codes VALUES(?, ?, ?, ?)').run(sha(code), app, JSON.stringify(w), Date.now()); back(res, app, 'code=' + code, off); }
+    else back(res, app, 'signedin=1', [off, cookie(req, NAME(req), session(w), 34560000)]);
+    // After the answer is on its way, so a slow picture never holds up a sign-in.
+    tog.picture(w.user, id.picture).catch(e => console.log('picture', e.name));
   }
   // The app trades its code here. Without the verifier that only the app holds, the code is worth nothing, and one try uses it up.
   function forApp(p) { const c = q('DELETE FROM codes WHERE hash = ? RETURNING *').get(sha(String(p.code || ''))); if (!c || Date.now() - c.made > 2 * MIN || !same(s256(String(p.verifier || '')), c.app)) throw bad('expired', 401); const w = JSON.parse(c.who); return tx(() => { if (!exists(w.user)) throw bad('expired', 401); return session(w); }); }
@@ -95,6 +99,7 @@ export function accounts({env, app: APP, head, cors}) {
     const files = tx(() => {
       const list = q("SELECT id FROM files WHERE user = ?1 UNION SELECT id FROM parts WHERE user = ?1 UNION SELECT id FROM items WHERE user = ?1 AND kind = 'book'").all(u).map(r => disk(u, r.id));
       list.push(...q('SELECT id, sha FROM parts WHERE user = ?').all(u).map(p => disk(u, p.id, p.sha)));
+      tog.erase(u);
       for (const t of ['items', 'files', 'parts', 'devices', 'sessions']) q(`DELETE FROM ${t} WHERE user = ?`).run(u);
       q("DELETE FROM codes WHERE json_extract(who, '$.user') = ?").run(u); q('DELETE FROM uses WHERE who = ?').run(u); q('DELETE FROM users WHERE id = ?').run(u);
       return list;
@@ -160,13 +165,15 @@ export function accounts({env, app: APP, head, cors}) {
     const now = Date.now(); q('DELETE FROM flows WHERE made < ?').run(now - 10 * MIN); q('DELETE FROM codes WHERE made < ?').run(now - 2 * MIN); q('DELETE FROM sessions WHERE seen < ?').run(now - IDLE); q('DELETE FROM uses WHERE day < ?').run(new Date(now - 40 * DAY).toISOString().slice(0, 10)); q('DELETE FROM parts WHERE made < ?').run(now - 3 * DAY);
     const keep = new Set([...q('SELECT user, id FROM files').all().map(f => disk(f.user, f.id)), ...q('SELECT user, id, sha FROM parts').all().map(p => disk(p.user, p.id, p.sha))]); for (const f of fs.readdirSync(BOOKS)) { const p = path.join(BOOKS, f); try { if (!keep.has(p) && now - fs.statSync(p).mtimeMs > DAY) fs.rmSync(p, {force: true}); } catch {} }
   }
-  const clean = () => { try { tidy(); } catch (e) { console.log('tidy', e.message); } }; clean(); setInterval(clean, 60 * MIN).unref();
-
   async function read(req, max) { let n = 0; const parts = []; for await (const c of req) { n += c.length; if (n > max) throw bad('big', 413); parts.push(c); } return Buffer.concat(parts); }
   const json = async (req, max = 1e5) => { let j; try { j = JSON.parse(await read(req, max)); } catch (e) { throw e.status ? e : bad('json'); } if (!j || typeof j !== 'object') throw bad('json'); return j; };
+  const tog = together({db, q, tx, env, head, cors, exists, read, json, give, signups: env.SIGNUPS || 'off', fake: FAKE});
+
+  const clean = () => { try { tidy(); tog.tidy(); } catch (e) { console.log('tidy', e.message); } }; clean(); setInterval(clean, 60 * MIN).unref();
+
   // True when the address was one of ours.
   async function handle(req, res, u, ip) {
-    const p = u.pathname, m = req.method, book = p.match(/^\/api\/book\/([0-9a-f]{16})$/); if (!p.startsWith('/auth/') && p !== '/api/me' && p !== '/api/sync' && p !== '/api/account/delete' && !book) return false;
+    const p = u.pathname, m = req.method, book = p.match(/^\/api\/book\/([0-9a-f]{16})$/); if (!p.startsWith('/auth/') && p !== '/api/me' && p !== '/api/sync' && p !== '/api/account/delete' && !book && !tog.owns(p)) return false;
     const say = (o, set) => { res.writeHead(200, {...head, ...cors(req), 'content-type': 'application/json', 'cache-control': 'no-store', ...(set ? {'set-cookie': set} : {})}); res.end(JSON.stringify(o)); };
     let w;
     try {
@@ -174,6 +181,7 @@ export function accounts({env, app: APP, head, cors}) {
       if (p === '/auth/google' && m === 'GET') return toGoogle(req, res, u), true; if (p === '/auth/google/callback' && m === 'GET') return await fromGoogle(req, res, u), true;
       if (p === '/api/me' && m === 'GET') { const w = who(req); say(me(w), w?.token ? cookie(req, NAME(req), w.token, 34560000) : null); return true; }
       if (p === '/auth/password' || p === '/auth/app') { if (m !== 'POST') throw bad('method', 405); const native = req.headers.origin === APP; if (!native && !ours(req)) throw bad('origin', 403); if (p === '/auth/app' && !native) throw bad('origin', 403); const j = await json(req), t = p === '/auth/app' ? forApp(j) : password(j, ip); native ? say({token: t}) : say({ok: true}, cookie(req, NAME(req), t, 34560000)); return true; }
+      if (p.startsWith('/api/invite/')) { say(tog.preview(req, p)); return true; }
       w = who(req);
       if (p === '/auth/out' && m === 'POST') { if (w) q('DELETE FROM sessions WHERE hash = ?').run(w.hash); say({ok: true}, req.headers.origin === APP || !ours(req) ? null : cookie(req, NAME(req), '', 0)); return true; }
       if (p.startsWith('/auth/')) throw bad('none', 404); if (!w) throw bad('out', 401);
@@ -181,6 +189,7 @@ export function accounts({env, app: APP, head, cors}) {
         const native = req.headers.origin === APP; if (m !== 'POST') throw bad('method', 405); if (!native && !ours(req)) throw bad('origin', 403); if (w.owner) throw bad('shared', 403);
         if ((await json(req)).confirm !== account(w.id)) throw bad('confirm'); erase(w.id); say({ok: true}, native ? null : cookie(req, NAME(req), '', 0)); return true;
       }
+      if (tog.owns(p)) { await tog.handle(req, res, p, w, say); return true; }
       if (p === '/api/sync') { if (m !== 'POST') throw bad('method', 405); say(sync(w, await json(req, 8 * MB))); return true; }
       if (m === 'GET') await give(req, res, w, book[1]); else if (m === 'POST') say(begin(w, book[1], await json(req))); else if (m === 'PUT') say(await piece(w, book[1], u.searchParams.get('sha') || '', +u.searchParams.get('at'), await read(req, STEP))); else throw bad('method', 405);
     } catch (e) {

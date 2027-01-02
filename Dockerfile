@@ -8,7 +8,7 @@ RUN node build.mjs
 FROM node:24-alpine
 WORKDIR /app
 COPY --chown=node:node --from=build /app/dist ./dist
-COPY --chown=node:node server.mjs chatgpt.mjs account.mjs prompts.mjs package.json ./
+COPY --chown=node:node server.mjs chatgpt.mjs account.mjs together.mjs prompts.mjs package.json ./
 ENV NODE_ENV=production PORT=8080 DATA=/data
 RUN mkdir -p /data && chown node:node /data
 USER node
