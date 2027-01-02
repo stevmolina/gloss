@@ -39,6 +39,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | Profile and its screens | `web/profile.js` |
 | Delete account, Download my data, the EPUB it writes | `web/leave.js`, `web/takeout.js`, `web/epub-out.js` |
 | Privacy and help pages | `web/pages` |
+| The page a first visitor sees, with `LANDING=on` | `site` |
 | iPhone app: the page's side, the native side | `web/native.js`, `ios/App/App/Gloss.swift`, `ios/App/App/Account.swift` |
 
 ## On an iPad
