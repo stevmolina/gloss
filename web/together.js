@@ -9,7 +9,7 @@ import {unpack} from './pack.js';
 import {esc} from './covers.js';
 
 const STATE = 'tog:state', QUEUE = 'tog:queue', SAW = 'tog:saw', FAR = 'tog:far:';
-const FAST = 8000, SLOW = 45000, LONGEST = 120000, PLACE_EVERY = 4000, BATCH = 50, DONE = .98;
+const LIVE = 2000, FAST = 8000, SLOW = 45000, LONGEST = 120000, PLACE_EVERY = 1500, BATCH = 50, DONE = .98;
 const LATEST = new Set(['place', 'hide', 'seen']); // only the newest per circle is worth sending
 const SILENT = new Set(['place', 'seen']); // sent by itself while reading, so a refusal says nothing
 const LATER = new Set(['rate', 'slow', 'net', 'server', 'failed', 'out', 'origin']);
@@ -179,17 +179,18 @@ function offline(value) {
 }
 
 // ---------- the timer ----------
+const EVERY = {live: LIVE, fast: FAST, slow: SLOW};
 const hidden = () => !!globalThis.document?.hidden;
 function schedule() {
   clearTimeout(timer);
   if (!T.on || !loaded || hidden()) return;
-  const every = speed === 'fast' ? FAST : SLOW;
+  const every = EVERY[speed] || SLOW;
   timer = setTimeout(() => { flush(); refresh(); }, Math.min(LONGEST, every * 2 ** fails));
 }
 export function pace(next) {
   if (next === speed) return;
   speed = next;
-  if (next === 'fast' && Date.now() - lastRefresh > FAST) refresh();
+  if (Date.now() - lastRefresh > (EVERY[next] || SLOW)) refresh();
   else schedule();
 }
 
@@ -512,7 +513,7 @@ function saveFar(id, {s, o, f, done}) {
   keep(FAR + id, {s, o, f, done});
 }
 
-// Sends the place at most every 4 s; the last page turned always goes.
+// Sends the place at most every 1.5 s; the last page turned always goes.
 function place(bookId, pos) {
   if (!T.on) return;
   if (!places.has(bookId)) places.set(bookId, {at: 0, pos, timer: 0});

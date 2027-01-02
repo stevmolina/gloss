@@ -230,12 +230,14 @@ export const setup = X => {
     $('p', bar).textContent = `Reading along with ${first(p)}`;
     ring.className = 'al-ring ' + tint(p);
     bar.hidden = ring.hidden = false;
+    pace();
   }
 
   function stop(say) {
     if (!follow) return;
     follow = null;
     bar.hidden = ring.hidden = true;
+    pace();
     if (say) X.toast(say);
   }
 
@@ -279,7 +281,7 @@ export const setup = X => {
     paintSlider();
     paintMark();
   }
-  const pace = () => TOG.pace(circle() ? 'fast' : 'slow');
+  const pace = () => TOG.pace(follow ? 'live' : circle() ? 'fast' : 'slow');
   TOG.listen(() => {
     if (S.view !== 'reader') return;
     pace();

@@ -75,7 +75,7 @@ export function start({toast, books, native, add}); // add(circle, unpacked) put
 export function who();                              // the account changed. Clears everything when it is another one or none
 export function listen(f);                          // f() after any change. Returns the function that stops it
 export const refresh = () => Promise;               // ask the server now
-export const pace = 'fast'|'slow' => void;          // 8 s in a shared book on screen, else 45 s; nothing while hidden or signed out
+export const pace = 'live'|'fast'|'slow' => void;   // 2 s while reading along, 8 s in a shared book on screen, else 45 s; nothing while hidden or signed out
 export async function act(op) → result;             // needs a connection. Throws Error with .code ('net' without one), then refreshes
 export function queue(op);                          // saved first, shown at once, sent when it can be: note, edit, drop, react, place, hide, quiet, seen
 export const SAY = {code: 'words'}, words = e => '…';
@@ -91,7 +91,7 @@ export const isNew = note => bool, sawThread = id => void;
 export const furthest = book => {s, o};             // the furthest place read, kept on the device per book ('tog:far:<id>')
 export const ahead = (book, note) => bool, reveal = id => void, revealed = id => bool;
 export const moved = (book, pos, f, end) => void; // end: last character on the page.
-                                                           // call on every page turn. Keeps the furthest place; sends the place at most every 4 s
+                                                           // call on every page turn. Keeps the furthest place; sends the place at most every 1.5 s
 export const copy = circle => Promise;              // download the shared file and put it in my library
 export const when = t => '5 min ago';
 ```
