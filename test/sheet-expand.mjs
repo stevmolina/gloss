@@ -91,14 +91,12 @@ for (const size of ['std', 'se', 'pad', 'padL']) {
     await wait(300);
     assert.ok(await dead(p) <= 70, size + ': end screen deadBottom=' + await dead(p));
 
-    // 5. TOC keeps top visible when current chapter fits on screen.
+    // 5. Contents opens at its top on the part being read, and its bar ends where the sheet does.
     await p.evaluate(() => { closeSheet(); open('toc', 'half'); });
-    await wait(600);
+    await p.waitForSelector('.ach .here', {state: 'attached'}); await wait(600);
     const tocOk = await p.evaluate(() => {
-      const bd = document.querySelector('#body'), cur = document.querySelector('.li.sel');
-      const fits = cur.getBoundingClientRect().top - bd.getBoundingClientRect().top + bd.scrollTop + cur.offsetHeight < bd.clientHeight - 24;
-      const r = cur.getBoundingClientRect(), br = bd.getBoundingClientRect();
-      return fits ? bd.scrollTop === 0 : r.top >= br.top - 1 && r.bottom <= br.bottom + 1;
+      const bd = document.querySelector('#body'), bar = document.querySelector('.fbar').getBoundingClientRect();
+      return bd.scrollTop === 0 && document.querySelector('.astop.here').getAttribute('aria-pressed') === 'true' && Math.abs(bar.bottom - bd.getBoundingClientRect().bottom) < 1.5;
     });
     assert.ok(tocOk, size + ': toc scroll position');
 

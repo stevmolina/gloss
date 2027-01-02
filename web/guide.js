@@ -128,6 +128,14 @@ export function readOver(r, all) {
   for (const x of list(r.parts, 6).filter(x => whole(x.from) && x.from > 0 && x.from <= all.length && text(x.title, 1)).sort((a, b) => a.from - b.from)) { const k = parts.length ? all[x.from - 1].k : all[0].k; if (!parts.some(p => p.k === k)) parts.push({t: text(x.title, 60), i: text(x.idea, 160), k}); }
   return {glance, parts: parts.slice(0, 5)};
 }
+// What a part is called before it has a name. It goes by the numbers the titles carry themselves, so an introduction doesn’t push them off by one.
+// Titles without numbers, or with numbers that start again or skip, are counted instead.
+const numberOf = c => +(/^(?:chapter\s+)?(\d{1,3})(?=[.:)\s]|$)/i.exec(c.t || '')?.[1] || 0);
+export function rangeOf(part, all) {
+  const book = all.map(numberOf).filter(Boolean), own = part.map(numberOf).filter(Boolean), steady = book.length > 1 && book.every((n, i) => !i || n === book[i - 1] + 1);
+  const from = steady && own.length ? own[0] : part[0].n, to = steady && own.length ? own.at(-1) : part.at(-1).n;
+  return from === to ? `Chapter ${from}` : `Chapters ${from} to ${to}`;
+}
 // The contents guide: up to five parts over the real chapters, with what is already known about each one. Pure: no reading, no network.
 // `read` holds the keys of chapters the reader has finished, `cur` the key being read now. An idea for a chapter ahead stays hidden unless the reader revealed those chapters.
 export function guideView(all, over, nodes, {read = new Set(), cur = null, open = false} = {}) {
@@ -138,7 +146,7 @@ export function guideView(all, over, nodes, {read = new Set(), cur = null, open 
   return {
     thesis,
     parts: parts.map((p, n) => {
-      const from = p.list[0].n, to = p.list.at(-1).n, range = from === to ? `Chapter ${from}` : `Chapters ${from} to ${to}`;
+      const range = rangeOf(p.list, all);
       const known = !!thesis && !!p.t && (open || p.list.some(c => read.has(c.k) || c.k === cur));
       return {n: n + 1, name: text(p.t, 60), label: known ? text(p.t, 60) : range, range, known, span: known ? text(p.i, 160) : '', here: p.list.some(c => c.k === cur), rows: p.list.map(row)};
     }),

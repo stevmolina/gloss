@@ -25,6 +25,7 @@ for (const size of ['std','pad','padL']) {
     });
     await hold('before');
     await c.setOffline(true);
+    await tap('.fbar [data-k=st]');
     await tap('[data-a=recapnow]');
     await hold('after');
     await hold();

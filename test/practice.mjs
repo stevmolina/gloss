@@ -17,6 +17,7 @@ for (const size of ['std','pad','padL']) {
     if (size!=='std') await p.evaluate(()=>{look('ink','night'); S.fs=25});
     await p.evaluate(()=>open('toc','full'));
     await hold('before');
+    await tap('.fbar [data-k=st]');
     await tap('[data-a=study]');
     await hold('after');
     await tap('[data-a=practice][data-cards][data-whole="1"]');
