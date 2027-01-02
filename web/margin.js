@@ -191,7 +191,7 @@ export function setup(X) {
   // Others open it with {id}; what is open inside it is kept in the same object.
   function threadArg() {
     const a = S.arg;
-    a.ids ??= [a.id];
+    a.ids ??= [note(a.id)?.up || a.id]; // the id of a reply opens its thread
     a.open ??= new Set(); // quotes shown whole
     return a;
   }
@@ -358,7 +358,7 @@ export function setup(X) {
   async function goTo(id) {
     const n = note(id), root = n?.up ? note(n.up) : n;
     const c = root && T.circles.find(x => x.id === root.c);
-    if (!c) return X.toast(TOG.words('gone'));
+    if (!c || root.gone && !TOG.replies(root.id).length) return X.toast(TOG.words('gone'));
     if (!X.books()[c.book]) {
       if (!c.file) return X.toast('Add this book to your library to open it there.');
       if (!await TOG.copy(c)) return;
@@ -388,7 +388,7 @@ export function setup(X) {
     if (!c || !(k.z > k.a) || !TOG.others(c).length) return '';
     highlights.set(k.id, k);
     if (sharedAlready(c, k)) return done(c);
-    return `<button class="next" data-a="maShare" data-id="${esc(k.id)}">Share this line with ${esc(names(TOG.others(c)))}</button>`;
+    return `<button class="next ma-share" data-a="maShare" data-id="${esc(k.id)}">Share this line with ${esc(names(TOG.others(c)))}</button>`;
   }
 
   async function shareLine(e) {

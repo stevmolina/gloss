@@ -58,8 +58,9 @@ p.ma-q{min-height:0}
 .ma-edit .row-a{margin-top:8px;margin-bottom:6px}
 
 /* The reply field stays in sight at the foot of the sheet. */
-.ma-foot{position:sticky;bottom:0;margin-top:auto;padding:6px 0 2px;background:var(--slip);box-shadow:0 30px 0 var(--slip),0 60px 0 var(--slip);z-index:2}
+.ma-foot{position:sticky;bottom:0;margin:auto -4px 0;padding:6px 4px 2px;background:var(--slip);box-shadow:0 30px 0 var(--slip),0 60px 0 var(--slip);z-index:2}
 .ma-foot .askf{margin-top:4px}
+.ma-foot input{text-overflow:ellipsis}
 
 /* Writing a comment. */
 .ma-new .ma-q{margin-bottom:12px}
@@ -70,4 +71,6 @@ p.ma-q{min-height:0}
 .ma-new .row-a{margin-top:12px}
 .ma-new .row-a>*{flex:1 1 auto;white-space:nowrap;padding:0 14px}
 .ma-new .row-a>[hidden]{display:none}
+.ma-share,.ma-done{overflow-wrap:anywhere}
+.ma-share{line-height:1.35}
 .ma-done{display:flex;align-items:center;min-height:56px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
