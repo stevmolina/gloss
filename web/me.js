@@ -1,6 +1,6 @@
 // Signing in and out, the state of sync, and which server the app uses. profile.js draws Profile and the screens behind it.
 import {planSheet} from './plan-sheet.js'; import {profile, plural, initial} from './profile.js'; import {leave} from './leave.js'; import {takeout} from './takeout.js';
-import {esc} from './covers.js'; import {Who, server, host, address, api} from './where.js'; import * as sync from './sync.js'; import {st} from './sync.js';
+import {esc} from './covers.js'; import * as TOG from './together.js'; import {Who, server, host, address, api} from './where.js'; import * as sync from './sync.js'; import {st} from './sync.js';
 const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 // What went wrong, in plain words. The keys are the server's short codes.
 const SAY = {net: 'You need a connection for this.', password: 'That password isn’t right.', slow: 'Too many tries. Wait a few minutes and try again.', expired: 'That took too long. Try again.', cancelled: '', failed: 'That didn’t work. Try again in a moment.', unverified: 'Google hasn’t confirmed that email address yet. Confirm it with Google, then try again.', closed: 'This Gloss is private, and that Google account isn’t on its list. No account was made. You can still read here without one.', storage: 'Your account is full. Remove a book from all devices and the rest will follow.', space: 'There’s no room left to sync, so new changes wait on this device.'};
@@ -42,7 +42,7 @@ export function setup({S, $, N, I, IC, chev, prefs, open, toast, body, put, grow
   const gone = leave({S, show: () => show(), open, toast, closeSheet, flush, books}), data = takeout({S, show: () => show(), open, flush});
   const P = profile({S, I, IC, chev, prefs, personal, signIn, reason, line, more: {...gone.pages, ...data.pages}});
   // The avatar. A dot says something needs a look: sync failed, the server signed this device out, or changes wait for a connection.
-  const face = () => ({label: 'Profile, ' + status(), dot: Who.user ? !!(reason() || offline() && sync.waiting()) : !!st.ended, html: initial(Who.user) ? `<span>${esc(initial(Who.user))}</span>` : I(IC.me)});
+  const face = () => ({label: 'Profile, ' + status(), dot: Who.user ? !!(reason() || offline() && sync.waiting()) : !!st.ended, html: TOG.T.on && TOG.T.me?.pic ? TOG.face(TOG.T.me) : initial(Who.user) ? `<span>${esc(initial(Who.user))}</span>` : I(IC.me)});
   const corner = () => { const f = face(); return `<div class="corner"><button class="ic" data-a="add" aria-label="Add a book">${I(IC.plus)}</button><button class="mee${f.dot ? ' dot' : ''}" data-a="me" aria-label="${f.label}">${f.html}</button></div>`; };
   const KINDS = {
     me() { if (!$('#me', body)) seen = ''; put('', `<div id="me">${P.html()}</div>`); $('#me').h = P.html(); P.measure().then(more => more && show()); if (st.info === null) sync.refresh().then(show); else show(); },
@@ -67,6 +67,7 @@ export function setup({S, $, N, I, IC, chev, prefs, open, toast, body, put, grow
   async function use(q) { const a = address(q); if (a === null) return tell('sm', 'That address doesn’t look right. It starts with https://'); tell('sm', 'Checking…'); let j; try { j = await (await fetch(a + '/api/me', {credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(10000)})).json(); } catch {} if (!j?.gloss) return tell('sm', 'There’s no Gloss at that address, or it can’t be reached right now.'); await flush(); await sync.move(a); S.meSay = ''; open('me', 'half'); }
   // Where a screen was opened from, so that its back row can return there.
   const from = t => ({kind: S.kind, arg: S.arg, t});
+  TOG.listen(() => show()); // my name and picture can change here or on another device
   return {KINDS, show, corner, back: P.back, A: {
     ...personal.actions, ...gone.actions, ...data.actions,
     me: () => { S.meSay = ''; open('me', 'half'); },

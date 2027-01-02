@@ -1,0 +1,97 @@
+/* People: profiles, adding friends, and the rows the Friends tab borrows. */
+.pe{flex:1 0 auto;display:flex;flex-direction:column;min-width:0}
+.pe>*{flex-shrink:0}
+.pe h3,.pe b,.pe-row b,.pe-ask b,.who b,.who small{overflow-wrap:anywhere}
+
+/* The face in the middle, with what belongs to it. */
+.pe-top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;min-width:0}
+.pe-top h3{margin:10px 0 0;max-width:100%}
+.fc.pe-big{--fz:96px;margin-top:4px}
+.fc.pe-face{--fz:84px;margin-top:4px}
+.fc.pe-preview{--fz:160px;margin:8px 0}
+.fc.pe-mid{--fz:44px}
+.pe-bio{font-size:16.5px;line-height:1.45;margin-top:8px;max-width:34em;overflow-wrap:anywhere;text-wrap:pretty}
+.pe-text{min-height:44px;min-width:88px;color:var(--acc);font-weight:600;font-size:15px}
+.pe-off{text-align:center;margin-bottom:6px}
+
+/* Fields: the name of each on the left, what happened to it on the right. */
+.pe-lab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:10px 0 6px}
+.pe-lab .lbl{margin:0;flex:none}
+.pe-msg{font-size:14px;color:var(--soft);text-align:right;min-width:0}
+.pe-msg.bad,.pe-err{color:var(--ink);font-weight:600}
+.pe-in{position:relative}
+.pe-atsign{position:absolute;left:16px;top:0;height:54px;display:flex;align-items:center;color:var(--soft);font-size:17px;pointer-events:none}
+.pe-atsign+.fld{padding-left:35px}
+.pe-head{margin:22px 0 6px}
+.pe-err{font-size:15px;margin:10px 0}
+
+/* Six colours. The chosen one has a check as well as a ring. */
+.pe-tints{display:flex;justify-content:space-between;max-width:340px}
+.pe-tint{width:44px;height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.pe-tint i{width:32px;height:32px;border-radius:50%;background:var(--tc);display:flex;align-items:center;justify-content:center}
+.pe-tint[aria-pressed=true] i{box-shadow:0 0 0 2.5px var(--slip),0 0 0 4.5px var(--ink)}
+.pe-tint svg{width:20px;height:20px;fill:none;stroke:var(--slip);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+.pe-rows{display:flex;flex-direction:column;margin-top:16px}
+.pe-rows>.li{text-align:left}
+.pe-rows>.li>span:not(.fc,.cover,.pe-pair){flex:1;min-width:0}
+.pe-id small{font-size:14px}.pe-id b{font-variant-numeric:tabular-nums;letter-spacing:.02em;user-select:text;-webkit-user-select:text}
+.pe-pair{display:flex;gap:8px;flex:none}
+.pe-link{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-size:14px;margin:4px 0 8px}
+.pe-small{font-size:14px;margin-top:8px;text-align:center}
+.pe-mine{margin-top:auto;padding-top:28px;text-align:center;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.pe-mine b{color:var(--ink);font-weight:600}
+
+/* A switch is a button that says whether it is on. */
+.pe-knob{position:relative;flex:none;width:50px;height:30px;border-radius:15px;background:var(--faint);transition:background .2s}
+.pe-knob:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--slip);transition:transform .2s}
+[aria-pressed=true]>.pe-knob{background:var(--acc)}
+[aria-pressed=true]>.pe-knob:after{transform:translateX(20px)}
+
+/* Their books, what can be done, and the rarer things behind the dots. */
+.pe h2.pe-h2{font-size:18px;letter-spacing:-.01em;margin:24px 0 0}
+.pe-h2+.pe-rows{margin-top:6px}
+.pe-book{justify-content:flex-start}
+.pe-main{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.pe-main:empty{display:none}
+.pe-done{text-align:center}
+.pe button:disabled{opacity:.55}
+.pe-dots{display:flex;align-items:center;justify-content:center;align-self:center;flex:none;width:64px;min-height:44px;margin-top:8px;color:var(--soft)}
+.pe-dots svg{width:24px;height:24px;fill:currentColor}
+.pe-dots+.pe-rows{margin-top:4px}
+.pe-what{margin:4px 0 10px}
+.pe-danger{margin-bottom:14px}
+.pe-note{margin-bottom:10px}
+.pe .chips{margin:0 0 12px}
+.pe form>.quiet.wide{width:100%}
+
+/* Finding someone. */
+.pe-find{display:flex;gap:10px}
+.pe-find .fld{flex:1;min-width:0}
+.pe-find button{flex:none;width:auto;min-height:54px;padding:0 22px}
+.pe-card{display:flex;flex-direction:column;gap:12px;margin-top:14px;padding:14px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line)}
+.pe-card>.muted{text-align:center}
+.pe-person{display:flex;align-items:center;gap:12px;min-width:0;min-height:48px;text-align:left}
+.pe-person>span:last-child{min-width:0}
+.pe-person b{display:block;font-weight:600;font-size:16.5px;overflow-wrap:anywhere}
+.pe-person small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+
+/* Rows with a face: friends, requests, blocked people. */
+.pe-row,.pe-blocked{justify-content:flex-start;text-align:left}
+.pe-row>span:not(.fc),.pe-blocked>span:not(.fc){flex:1;min-width:0}
+/* The two answers sit beside the name when there is room, and under it when there isn't. */
+.pe-ask{flex-wrap:wrap;row-gap:4px}
+.pe-ask .pe-person{flex:1 1 180px}
+.pe-ask .pe-pair{margin-left:auto}
+.pe-ask .chip.pe-yes{background:var(--ink);color:var(--bg)}
+.pe-sent{min-height:44px;width:100%;text-align:left;color:var(--soft);font-size:15px;overflow-wrap:anywhere}
+
+/* Moving a new photo inside its circle. */
+.pe-stage{display:block;align-self:center;width:min(280px,100%);aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab;margin:6px 0 12px;box-shadow:0 0 0 1px var(--line)}
+.pe-zoom{align-self:center;width:min(280px,100%);height:44px;accent-color:var(--acc)}
+
+/* My picture in the corner and on the top row of Profile. */
+.who .fc{--fz:52px}
+.corner .mee>.fc{--fz:34px;width:34px;height:34px;font-size:13px}
+
+@media (prefers-reduced-motion:reduce){.pe-knob,.pe-knob:after{transition:none}}
