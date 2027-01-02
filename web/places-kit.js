@@ -1177,6 +1177,7 @@ export const ALIKE = {
   'palm tree': 'palm', shrub: 'bush', hedge: 'bush', snag: 'deadtree', meadow: 'grass', lawn: 'grass', turf: 'grass',
   flower: 'flowers', blossom: 'flowers', roses: 'flowers', tulips: 'flowers', garden: 'flowers',
   boulder: 'rock', stone: 'rock', pebble: 'rock', hillock: 'hill', knoll: 'hill', mound: 'hill',
+  obelisk: 'column', pinnacle: 'rock', pedestal: 'column', plinth: 'column', precipice: 'cliff', crag: 'cliff', escarpment: 'cliff', bluff: 'cliff', plateau: 'cliff', mesa: 'cliff', thicket: 'bush', bramble: 'bush', brake: 'bush', hedgerow: 'bush', palisade: 'fence', barricade: 'fence',
   peak: 'mountain', summit: 'mountain', alp: 'mountain', mountains: 'mountain', sand: 'dune',
   lake: 'pond', pool: 'pond', puddle: 'pond', lagoon: 'pond', campfire: 'fire', bonfire: 'fire', flames: 'fire', blaze: 'fire',
   camp: 'tent', pavilion: 'tent', sign: 'signpost', tomb: 'grave', tombstone: 'grave', gravestone: 'grave', headstone: 'grave',

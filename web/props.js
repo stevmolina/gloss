@@ -1099,6 +1099,15 @@ export const PROPS = {
     peak(-.35, .1, 2.85, 5, c, 0);
     peak(-1.7, 1.1, 1.4, 1.9, shade(c, -.05), D(k, -1.7, 1.1, .6) * 2);
   }},
+  cliff: {r: 2.7, h: 2.4, c: 'stone', draw(k, c) {
+    k.shadow(0, 0, 2.7, .12);
+    // A wall of rock with a broken edge and grass on top, highest in the middle.
+    [[-1.75, -.25, 1.15, 1.25, 1.7], [-.2, -.5, 1.35, 1.45, 2.4], [1.45, -.1, 1.2, 1.2, 1.95], [.6, .95, .6, .5, .7]].forEach(([x, y, rx, ry, h], n) => {
+      const n0 = 8, out = Array.from({length: n0}, () => .84 + k.rnd() * .3), lev = (z, f) => ring(n0, (a, i) => [x + Math.cos(a) * rx * f * out[i], y + Math.sin(a) * ry * f * out[i], z]), at = D(k, x, y, 0) * 2;
+      hull(k, lev(0, 1.08), lev(h, .9), shade(c, [-.04, .03, -.08, -.02][n]), at);
+      poly(k, lev(h + .01, .9), n < 3 ? 'green' : shade(c, .12), at + .6);
+    });
+  }},
   volcano: {r: 3.3, h: 5, c: 'dark', draw(k, c) {
     k.shadow(0, 0, 3.3, .12);
     const col = c === 'dark' ? '#6f5b52' : c, rim = 3.1;

@@ -89,7 +89,7 @@ export function setup({S, $, dev, flow, db, B, books, K, Who, call, putAns, answ
     const spots = offsets.after(at); if (!spots.length) return null;
     const first = spots[0]; flow.insertBefore(el, first.el); const need = el.getBoundingClientRect().height + parseFloat(getComputedStyle(el).marginTop) + 2; el.remove();
     const f = flow.getBoundingClientRect(), tall = flow.clientHeight; let best = null;
-    for (const s of spots) { const r = [...s.before.getClientRects()].at(-1); if (!r) continue; const left = tall - (r.bottom - f.top); if (left >= need) { best = {s, gap: 0}; break; } if (!best || left < best.gap - 30) best = {s, gap: left}; }
+    for (const s of spots) { if ([s.el, s.el ? s.el.previousElementSibling : flow.lastElementChild].some(e => e?.classList.contains('plate'))) continue; /* two pictures need text between them */ const r = [...s.before.getClientRects()].at(-1); if (!r) continue; const left = tall - (r.bottom - f.top); if (left >= need) { best = {s, gap: 0}; break; } if (!best || left < best.gap - 30) best = {s, gap: left}; }
     if (!best) best = {s: first}; flow.insertBefore(el, best.s.el); return best.s.at;
   }
   // A tap in the page. True when it was for a picture.
@@ -116,7 +116,7 @@ export function setup({S, $, dev, flow, db, B, books, K, Who, call, putAns, answ
       if (inside) { r.hid = [...not(r.hid), x.id]; r.shown = not(r.shown); } else { r.hid = not(r.hid); r.shown = [...not(r.shown), x.id]; if (mode() === 1) { S.pics = 0; saveSet(); } }
       await keep(r); closeSheet(); relayout(); toast(inside ? 'Hidden. The mark beside the text brings it back.' : 'It’s in the page now.');
     },
-    places: () => places(), pictures: () => open('pictures', 'half'),
+    places: () => places(), pictures: () => { $('#toast').hidden = true; open('pictures', 'half'); },
     pon() { S.pics = 0; saveSet(); closeSheet(); relayout(); soon(); toast('Pictures are on. They come with the next pages.'); }, poff() { S.pics = 2; saveSet(); closeSheet(); },
     async mback(b) { const t = b.textContent; if (b.dataset.on) { back = 0; return; } back = ++trip; b.dataset.on = 1; await earlier(b, back); if (b.isConnected) { delete b.dataset.on; b.textContent = t; } }
   };
@@ -144,8 +144,8 @@ export function setup({S, $, dev, flow, db, B, books, K, Who, call, putAns, answ
   // ---------- the setting ----------
   const NAMES = ['In the page', 'Marks only', 'Off'];
   const setting = () => `<p class="lbl">Pictures</p><div class="seg">${NAMES.map((n, i) => `<button data-a="set" data-k="pics" data-n="${i}" aria-pressed="${mode() === i}">${n}</button>`).join('')}</div>`;
-  const SHOW = {kind: 'place', id: '1p5', title: 'A room', caption: '', setting: 'room', light: 'fire', rise: 'flat', items: [['fireplace', 0, 5], ['armchair', 3, 3.5], ['seated', 3.5, 7], ['roundtable', 6, 5.5], ['shelf', 6, 0], ['rug', 4, 5]].map(([shape, x, y]) => ({name: shape, shape, x, y, level: 'ground', spread: 'one', count: 1, size: 'normal', turn: 0, q: '', a: 0, z: 1}))};
-  const sheetOn = () => put('', `<h3 class="ptt">See what the book describes</h3><div class="pv">${draw(SHOW, {labels: 0})}</div><p class="say">When a passage builds a place, a route or an idea that is hard to picture, Gloss draws it there. Every part comes from a sentence you can open, and nothing shows before you reach it.</p><p class="muted">For this, each chapter you open and the one after it are sent once to your AI service. You can turn it off in the reading settings.</p><div class="actions"><button class="btn" data-a="pon">Show pictures</button><button class="quiet wide" data-a="poff">Not now</button></div>`);
+  const SHOW = {kind: 'place', id: '1p5', title: 'A room', caption: '', setting: 'room', light: 'fire', rise: 'flat', items: [['fireplace', 0, 5], ['armchair', 2.5, 1.5], ['seated', 8.3, 7.5], ['roundtable', 5.5, 5.5], ['shelf', 6, 0], ['rug', 4, 5]].map(([shape, x, y]) => ({name: shape, shape, x, y, level: 'ground', spread: 'one', count: 1, size: 'normal', turn: 0, q: '', a: 0, z: 1}))};
+  const sheetOn = () => put('', `<h3 class="ptt">See what the book describes</h3><div class="pv small">${draw(SHOW, {labels: 0})}</div><p class="say">When a passage describes a place or a way, Gloss draws it there. Tap a part to see its sentence.</p><p class="muted">Each chapter you open, and the next one, is sent once to your AI service. You can turn this off in the reading settings.</p><div class="actions"><button class="btn" data-a="pon">Show pictures</button><button class="quiet wide" data-a="poff">Not now</button></div>`);
   let asked = null; // Someone who never chose is asked once, in the middle of reading, without covering the page.
   async function offer() { if (S.pics >= 0 || Who.user?.owner || !K.on) return; asked ??= await db.get('kv', 'picsAsked') || 0; if (asked || S.kind || S.play) return; asked = 1; db.put('kv', 'picsAsked', 1); toast('Gloss can draw what the book describes.', '<button data-a="pictures">See how</button>'); }
 

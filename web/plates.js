@@ -25,7 +25,10 @@ export function shapeOf(name) {
   return '';
 }
 const NOT_BY_NAME = new Set(['old', 'seated', 'box', 'ring', 'body', 'screen', 'station']);
-const HOMES = new Set(['house', 'hut', 'cabin', 'barn', 'church', 'tower', 'castle', 'palace', 'temple', 'windmill', 'lighthouse', 'tavern', 'tent']); // The book's own word for a building beats the one the model picked.
+// The book's own word beats the shape the answer picked, except where the answer is only more exact: a tree may be a pine, a man a king.
+const KIN = ['tree pine palm deadtree bush', 'table roundtable desk', 'chair armchair throne bench', 'person seated child woman old soldier knight king robed rider crowd body giant statue', 'boat ship steamer submarine', 'hill mountain dune cliff volcano rock', 'monster dragon worm snake lion wolf', 'box chest crate barrel', 'house hut cabin', 'city house castle', 'spaceship starfighter saucer rocket station', 'bird dragon', 'lamp candle', 'flowers grass bush', 'machine robot', 'column statue altar'].map(x => new Set(x.split(' ')));
+const named = (name, shape) => { const own = byName(name); return own && !(shape && !FIRM.has(own) && KIN.some(k => k.has(own) && k.has(shape))) ? own : shape || own; };
+const FIRM = new Set(['cliff', 'bush', 'hut', 'cabin', 'castle', 'rock']);
 const byName = n => { const s = shapeOf(n); return NOT_BY_NAME.has(s) ? '' : s; };
 
 // ---------- the parts of a book that are asked about in one go ----------
@@ -73,7 +76,7 @@ export function early(s, read, ahead) {
 // ---------- an answer becomes pictures ----------
 const INSIDE = new Set(['bed', 'desk', 'shelf', 'wardrobe', 'armchair', 'fireplace', 'stove', 'mirror', 'rug', 'piano', 'bath', 'window']);
 function itemOf(raw, kind) {
-  const i = {name: tidy(words(raw.name, 40)), note: tidy(words(raw.note, 60)), shape: HOMES.has(byName(raw.name)) ? byName(raw.name) : shapeOf(raw.shape) || byName(raw.name), x: num(raw.x, 0, 10, 5), y: num(raw.y, 0, 10, 5), level: one(raw.level, LEVELS, 'ground'), on: words(raw.on, 40), spread: one(raw.spread, SPREADS, 'one'), count: Math.round(num(raw.count, 1, 24, 1)), size: one(raw.size, ['small', 'normal', 'big'], 'normal'), turn: Math.round(num(raw.turn, 0, 3, 0)), colour: one(raw.colour, Object.keys(TONES), ''), guess: raw.placed !== 'said'};
+  const i = {name: tidy(words(raw.name, 40)), note: tidy(words(raw.note, 60)), shape: named(raw.name, shapeOf(raw.shape)), x: num(raw.x, 0, 10, 5), y: num(raw.y, 0, 10, 5), level: one(raw.level, LEVELS, 'ground'), on: words(raw.on, 40), spread: one(raw.spread, SPREADS, 'one'), count: Math.round(num(raw.count, 1, 24, 1)), size: one(raw.size, ['small', 'normal', 'big'], 'normal'), turn: Math.round(num(raw.turn, 0, 3, 0)), colour: one(raw.colour, Object.keys(TONES), ''), guess: raw.placed !== 'said'};
   if (i.spread === 'one' && i.count > 1) i.spread = 'group';
   if (i.spread !== 'one' && i.count < 2) i.count = i.spread === 'ring' ? 12 : 3;
   if (kind === 'compare') i.other = tidy(words(raw.other, 90));
@@ -87,7 +90,11 @@ function told(value, q) { const s = q.replace(/(\d),(?=\d{3})/g, '$1').toLowerCa
 // Things in a hand are too small for a scene seen from above, and nobody needs them to find the way in it. They count only where they stand on something.
 const HELD = new Set(['sword', 'cup', 'key', 'ring', 'letter', 'book', 'crown', 'candle']);
 const ALIVE = new Set('person child woman old soldier knight king robed seated rider crowd body giant monster horse dog cat wolf cow lion'.split(' '));
-const OUTDOORS = new Set('tree pine palm bush deadtree grass hill mountain volcano dune pond well fence gate signpost grave house hut cabin barn church tower castle palace temple city'.split(' '));
+const OUTDOORS = new Set('rock tree pine palm bush deadtree grass hill cliff mountain volcano dune pond well fence gate signpost grave house hut cabin barn church tower castle palace temple city'.split(' '));
+// Outside a room, or only open land. Nothing in the kit looks like these, and something else in their place would be wrong.
+const BEYOND = /\b(gardens?|veranda[hs]?|porch|terrace|balcony|(court)?yard|lawn|street|road|field|orchard|river|sea)$/i, OPEN = /\b(glades?|clearings?|glens?|valleys?|plains?|horizon|sky|distance)$/i;
+// The kit has nothing like these.
+const NEVER = /\b(cupolas?|domes?|roofs?|ceilings?|cushions?|pillows?|fruits?|food|curtains?|tapestr(y|ies)|ladders?|trap-?doors?|watch(es)?|chasms?|abyss|gorge|ravine|pits?)$/i;
 const SAME = s => s.toLowerCase().replace(/^(the|a|an)\s+/, '');
 
 // `p`: {text, a, lang, same} with the words that were sent, where they start in the section, and whether the answer is in the language of the book.
@@ -103,15 +110,18 @@ export function readPictures(raw, p) {
     for (const {raw: x} of got) {
       const hit = find(x.quote, home), i = itemOf(x, kind); if (!hit || Math.abs(hit.a - home) > (chart ? 12000 : 5000) || !i.name || seen.has(SAME(i.name))) continue;
       if (kind === 'amounts' && (i.value == null || !told(i.value, hit.q))) continue;
-      if (!chart && (!i.shape || HELD.has(i.shape) && kind !== 'route' && !(i.level === 'on' && i.on))) continue;
-      if (!chart && r.setting === 'room' && OUTDOORS.has(i.shape) && i.level !== 'on') continue;
+      if (!chart && (!i.shape || NEVER.test(i.name) || HELD.has(i.shape) && kind !== 'route' && !(i.level === 'on' && i.on))) continue;
+      if (!chart && (r.setting === 'room' && (OUTDOORS.has(i.shape) && i.level !== 'on' || BEYOND.test(i.name)) || kind !== 'route' && OPEN.test(i.name))) continue;
       seen.add(SAME(i.name)); Object.assign(i, hit);
       if (i.level === 'air' && ALIVE.has(i.shape)) i.level = 'ground';
       // Beside an idea the small drawing is only a help to the eye, so it is there only when the word itself is the thing.
       if (chart) i.shape = byName(i.name);
       // A fire indoors burns in a fireplace, and a fence that encloses goes all the way round.
       if (i.shape === 'fire' && r.setting === 'room') i.shape = 'fireplace';
-      if ((i.shape === 'fence' || i.shape === 'wall') && i.spread !== 'ring' && /enclos|surround|all round|around|stockade|paling|encircl/i.test(i.name + ' ' + hit.q)) { i.spread = 'ring'; i.count = 12; }
+      if (i.shape === 'cliff' || i.shape === 'mountain') Object.assign(i, {spread: 'one', count: 1}); // One is a whole range already, and more would hide the rest.
+      // Indoors a door is in a wall, and a fire burns against one.
+      if (!chart && r.setting === 'room' && i.level === 'ground' && (i.shape === 'door' || i.shape === 'fireplace')) i.level = 'wall';
+      if ((i.shape === 'fence' || i.shape === 'wall' || i.shape === 'bush') && i.spread !== 'ring' && /enclos|surround|all round|round in a circle|around|stockade|paling|encircl/i.test(i.name + ' ' + hit.q)) { i.spread = 'ring'; i.count = 12; }
       // A part whose own words say nothing of its name is drawn, and counts as a guess.
       if (p.same && !chart && !parts(i.name).some(w => w.length > 2 && plain(hit.q).toLowerCase().includes(stem(w)))) i.guess = true;
       items.push(i);
@@ -195,8 +205,10 @@ export function met(rows, upto) {
     for (const n of x.near) if (n.known || passed({s: r.s, z: n.z}, upto)) h.near.push({...n, s: r.s, key: nameKey(n.to)});
     all.set(k, h);
   }
-  return [...all.values()].map(h => ({...h, near: h.near.filter(n => all.has(n.key)).sort((a, b) => (a.known || 0) - (b.known || 0))}));
+  return [...all.values()].map(h => ({...h, near: h.near.filter(n => all.has(n.key)).map(n => n.dir === 'in' && !holds(all.get(n.key)) ? {...n, dir: 'near'} : n).sort((a, b) => (a.known || 0) - (b.known || 0))}));
 }
+// Only land, a town or a castle has other places in it. A cabin is not in a spring, whatever the answer says.
+const holds = p => !/^(building|house|hill|river|cave|ruin|bridge|road)$/.test(p.k) && !(p.k === 'other' && /^[\p{Ll}]/u.test(p.n.replace(/^the /i, '')));
 const seedOf = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
 export const dice = s => { let h = seedOf(s); return () => ((h = Math.imul(h ^ h >>> 15, 2246822507) ^ Math.imul(h ^ h >>> 13, 3266489909)) >>> 0) / 4294967296; };
 const STEP = {next: .85, near: 1.5, far: 3.2};

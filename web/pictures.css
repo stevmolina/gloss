@@ -31,7 +31,7 @@
 .pmark svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
 /* In the sheet */
-.pv{text-align:center;margin:2px 0 4px}.pv .ill{max-height:calc(var(--H)*.5);max-width:520px;margin:0 auto}.pv .ch{text-align:start}
+.pv{text-align:center;margin:2px 0 4px}.pv .ill{max-height:calc(var(--H)*.5);max-width:520px;margin:0 auto}.pv .ch{text-align:start}.pv.small .ill{max-width:250px}
 #body .pcap{color:var(--soft);font-size:15px;line-height:1.45;text-align:center;text-wrap:balance;margin:10px auto 20px;max-width:30em}
 .pq{width:100%;text-align:start;display:grid;grid-template-columns:44px 1fr;gap:2px 12px;align-items:start;padding:0;border:0;background:none;color:inherit;font:inherit}
 .pq .pmn{grid-row:1/4;align-self:start}.pq b{font-weight:620}.pq q{quotes:none;color:var(--soft);font-size:15px;line-height:1.42}.pq small{color:var(--soft);font-size:13px}
