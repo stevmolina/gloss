@@ -8,7 +8,7 @@ import {Who} from './where.js';
 const DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
 const HOLD = 450;
 
-export function setup({S, $, $$, I, IC, chev, dev, books, frac, open, put, grow, toast, find}) {
+export function setup({S, $, $$, I, IC, chev, dev, books, frac, open, put, grow, toast, find, together}) {
   const here = () => books()[S.arg?.id || S.arg];
   const percent = b => Math.round(frac(b) * 100);
   const save = (id, value) => sync.setMeta(id, value).catch(e => { console.warn(e); toast('Couldn’t save. Try again.'); });
@@ -24,7 +24,7 @@ export function setup({S, $, $$, I, IC, chev, dev, books, frac, open, put, grow,
       ${b.d ? `<button class="say bkd" data-a="bkmore" aria-expanded="false">${esc(b.d)}</button>` : ''}
       <button class="btn bkgo" data-a="open" data-id="${id}">${f > 0 ? 'Continue reading' : 'Start reading'}</button>
       <div class="seg states" role="group" aria-label="Where you are with it">${Object.entries(meta.LABELS).map(([v, n]) => `<button data-a="bkstate" data-v="${v}" aria-pressed="${now === v}">${n}</button>`).join('')}</div>
-      <button class="li go" data-a="bkp" data-p="shelves"><span><b>Shelves</b>${shelves.length ? `<small>${esc(shelves.join(', '))}</small>` : ''}</span><i>${chev}</i></button>
+      ${together(b)}<button class="li go" data-a="bkp" data-p="shelves"><span><b>Shelves</b>${shelves.length ? `<small>${esc(shelves.join(', '))}</small>` : ''}</span><i>${chev}</i></button>
       <button class="li go" data-a="bkp" data-p="edit"><span><b>Edit details</b></span><i>${chev}</i></button>
       ${!Who.user || b.file && !b.away ? remove(false, 'Remove from this device') : ''}${Who.user ? remove(true, 'Remove from all devices') : ''}`;
   }
