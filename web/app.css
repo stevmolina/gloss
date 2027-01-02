@@ -405,6 +405,8 @@ svg.sm{width:20px;height:20px}
 .prog{margin:22px 0 24px}.prog .pg{margin:0 0 9px;background:var(--line)}.prog .pg:after{background:var(--ink)}.prog p{display:flex;justify-content:space-between;gap:20px;font-size:14.5px;color:var(--soft)}
 .rg button span b{display:block}
 .rg .ad .plus{flex:none}
+/* A book with a long title stands level with its neighbours. */
+.room .grid.rg>button{align-self:start}
 [data-look=clear].room .stage{background:var(--tile);border-radius:32px;padding:clamp(28px,4vw,48px)}
 #dev[data-look=clear].room .meta h1{font-weight:700;font-size:50px;line-height:1.02;letter-spacing:-.038em}#dev[data-look=clear].room .meta h1.md{font-size:42px}#dev[data-look=clear].room .meta h1.sm{font-size:32px}
 .room .grid{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:28px 18px}.room .grid .tile{height:200px}.room .grid .cover{height:150px}
@@ -860,3 +862,13 @@ svg.sm{width:20px;height:20px}
 .fcs .fc.more{--fz:28px;min-width:var(--fz);height:var(--fz);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--now);border:2px solid var(--bg);font:650 12px/1 var(--ui);color:var(--soft)}
 .lenses.six{grid-template-columns:repeat(6,1fr)}
 .bdg{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:5px;vertical-align:6px}.bdg[hidden]{display:none}
+
+/* A mouse or a trackpad shows what can be clicked. A touch screen, iPad included, does not match this. */
+@media (hover:hover) and (pointer:fine){
+#pager.text{cursor:text}
+#tabs button:hover{color:var(--ink)}
+:is(.btn,.goog,.pb,.mee,#grab):hover{filter:brightness(1.08)}
+:is(.seg button,.lens,.item,.rows>button,.names>button):not([aria-pressed=true]):hover{background-color:color-mix(in srgb,var(--now) 55%,transparent)}
+:is(.grid>button,.shelf>button,.stage>.hero):hover .cover{transform:translateY(-2px)}
+:is(.grid,.shelf) .cover{transition:transform .2s}
+}

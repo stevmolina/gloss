@@ -5,4 +5,7 @@ data
 !.env.example
 test/shots
 dist-app
+dist-mac
 build-ios
+build-mac
+mac/Info.test.plist

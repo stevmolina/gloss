@@ -1,5 +1,6 @@
 // "Download my data": one zip, made on this device. It holds the notes as Markdown, everything else as JSON, and each book as an EPUB.
 // Books are added one at a time, so only one is ever open. Nothing that signs a person in goes into it.
+import {saveFile} from './mac.js';
 import {Zip, ZipDeflate, ZipPassThrough, strToU8} from 'fflate';
 import * as db from './store.js';
 import * as sync from './sync.js';
@@ -120,6 +121,10 @@ export function takeout({S, show, open, flush}) {
   async function save() {
     const {blob, name} = state.file || {};
     if (!blob) return;
+    if (__MAC__) {
+      try { await saveFile(blob, name); } catch (e) { console.warn(e); }
+      return;
+    }
     if (__APP__) {
       try { await navigator.share({files: [new File([blob], name, {type: blob.type})]}); } catch (e) { if (e.name !== 'AbortError') console.warn(e); }
       return;

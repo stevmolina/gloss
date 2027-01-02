@@ -1,0 +1,60 @@
+# The Mac app. It needs no Apple key and reads no secret: the app is signed ad hoc.
+name: Mac app
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'samples/**'
+      - 'mac/**'
+      - 'ios/App/App/*.swift'
+      - 'test/mac/**'
+      - build.mjs
+      - package.json
+      - pnpm-lock.yaml
+      - scripts/mac.sh
+      - scripts/mac-icon.swift
+      - .github/workflows/mac.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Universal app
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: scripts/mac.sh release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gloss-mac
+          path: |
+            build-mac/Gloss-mac.zip
+            mac/Cargo.lock
+          retention-days: 14
+
+  build-test:
+    name: App for the checks
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: scripts/mac.sh test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-app
+          path: build-mac/test-app.zip
+          retention-days: 3

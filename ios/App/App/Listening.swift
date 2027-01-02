@@ -1,7 +1,9 @@
 import AVFAudio
 import Capacitor
 import MediaPlayer
+#if canImport(UIKit)
 import UIKit
+#endif
 
 // The native half of web/listen.js. The page hands over sentences, and ready audio while it is awake.
 // The phone reads them on its own, so reading goes on when the screen is locked and the page is asleep.
@@ -186,8 +188,11 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
         self.send = send
         super.init()
         synthesizer.delegate = self
+        // A Mac has no audio session: nothing takes the sound away from an app there.
+        #if os(iOS)
         NotificationCenter.default.addObserver(self, selector: #selector(interruption(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(routeChanged(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+        #endif
     }
 
     static func installed() -> [AVSpeechSynthesisVoice] {
@@ -239,10 +244,12 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
     func play() {
         guard state == .paused, index < items.count else { return }
         interrupted = false
+        #if os(iOS)
         let audio = AVAudioSession.sharedInstance()
         // Recording a question can leave another category behind.
         try? audio.setCategory(.playback, mode: .spokenAudio)
         do { try audio.setActive(true) } catch { return emit("state") }
+        #endif
         state = .playing
         takeControls()
         startClock()
@@ -531,6 +538,7 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
 
     // MARK: - Calls, headphones and the lock screen
 
+    #if os(iOS)
     @objc private func interruption(_ note: Notification) {
         guard let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: value) else { return }
@@ -554,6 +562,7 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
         // Headphones out: nothing plays aloud by surprise.
         DispatchQueue.main.async { self.pause() }
     }
+    #endif
 
     private func takeControls() {
         guard !controlled else { return }
@@ -605,6 +614,8 @@ private final class Reader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayer
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = nil
         center.playbackState = .stopped
+        #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
     }
 }

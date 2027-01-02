@@ -65,11 +65,11 @@ private struct Registration: Codable {
 
 @MainActor private final class PlanStore {
     private let key: [CFString:Any] = [kSecClass:kSecClassGenericPassword, kSecAttrService:"com.stevmolina.gloss.plan", kSecAttrAccount:"registration", kSecAttrSynchronizable:false]
-    #if targetEnvironment(simulator) && DEBUG
+    #if (targetEnvironment(simulator) && DEBUG) || GLOSS_TEST
     private var memory = Registration()
     #endif
     func load() throws -> Registration {
-        #if targetEnvironment(simulator) && DEBUG
+        #if (targetEnvironment(simulator) && DEBUG) || GLOSS_TEST
         if fixture { return memory }
         #endif
         var item: CFTypeRef?
@@ -85,7 +85,7 @@ private struct Registration: Codable {
         return try JSONDecoder().decode(Registration.self, from: bytes)
     }
     func save(_ value: Registration) throws {
-        #if targetEnvironment(simulator) && DEBUG
+        #if (targetEnvironment(simulator) && DEBUG) || GLOSS_TEST
         if fixture { memory = value; return }
         #endif
         let fields: [CFString:Any] = [kSecValueData:try JSONEncoder().encode(value), kSecAttrAccessible:kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
@@ -97,7 +97,8 @@ private struct Registration: Codable {
     }
 }
 
-#if targetEnvironment(simulator) && DEBUG
+// GLOSS_TEST is only set for the Mac build that the checks drive (scripts/mac.sh test), never for a release.
+#if (targetEnvironment(simulator) && DEBUG) || GLOSS_TEST
 private let fixture = ProcessInfo.processInfo.environment["GLOSS_PLAN_TEST"] == "1"
 private let issuer = fixture ? "http://127.0.0.1:19191" : "https://auth.openai.com"
 private let apiRoot = fixture ? "http://127.0.0.1:19191/v1" : "https://api.openai.com/v1"

@@ -4,13 +4,14 @@ import {organize,practiceCards,clearFilters,onlyTag} from './focus.js';
 import {network,graphHtml,searchGraph} from './graph.js'; import {setup as graphs, keyOf, switcher, bookColor} from './graphview.js'; import * as past from './past.js';
 import {labelTask,drill,sourceHtml} from './drill.js';
 import {today,schedule,valid,day} from './review.js';
-import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {isPdf, parsePdf} from './pdf.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import * as SCENE from './scene.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
+import * as db from './store.js'; import {parseEpub, hashOf} from './epub.js'; import {isPdf, parsePdf} from './pdf.js'; import {cover, esc, measure, tintOf, darkTint, freeCover} from './covers.js'; import {draw, sketch, openBox, bind, tidy} from './viz.js'; import * as SCENE from './scene.js'; import {call, inLevels, K, AiError, paras, rank, toks, forget, recorder} from './ai.js'; import {Who, server} from './where.js'; import * as sync from './sync.js'; import {setup, words} from './me.js';
 import * as meta from './meta.js'; import {setup as shelf} from './book.js'; import {setup as picker} from './shelf.js';
 import {plan} from './plan.js'; import {setup as calls} from './live.js'; import {split} from './text.js'; import {levels, fold, readLevels, okLevels, fromText, fromLines, allText, toggle, reveal, reset, hold, state} from './levels.js';
 import {proofOf, proven, saved, promptsOf, isPrompt, okPrompt} from './guide.js'; import {setup as learn} from './learn.js'; import * as notes from './notes.js'; import {setup as cards} from './card.js';
 import {setup as finder} from './find.js'; import {setup as pictures} from './pictures.js';
 import {setup as comfort, isDark} from './comfort.js';
-const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone app.
+const N = __APP__ ? await import('./native.js') : null; // Only inside the iPhone, iPad and Mac apps.
+import {setup as macWindow} from './mac.js';
 if (N) await plan.run('status').catch(() => {});
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const dev = $('#dev'), flow = $('#flow'), lift = $('#lift'), pager = $('#pager'), sheet = $('#sheet'), head = $('#head'), body = $('#body'), act = $('#act');
@@ -51,7 +52,8 @@ let lastTouch = 0, dragged = 0;
 function drag(el, h) { let s = null; const pt = e => e.touches ? e.touches[0] || e.changedTouches[0] : e;
   const mv = e => { if (!s) return; const p = pt(e), n = e.timeStamp; if (n - s.t > 8) { s.vx = (p.clientX - s.lx) / (n - s.t); s.vy = (p.clientY - s.ly) / (n - s.t); s.lx = p.clientX; s.ly = p.clientY; s.t = n; } if (h.move(p.clientX - s.x, p.clientY - s.y, p, e) && e.cancelable) e.preventDefault(); };
   const up = e => { if (!s) return; const p = pt(e), q = s, dx = p.clientX - q.x, dy = p.clientY - q.y, old = e.timeStamp - q.t > 90; s = null; removeEventListener('mousemove', mv); removeEventListener('mouseup', up); if (Math.hypot(dx, dy) > 7) dragged = Date.now(); if (e.touches) lastTouch = Date.now(); h.end && h.end(dx, dy, old ? 0 : q.vx, old ? 0 : q.vy, p, e); };
-  const dn = e => { if (e.button || (e.touches && e.touches.length > 1) || (!e.touches && Date.now() - lastTouch < 900)) return; const p = pt(e); s = {x: p.clientX, y: p.clientY, lx: p.clientX, ly: p.clientY, t: e.timeStamp, vx: 0, vy: 0}; if (h.start && h.start(p, e) === false) { s = null; return; } if (!e.touches) { addEventListener('mousemove', mv); addEventListener('mouseup', up); } };
+  const dn = e => { if (e.button || (e.touches && e.touches.length > 1) || (!e.touches && (e.ctrlKey || Date.now() - lastTouch < 900))) return; // Control and click is the other button.
+    const p = pt(e); s = {x: p.clientX, y: p.clientY, lx: p.clientX, ly: p.clientY, t: e.timeStamp, vx: 0, vy: 0}; if (h.start && h.start(p, e) === false) { s = null; return; } if (!e.touches) { addEventListener('mousemove', mv); addEventListener('mouseup', up); } };
   el.addEventListener('touchstart', dn, {passive: true}); el.addEventListener('touchmove', mv, {passive: false}); el.addEventListener('touchend', up); el.addEventListener('touchcancel', up); el.addEventListener('mousedown', dn); }
 addEventListener('click', e => { if (Date.now() - dragged < 60 && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -302,9 +304,14 @@ const pickSent = o => { const s = sents()[sentAt(o)]; if (!s) return; S.tapw = w
 let lp, turn;
 // Safari only paints highlights on selectable text, so the text is selectable and the browser's own selection is stopped here.
 pager.addEventListener('touchstart', e => e.cancelable && e.preventDefault(), {passive: false}); for (const t of ['mousedown', 'selectstart', 'contextmenu', 'dragstart']) pager.addEventListener(t, e => e.preventDefault());
-drag(pager, {start(p) { turn = 0; S.lp = false; clearTimeout(lp); lp = setTimeout(() => { if (turn) return; const o = at(p.clientX, p.clientY); if (o < 0 || !blocks.length) return; pause(); S.lp = true; chrome(false); $('#hint').hidden = true; S.hinted = (S.hinted || 0) + 1; db.put('kv', 'hinted', S.hinted); S.lp0 = sentAt(o); S.tapw = word(o); const s = sents()[S.lp0]; light(s.a, s.z); N ? N.tap() : navigator.vibrate?.(8); }, 340); },
-  move(dx, dy, p) { if (S.lp) { const o = at(p.clientX, p.clientY); if (o >= 0) { const i = sentAt(o), a = Math.min(S.lp0, i), z = Math.max(S.lp0, i); light(sents()[a].a, sents()[z].z); } return true; } const free = reading(); if (!turn && Math.hypot(dx, dy) > 9) { clearTimeout(lp); turn = Math.abs(dx) > Math.abs(dy) ? 1 : -1; } if (turn === 1 && free && !turning) { const edge = (S.page === 0 && dx > 0) || (lastOn() === S.pages - 1 && dx < 0); flow.classList.add('drag'); flow.style.transform = `translateX(${-S.page * P + (edge ? dx * .4 : dx)}px)`; } return true; },
-  end(dx, dy, vx, vy, p) { clearTimeout(lp); flow.classList.remove('drag'); if (S.lp) { S.lp = false; const k = S.lens; S.lens = null; if (side() && S.kind === 'pass') { passage(); lens(k || 'explain'); } else open('pass', 'compact'); return; } if (turn === 1 && reading()) { const f = W * (WIDE ? .12 : .2), d = dx < -f || vx < -.3 ? 1 : dx > f || vx > .3 ? -1 : 0; d ? next(d) : go(S.page, true, S.anchor); return; } if (turn === -1 && !ROOM && S.kind === 'pass' && dy < -30) { snapTo('half'); return; } if (turn) return; tap(p); }});
+// With a mouse or a trackpad, dragging over the words selects them, as everywhere on a computer. A finger is as it was.
+const textUnder = (x, y) => { if (!blocks.length) return -1; const o = at(x, y), r = o < 0 ? null : rectAt(o); return r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 10 && y <= r.bottom + 10 ? o : -1; };
+let dragSel = false, dragFrom = -1; // Whether a mouse is selecting, and where it began.
+const selecting = p => { const o = at(p.clientX, p.clientY); if (o < 0) return; const [a, z] = word(dragFrom), [c, d] = word(o); light(Math.min(a, c), Math.max(z, d)); };
+drag(pager, {start(p, e) { turn = 0; S.lp = dragSel = false; clearTimeout(lp); dragFrom = !e.touches && !S.play && S.kind !== 'live' && !MARGIN?.markerAt(p) ? textUnder(p.clientX, p.clientY) : -1; lp = setTimeout(() => { if (turn) return; const o = at(p.clientX, p.clientY); if (o < 0 || !blocks.length) return; pause(); S.lp = true; chrome(false); $('#hint').hidden = true; S.hinted = (S.hinted || 0) + 1; db.put('kv', 'hinted', S.hinted); S.lp0 = sentAt(o); S.tapw = word(o); const s = sents()[S.lp0]; light(s.a, s.z); N ? N.tap() : navigator.vibrate?.(8); }, 340); },
+  move(dx, dy, p) { if (!dragSel && !S.lp && !turn && dragFrom >= 0 && Math.hypot(dx, dy) > 4) { clearTimeout(lp); dragSel = true; if (S.kind && S.kind !== 'pass') closeSheet(); pause(); chrome(false); $('#hint').hidden = true; act.classList.add('off'); }
+    if (dragSel) { selecting(p); return true; } if (S.lp) { const o = at(p.clientX, p.clientY); if (o >= 0) { const i = sentAt(o), a = Math.min(S.lp0, i), z = Math.max(S.lp0, i); light(sents()[a].a, sents()[z].z); } return true; } const free = reading(); if (!turn && Math.hypot(dx, dy) > 9) { clearTimeout(lp); turn = Math.abs(dx) > Math.abs(dy) ? 1 : -1; } if (turn === 1 && free && !turning) { const edge = (S.page === 0 && dx > 0) || (lastOn() === S.pages - 1 && dx < 0); flow.classList.add('drag'); flow.style.transform = `translateX(${-S.page * P + (edge ? dx * .4 : dx)}px)`; } return true; },
+  end(dx, dy, vx, vy, p) { clearTimeout(lp); flow.classList.remove('drag'); if (S.lp || dragSel) { if (dragSel) S.tapw = word(dragFrom); S.lp = dragSel = false; if (!S.sel) return; const k = S.lens; S.lens = null; if (side() && S.kind === 'pass') { passage(); lens(k || 'explain'); } else open('pass', 'compact'); return; } if (turn === 1 && reading()) { const f = W * (WIDE ? .12 : .2), d = dx < -f || vx < -.3 ? 1 : dx > f || vx > .3 ? -1 : 0; d ? next(d) : go(S.page, true, S.anchor); return; } if (turn === -1 && !ROOM && S.kind === 'pass' && dy < -30) { snapTo('half'); return; } if (turn) return; tap(p); }});
 function tap(p) { const x = p.clientX - dev.getBoundingClientRect().left; if (MARGIN?.markerAt(p)) return; if (S.kind === 'live') {
     const edge = W * (ROOM ? .15 : .22);
     if (x < edge || x > W - edge) next(x < edge ? -1 : 1);
@@ -314,6 +321,16 @@ function tap(p) { const x = p.clientX - dev.getBoundingClientRect().left; if (MA
   const a = document.elementFromPoint(p.clientX, p.clientY)?.closest?.('#flow a'); if (a) { a.dataset.x ? window.open(a.dataset.x, '_blank', 'noopener') : follow(a); return; }
   const o = at(p.clientX, p.clientY); if (o >= 0 && !S.play && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88) && MARGIN?.tap(o)) return; const k = o >= 0 && !S.play && keptHere().find(k => o >= k.a && o <= k.z), known = o >= 0 && !S.play && [...keptHere().map(k => [k.a, k.z]), ...(B().asked?.[S.s] || [])].find(r => o >= r[0] && o <= r[1]); if (known && x > W * (ROOM ? .04 : .12) && x < W * (ROOM ? .96 : .88)) { S.tapw = word(o); if (k) return CARD.openCard(k); light(...known); S.lens = null; open('pass', 'compact'); return; }
   const e = W * (ROOM ? .15 : .22); if (x < e) return next(-1); if (x > W - e) return next(1); if (S.play) { S.play.on ? pause() : resume(); return; } chrome(true); }
+// The other mouse button on a sentence, or on the words selected, offers the same actions. A long press on glass does not come here.
+let mousing = false; addEventListener('pointerdown', e => mousing = e.pointerType === 'mouse', true);
+pager.addEventListener('contextmenu', e => { if (!mousing || S.view !== 'reader' || S.play || S.kind === 'live') return; const o = textUnder(e.clientX, e.clientY); if (o < 0) return;
+  if (S.sel && o >= S.sel[0] && o < S.sel[1]) { if (S.kind !== 'pass') open('pass', 'compact'); else if (ROOM) snapTo('compact'); return; }
+  if (S.kind && S.kind !== 'pass') closeSheet(); chrome(false); $('#hint').hidden = true; pickSent(o); });
+pager.addEventListener('mousemove', e => { if (mousing && !e.buttons) pager.classList.toggle('text', textUnder(e.clientX, e.clientY) >= 0); });
+// Copying takes the words that are lit, unless something is selected the usual way.
+const litCopy = e => S.view === 'reader' && S.sel && !typing() && !String(getSelection()).trim();
+addEventListener('beforecopy', e => { if (litCopy(e)) e.preventDefault(); });
+addEventListener('copy', e => { if (!litCopy(e)) return; e.clipboardData.setData('text/plain', quote()); e.preventDefault(); });
 async function follow(a) { const [p, f] = a.dataset.h.split(/#(?=[^#]*$)/), b = B(), s = b.idx[p]; if (s == null) return; const sc = await db.sec(b.id, s), o = f ? sc.ids[f] ?? 0 : 0, z = sc.text.indexOf('\n', o), t = sc.text.slice(o, z < 0 ? undefined : z).trim(); if (a.textContent.trim().length < 7 && f && t.length < 1600) open('note', 'half', {t: t.length > 6 ? t : sc.text.slice(o, o + 600).trim(), s, o}); else jump({b: b.id, s, o}); }
 async function jump(to, ret = true) { if (BOOKS[to.b].away && !await bring(to.b)) return; const from = {book: S.book, s: S.s, o: S.anchor, sel: S.sel && [...S.sel], lens: S.lens, snap: S.snap, tall: S.tall, kind: S.kind, arg: S.arg, open: state()}, was = ret ? null : FIND.origin(); if (ret && !S.ret) S.ret = from; else if (!ret) S.ret = null; if (S.play) stop(); closeSheet(); await fade(async () => { S.book = to.b; $('#tt').textContent = B().t; $('#reader').classList.toggle('away', !!S.ret); await renderSec(to.s); layout(to.o); if (to.z) { light(to.o, to.z); setTimeout(() => S.kind || dark(), 2600); } }); const same = S.ret?.book === to.b; $('#pill').textContent = same ? 'Back to where you were' : `Back to ${BOOKS[S.ret?.book]?.t || ''}`; $('#pill').hidden = !S.ret; if (ret) FIND.show(); else FIND.went(was); }
 
@@ -1150,4 +1167,16 @@ SLEEP.paint();
   if (!__APP__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (N) { N.keyboard(k => { told = true; keys(k); for (const t of [60, 250, 500]) setTimeout(() => S.kb && scrollTo(0, 0), t); }); await Promise.race([Promise.all([document.fonts.ready, N.edges(resized)]), new Promise(r => setTimeout(r, 900))]); requestAnimationFrame(() => requestAnimationFrame(N.ready)); N.arrivals(async f => { if (!f) return toast('That file didn’t open.'); if (S.view === 'reader') { stop(); closeSheet(); S.ret = null; view('lib'); } await addFiles([f]); }); }
 })();
-if (!__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, COMFORT, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH, meta, MAP, past, notes, TOG, MARGIN, ALONG, PEOPLE, PICS});
+if (__MAC__) {
+  // The menu bar does what a click in the page would do.
+  const size = n => { S.fs = clamp(n, 15, 29); layout(); saveSet(); if (S.kind === 'type') repaint(); };
+  macWindow({$, flush, menu: {
+    add: () => $('#file').click(),
+    find: () => { if (S.view !== 'reader') return toast('Open a book to search in it.'); open('toc', 'half'); const b = $('[data-a=gsearch]', head); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); $('input[name=q]', head)?.focus(); },
+    larger: () => size(S.fs + 1), smaller: () => size(S.fs - 1), actual: () => size(19),
+    help: async () => (server() || location.origin) + '/support', privacy: async () => (server() || location.origin) + '/privacy'
+  }});
+}
+if (__DRIVE__ || !__APP__ && location.hostname === 'localhost') Object.assign(window, {S, A, proofOf, BOOKS: () => BOOKS, go, at, rects, sents, sentAt, pageOf, light, open, snapTo, closeSheet, goSec, next, shown, lastOn, side, rng, text: () => text, COMFORT, look, pickSent, view, layout, addFiles, dbx: db, sync, Who, onPage, st, H: () => H, kept: () => KEPT, TH, meta, MAP, past, notes, TOG, MARGIN, ALONG, PEOPLE, PICS});
+// The checks of the Mac app make the on-device voice read once, to see that it does.
+if (__DRIVE__) window.narrationBuffer = narrationBuffer;

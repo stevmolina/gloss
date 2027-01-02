@@ -1,0 +1,4 @@
+/* The Mac app has no title bar: the window's three buttons sit in the top left of Gloss's own bar. In full screen they are gone. */
+html.mac:not(.full) #dev.room #tabs{padding-left:max(calc(var(--pad) - 4px),96px)}
+html.mac:not(.full) #dev.room #top{padding-left:max(calc(var(--m) - 12px),92px);padding-right:max(calc(var(--m) - 12px),92px)}
+html.mac:not(.full) #dev.room #sheet[data-snap=screen] #xt{left:max(var(--pad),96px)}
