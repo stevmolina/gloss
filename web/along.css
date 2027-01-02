@@ -3,7 +3,7 @@
 
 /* Faces beside the title. The title keeps the room that is left, and at least 120 px. */
 #top .al-top{display:flex;align-items:center;justify-content:center;flex:none;min-width:44px;height:44px;padding:0 4px}
-#top .al-top span{overflow:visible}
+#top .al-top .fcs{overflow:visible}
 #top .al-top .fc{--fz:26px;font-size:10.5px;color:color-mix(in srgb,var(--tc) 72%,var(--ink))}
 #top:has(.al-top) #tt{flex:1;min-width:120px;text-align:center;padding:0 6px}
 @media (max-width:389px){#top .al-top .fc:nth-child(3){display:none}}
@@ -70,12 +70,13 @@
 /* Contents: their face at the end of the chapter they are in. */
 .al-at{flex:none;display:flex;margin-left:auto}
 .al-at:empty{display:none}
+.ach>button>.al-at{flex:none}
 .al-at .fc{--fz:20px;font-size:8.5px}
 
 /* The end of a chapter: one quiet line. */
 .al-end{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:8px 0 0;text-align:left;font-size:14.5px;line-height:1.4;color:var(--soft)}
 .al-end .fcs{flex:none}
 .al-end .fc{--fz:22px}
-.al-end>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.al-end>span:nth-child(2){flex:1;min-width:0;text-wrap:balance;overflow-wrap:anywhere}
 .al-end svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #alEnd:empty{display:none}
