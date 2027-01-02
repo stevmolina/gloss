@@ -5,6 +5,7 @@ import * as sync from './sync.js';
 import {st} from './sync.js';
 import {signedIn} from './plan-sheet.js';
 import {SHARED} from './leave.js';
+import {T, face} from './together.js';
 
 export const size = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -32,15 +33,25 @@ export function profile({S, I, IC, chev, prefs, personal, signIn, reason, line, 
 
   function root() {
     const u = Who.user, why = u && reason();
-    const top = !u ? signIn() : `
-      ${why ? `<p class="say sm" role="alert">${esc(why)}</p><button class="quiet wide" data-a="syncnow">Try again</button><div class="gap"></div>` : ''}
+    const mine = u && T.on && T.me; // Reading together gives a profile of its own, and Sync a row of its own.
+    const account = () => `<small>${esc(u.email || 'Signed in with a password')}</small><small>${esc(line())}</small>`;
+    const who = mine ? `
+      <button class="li go who" data-a="peYou">
+        ${face(mine)}
+        <span><b>${esc(mine.name)}</b><small>@${esc(mine.handle)}</small>${account()}</span>
+        <i>${chev}</i>
+      </button>` : u && `
       <button class="li go who" ${page('sync')}>
         <span class="face" aria-hidden="true">${esc(initial(u)) || I(IC.me)}</span>
-        <span><b>${esc(u.name || (u.owner ? 'Your library' : 'Your account'))}</b><small>${esc(u.email || 'Signed in with a password')}</small><small>${esc(line())}</small></span>
+        <span><b>${esc(u.name || (u.owner ? 'Your library' : 'Your account'))}</b>${account()}</span>
         <i>${chev}</i>
       </button>`;
+    const top = !u ? signIn() : `
+      ${why ? `<p class="say sm" role="alert">${esc(why)}</p><button class="quiet wide" data-a="syncnow">Try again</button><div class="gap"></div>` : ''}
+      ${who}`;
     return `${top}
       <div class="rows-me">
+        ${mine ? row('Sync', '', page('sync')) : ''}
         ${row('Answers', answersValue(u), page('answers'))}
         ${row('Reading', prefs().look, page('reading'))}
         ${row('Data', u ? size(u.stored) : used === undefined ? '' : size(used), page('data'))}
