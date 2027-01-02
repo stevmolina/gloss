@@ -56,7 +56,7 @@ const ROWS = 60, TURNS = 3, TABS = [
   ['ch', 'Guide', 'M4 6h16M4 12h16M4 18h10'], ['hl', 'Highlights', 'M4 20h16M7 15l9-9 3 3-9 9H7z'],
   ['bm', 'Bookmarks', 'M7 4h10v16l-5-4-5 4z'], ['st', 'Study', 'M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5']
 ];
-const TOOLS = [['recapnow', 'Catch me up', 'What you’ve read so far'], ['study', 'Quiz', 'Questions and flashcards'], ['overview', 'Overview', 'This chapter or the book in short'], ['map', 'Map', 'How the chapters connect']];
+const TOOLS = [['recapnow', 'Catch me up', 'What you’ve read so far'], ['study', 'Quiz', 'Questions and flashcards'], ['overview', 'Overview', 'This chapter or the book in short'], ['map', 'Map', 'How the chapters connect'], ['places', 'Places', 'A map of where it happens']];
 
 export function setup({S, $, chev, esc, db, open, put, grow, closeSheet, toast, jump, stop, light, dark, B, books, kept, place, frac, chapIx, bulb, seen, pageOf, guide, mates}) {
   const sheet = $('#sheet'), head = $('#head', sheet), body = $('#body', sheet);

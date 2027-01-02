@@ -26,6 +26,7 @@ An ebook reader that helps you understand any book. It runs in the browser, inst
 | One highlight and what is under it: how it looks, how it is read, how it is saved | `web/card.js`, `web/thread.js`, `web/notes.js` |
 | The knowledge graph: its map, its screen, and the list and the export | `web/atlas.js`, `web/graphview.js`, `web/graph.js` |
 | Pictures, small and whole | `web/viz.js` |
+| Pictures of what the book describes, in the page, and the map of its places | `web/pictures.js` (when, where, the sheet), `web/plates.js` (what may be drawn), `web/paint.js`, `web/props.js`, `web/places-kit.js`, `web/solid.js` (the drawing), `web/world.js` (the map) |
 | History and earlier versions | `web/past.js` |
 | A live call: the conversation, the microphone | `web/live.js`, `web/mic.js` |
 | Chapter guide, book map, a word so far, library question, saved prompts | `web/learn.js` |
@@ -81,6 +82,8 @@ Highlights and notes of your own stay private. Only what you write or share in a
 | You tap | Sent |
 |---|---|
 | About this chapter, another picture, the whole chapter in short, a saved prompt on a chapter | That chapter, up to 60,000 characters, and short notes on the chapters you have read. Of a longer chapter the beginning and the end are used, and the guide says how much. |
+| Nothing: Pictures, when they are on | Each chapter you open and the one after it, once, up to 46,000 characters at a time, with short notes on earlier chapters and the names of places met so far. |
+| Add places from earlier chapters, on the map of places | The same, for each chapter you have read that was not sent yet. You can stop it. |
 | Fill in the map | The titles of all chapters, the ideas already on the map, and the beginning and the end of each chapter to add (all of it when it is short), or its guide or summary when there is one. At most 24 chapters and 60,000 characters at a time. Chapters ahead only after you reveal them. |
 | A word so far | Up to 14 passages with the word, none past your place. |
 | Ask your library | Up to 14 passages your device finds, at most 5 from one book, none past your place in a book you have not finished. |
@@ -150,7 +153,7 @@ Devices that are ahead of a restored copy send it what it is missing.
 
 Run it: `pnpm install`, `test/dev.sh`, then open `http://localhost:8080/`.
 
-Checks: `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google), `node test/together.mjs` (reading together, and who may see what) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one), and `FAKE=<address of fake-ai> node test/live.mjs` (a live call with a stand-in for the voice service). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
+Checks: `node test/pictures.mjs rules` and `URL_=... node test/pictures.mjs app [size] [theme]` (pictures of what the book describes, and the map), `node test/reader.mjs <se|std|max|pad> <clear|ink|slate|harbour>` (reading, notes, offline), `node test/answers.mjs <a|b|c|d>` (real answers and voice), `node test/pad.mjs <mini|pad|pad11|pro> <look> <a|b|c>` (iPad: two pages, panel, turning, window sizes, keyboard) and `node test/webkit.mjs` (Safari engine, iPhone and iPad), `node test/server.mjs` (accounts, limits, sync and files, with a stand-in for Google), `node test/together.mjs` (reading together, and who may see what) and `node test/sync.mjs [read|clash|first|tabs|odd|files|other|web|welcome]` (two and three devices with one account), `node test/levels.mjs` (the three levels, older answers, and answers sent while they are written), `node test/guide.mjs` (chapters, quotes and pictures, without a browser) and `node test/learn.mjs` (chapter guide, map, a word, library, prompts, offline and a second device; `OLD=<dist folder>` runs an earlier build next to this one), and `FAKE=<address of fake-ai> node test/live.mjs` (a live call with a stand-in for the voice service). More sizes, such as `padL` and `w507`, are in `test/lib.mjs`. `PW`, `EXE` and `WK` point at your own Playwright and browsers. Without a real key, start `node test/fake-ai.mjs 300` and set `AI_BASE=http://localhost:9090`.
 
 ## iPhone and iPad app
 
