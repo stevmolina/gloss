@@ -220,19 +220,25 @@ export function arrange(places) {
     links.get(p.key).push({...tie, to: n.key, inside: n.dir === 'in'}); links.get(n.key).push({...tie, dir: v && v.map(x => -x), to: p.key, holds: n.dir === 'in'});
   }
   const seen = new Set(), groups = []; for (const p of places) if (!seen.has(p.key)) { const g = [], q = [p.key]; seen.add(p.key); while (q.length) { const k = q.shift(); g.push(k); for (const l of links.get(k)) if (!seen.has(l.to)) { seen.add(l.to); q.push(l.to); } } groups.push(g); }
-  const best = groups.sort((a, b) => b.length - a.length)[0] || [], inside = new Set(best), at = new Map(), wait = places.filter(p => inside.has(p.key)).map(p => p.key);
-  const free = (x, y, d = .78) => [...at.values()].every(q => Math.hypot(q[0] - x, q[1] - y) >= d);
-  while (wait.length) {
-    const i = at.size ? wait.findIndex(k => links.get(k).some(l => at.has(l.to))) : 0, k = wait.splice(i, 1)[0], R = dice(k);
-    if (!at.size) { at.set(k, [0, 0]); continue; }
-    const ties = links.get(k).filter(l => at.has(l.to)), sure = ties.filter(l => l.dir), use = sure.length ? sure : ties.slice(0, 1); let x = 0, y = 0;
-    const a0 = R() * 6.283; for (const l of use) { const o = at.get(l.to), d = l.in ? .9 : STEP[l.far], v = l.dir || [Math.cos(a0), Math.sin(a0)]; x += (o[0] + v[0] * d) / use.length; y += (o[1] + v[1] * d) / use.length; }
-    // Taken already, or no direction given: the nearest free spot, going round.
-    if (!free(x, y) || !sure.length) { const o = at.get(use[0].to), d = Math.max(.85, Math.hypot(x - o[0], y - o[1])), a = Math.atan2(y - o[1], x - o[0]); let pick = null; for (let r = 0; r < 5 && !pick; r++) for (let j = 0; j < 12 && !pick; j++) { const t = a + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .5236, X = o[0] + Math.cos(t) * (d + r * .5), Y = o[1] + Math.sin(t) * (d + r * .5); if (free(X, Y)) pick = [X, Y]; } if (pick) [x, y] = pick; }
-    at.set(k, [x, y]);
+  // Parts of the world that the book never links stand one below the other, with room between them, which suits a phone. A part needs three places.
+  const parts = groups.filter(g => g.length > 2), big = parts.length ? parts : groups.sort((a, b) => b.length - a.length).slice(0, 1), all = new Map(); let edge = 0;
+  for (const g of big) {
+    const inside = new Set(g), at = new Map(), wait = places.filter(p => inside.has(p.key)).map(p => p.key);
+    const free = (x, y, d = .78) => [...at.values()].every(q => Math.hypot(q[0] - x, q[1] - y) >= d);
+    while (wait.length) {
+      const i = at.size ? wait.findIndex(k => links.get(k).some(l => at.has(l.to))) : 0, k = wait.splice(i, 1)[0], R = dice(k);
+      if (!at.size) { at.set(k, [0, 0]); continue; }
+      const ties = links.get(k).filter(l => at.has(l.to)), sure = ties.filter(l => l.dir), use = sure.length ? sure : ties.slice(0, 1); let x = 0, y = 0;
+      const a0 = R() * 6.283; for (const l of use) { const o = at.get(l.to), d = l.in ? .9 : STEP[l.far], v = l.dir || [Math.cos(a0), Math.sin(a0)]; x += (o[0] + v[0] * d) / use.length; y += (o[1] + v[1] * d) / use.length; }
+      // Taken already, or no direction given: the nearest free spot, going round.
+      if (!free(x, y) || !sure.length) { const o = at.get(use[0].to), d = Math.max(.85, Math.hypot(x - o[0], y - o[1])), a = Math.atan2(y - o[1], x - o[0]); let pick = null; for (let r = 0; r < 5 && !pick; r++) for (let j = 0; j < 12 && !pick; j++) { const t = a + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .5236, X = o[0] + Math.cos(t) * (d + r * .5), Y = o[1] + Math.sin(t) * (d + r * .5); if (free(X, Y)) pick = [X, Y]; } if (pick) [x, y] = pick; }
+      at.set(k, [x, y]);
+    }
+    const xs = [...at.values()].map(q => q[0]), ys = [...at.values()].map(q => q[1]), dx = all.size ? -(Math.min(...xs) + Math.max(...xs)) / 2 : 0, dy = all.size ? edge + 2 - Math.min(...ys) : 0;
+    for (const [k, [x, y]] of at) all.set(k, [x + dx, y + dy]); edge = Math.max(...ys) + dy;
   }
-  const holds = k => links.get(k).some(l => l.holds && at.has(l.to));
-  return {placed: [...at].map(([k, [x, y]]) => ({...by.get(k), x, y, holds: holds(k), within: links.get(k).find(l => l.inside && at.has(l.to))?.to})), lost: places.filter(p => !at.has(p.key))};
+  const at = all, holds = k => links.get(k).some(l => l.holds && at.has(l.to));
+  return {parts: big.length, placed: [...at].map(([k, [x, y]]) => ({...by.get(k), x, y, holds: holds(k), within: links.get(k).find(l => l.inside && at.has(l.to))?.to})), lost: places.filter(p => !at.has(p.key))};
 }
 // Are there three places that can be put beside each other?
 export const enough = (rows, upto) => { const l = met(rows, upto); return l.length > 2 && arrange(l).placed.length > 2; };

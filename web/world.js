@@ -31,7 +31,7 @@ function stamp(name, x, y, s, seed = 1) { const p = PROPS[name]; if (!p) return 
 
 // Everything that can be drawn at this place in the book, or null while fewer than three places have a spot.
 export function world(rows, upto) {
-  const all = met(rows, upto), {placed, lost} = arrange(all); if (placed.length < 3) return null;
+  const all = met(rows, upto), {placed, lost, parts} = arrange(all); if (placed.length < 3) return null;
   const sky = placed.filter(p => SKYWARD.has(p.k)).length > placed.length / 2, by = new Map(placed.map(p => [p.key, p])), salt = !sky && placed.some(p => SALT.has(p.k));
   const xs = placed.map(p => p.x), ys = placed.map(p => p.y), x0 = Math.min(...xs) - 1.7, y0 = Math.min(...ys) - 1.7, x1 = Math.max(...xs) + 1.7, y1 = Math.max(...ys) + 1.7, size = [(x1 - x0) * Q, (y1 - y0) * Q], X = x => (x - x0) * Q, Y = y => (y - y0) * Q;
   const massOf = p => { let q = p, n = 0; while (q && n++ < 6) { if (q.k === 'island') return q.key; q = by.get(q.within); } return ''; }, dry = placed.filter(p => !WET.has(p.k) && !SKYWARD.has(p.k));
@@ -65,7 +65,7 @@ export function world(rows, upto) {
   const box = [Math.min(...places.map(p => p.at[0])), Math.min(...places.map(p => p.at[1])), Math.max(...places.map(p => p.at[0])), Math.max(...places.map(p => p.at[1]))];
   // The place the reader came by last.
   const last = places.reduce((a, b) => { const x = a.seen.at(-1), y = b.seen.at(-1); return y.s > x.s || y.s === x.s && y.z > x.z ? b : a; });
-  return {size, box, sky, salt, art: rings + land + detail, places, lost: lost.map(p => ({n: p.n, seen: p.seen, k: p.k})), last: last.key};
+  return {size, box, sky, salt, art: rings + land + detail, places, parts, lost: lost.map(p => ({n: p.n, seen: p.seen, k: p.k})), last: last.key};
 }
 
 // ---------- names that do not stand on each other ----------
@@ -92,7 +92,7 @@ const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/><
 // `pic(key)` gives the picture of a place, `read(spot)` opens the book there, `where(s)` names a chapter.
 export function mount(root, w, {pic = () => '', read, where = () => '', calm = false} = {}) {
   root.classList.add('gm'); root.classList.toggle('sky', w.sky);
-  root.innerHTML = `<svg class="gmap" aria-hidden="true"><g class="v">${w.art}</g></svg><div class="ls"></div><p class="gm-n">${w.sky ? 'The places come from the book. Where they stand is a guess.' : w.salt ? 'The places come from the book. The coast is a guess.' : 'The places come from the book. The land between is a guess.'}${w.lost.length ? ` Not on the map yet: ${esc(w.lost.slice(0, 4).map(p => p.n).join(', '))}${w.lost.length > 4 ? ' and more' : ''}.` : ''}</p><div class="gm-z"><button data-z="in" aria-label="Zoom in">${icon('M12 5v14M5 12h14')}</button><button data-z="out" aria-label="Zoom out">${icon('M5 12h14')}</button><button data-z="all" aria-label="Show the whole map">${icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button></div><div class="gm-c" role="region" aria-live="polite" hidden></div>`;
+  root.innerHTML = `<svg class="gmap" aria-hidden="true"><g class="v">${w.art}</g></svg><div class="ls"></div><p class="gm-n">${w.sky ? 'The places come from the book. Where they stand is a guess.' : w.salt ? 'The places come from the book. The coast is a guess.' : 'The places come from the book. The land between is a guess.'}${w.parts > 1 ? ' How its parts lie to each other isn’t said.' : ''}${w.lost.length ? ` Not on the map yet: ${esc(w.lost.slice(0, 4).map(p => p.n).join(', '))}${w.lost.length > 4 ? ' and more' : ''}.` : ''}</p><div class="gm-z"><button data-z="in" aria-label="Zoom in">${icon('M12 5v14M5 12h14')}</button><button data-z="out" aria-label="Zoom out">${icon('M5 12h14')}</button><button data-z="all" aria-label="Show the whole map">${icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button></div><div class="gm-c" role="region" aria-live="polite" hidden></div>`;
   const $ = s => root.querySelector(s), g = $('.v'), ls = $('.ls'), card = $('.gm-c'), note = $('.gm-n'); let x = 0, y = 0, k = 1, fit = 1, on = null, raf = 0, from = null;
   const els = w.places.map((p, i) => { const b = document.createElement('button'); b.className = `gm-l${WET.has(p.k) ? ' wet' : ''}${p.big ? ' big' : ''}${p.key === w.last ? ' last' : ''}`; b.dataset.i = i; b.setAttribute('aria-label', p.key === w.last ? `${p.n}, the last place you read about` : p.n); b.innerHTML = `<i></i><b>${esc(p.n)}</b>`; ls.append(b); return b; });
   const size = () => [root.clientWidth, root.clientHeight], LOW = .85, HIGH = 4.5;
