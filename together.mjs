@@ -83,9 +83,14 @@ export function together({db, q, tx, env, head, cors, exists, read, json, give, 
   }
   // Made the first time the person uses any of this. Call inside a transaction.
   function ensure(w) {
-    const old = profile(w.id);
+    const old = profile(w.id), known = (w.name || '').replace(CONTROL, '').toWellFormed().replace(/\s+/g, ' ').trim().slice(0, 60).toWellFormed();
+    // Someone who came in with the password first has no name until they connect Google. A name or alias they chose stays.
+    if (old && known && known !== 'Reader' && old.name === 'Reader') {
+      q('UPDATE tog_profiles SET name = ?, handle = ? WHERE user = ?').run(known, /^reader\d*$/.test(old.handle) ? freeHandle(known) : old.handle, w.id);
+      return profile(w.id);
+    }
     if (old) return old;
-    const first = (w.name || '').replace(CONTROL, '').toWellFormed().replace(/\s+/g, ' ').trim().slice(0, 60).toWellFormed() || 'Reader';
+    const first = known || 'Reader';
     const gid = freeGid(), tint = [...gid].reduce((n, c) => n + c.charCodeAt(0), 0) % 6;
     q('INSERT INTO tog_profiles(user, gid, handle, name, tint, made) VALUES(?, ?, ?, ?, ?, ?)').run(w.id, gid, freeHandle(first), first, tint, Date.now());
     return profile(w.id);
