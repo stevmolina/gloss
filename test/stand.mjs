@@ -10,7 +10,7 @@ const browser = await chromium.launch({executablePath: process.env.EXE, args: ['
 
 export async function device({w = 393, h = 852, old, film} = {}) {
   const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: film ? 'no-preference' : 'reduce', serviceWorkers: 'block', ...(film ? {recordVideo:{dir:film, size:{width:w,height:h}}} : {})}), p = await c.newPage(), asked = [], errs = []; p.setDefaultTimeout(7000);
-  p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' '))); p.on('request', r => { if (r.url().endsWith('/api/ai')) { const q = JSON.parse(r.postData()); if (q.task !== 'summary') asked.push(q); } });
+  p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' '))); p.on('request', r => { if (r.url().endsWith('/api/ai')) { const q = JSON.parse(r.postData()); if (q.task !== 'summary' && q.task !== 'illustrate') asked.push(q); } });
   // `summary` is left out: short notes on finished chapters were there before, and come by themselves.
   // The earlier app, from its own files, with today's server behind it.
   const pastOf = old => r => { const f = path.join(old, new URL(r.request().url()).pathname.replace(/\/$/, '/index.html')); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: TYPES[f.split('.').pop()] || 'application/octet-stream'}) : r.continue(); }, past = old && pastOf(old); if (old) await c.route('**/*', past);

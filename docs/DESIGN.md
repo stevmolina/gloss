@@ -39,6 +39,16 @@ Every answer, guide, map and note goes from the general to the specific.
 - **It ends as text.** The words become the same questions and answers as the typed ones, so nothing has to be remembered from listening.
 - **General first here too.** One to three short sentences, then it is your turn.
 
+## Pictures of what the book describes
+
+- The model names the parts, where they stand and the words that say so. It never draws. Gloss draws from its own shapes, so every picture looks alike and holds nothing foreign.
+- Every part has a quote that stands in the book. Without one the part is left out. With fewer than three parts, or with people only, there is no picture.
+- In the page: three or more parts, and the book says where most of them stand. Otherwise a small mark beside the text. Talk, feelings and single things get nothing. At most one in the page for about 9,000 characters.
+- It stands after the paragraph that ends its description, never before. A name the reader has not met is left out.
+- Nothing moves under someone who reads: what comes for a page already open is a mark until the chapter is opened again.
+- What the book doesn't say is called a guess, in the sheet and on the map.
+- The map shows only places the reader has reached. North is up when the book gives a direction.
+
 ## Honesty
 
 - A quote gets a link only when those exact words are in the book.

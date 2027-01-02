@@ -142,7 +142,7 @@ async function reader(size) {
   const d = await phone(size, {dsf: 1, ctx: {reducedMotion: 'reduce', serviceWorkers: 'block'}}), {p} = d; open_.push(d); p.setDefaultTimeout(8000);
   d.asked = []; d.out = []; d.answer = null;
   p.on('request', r => { if (!r.url().startsWith(U) && !/^(blob|data):/.test(r.url())) d.out.push(r.url()); });
-  await d.c.route('**/api/ai', async r => { const q = r.request().method() === 'POST' ? r.request().postDataJSON() : null; if (q) d.asked.push(q); const a = q && d.answer?.(q); if (a) await r.fulfill(a); else await r.continue(); });
+  await d.c.route('**/api/ai', async r => { const q = r.request().method() === 'POST' ? r.request().postDataJSON() : null; if (q && q.task !== 'illustrate') d.asked.push(q); const a = q && d.answer?.(q); if (a) await r.fulfill(a); else await r.continue(); });
   await p.setInputFiles('#file', new URL('../samples/time-machine.epub', import.meta.url).pathname);
   await p.waitForFunction(() => window.S?.view === 'reader' && S.pages > 0, null, {timeout: 20000});
   await p.evaluate(async () => { const i = (await dbx.secsOf(S.book, BOOKS()[S.book].lens.length)).findIndex(s => s.text.includes('The fire burnt brightly')); await goSec(i); if (S.kind) closeSheet(); go(pageOf(text().indexOf('The fire burnt brightly')), false); });

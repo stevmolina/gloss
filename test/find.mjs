@@ -47,7 +47,7 @@ try {
   assert.equal(await p.locator('#sheet :is(.seg,.chips)').count(), 0, 'one set of buttons, not two');
   const low = () => ev(() => { const r = document.querySelector('.fbar').getBoundingClientRect(), b = document.querySelector('#body').getBoundingClientRect(); return Math.abs(r.bottom - b.bottom) < 1.5 && r.width > 0 && [...document.querySelectorAll('.fbar button')].every(e => e.offsetHeight >= 44); });
   await p.waitForSelector('[data-atlas]'); await wait(500); assert.ok(await low()); await ev(() => document.querySelector('#body').scrollTop = 9999); await wait(100); assert.ok(await low(), 'the bar stays while the list moves'); await ev(() => document.querySelector('#body').scrollTop = 0);
-  await tap('.fbar [data-k=st]'); assert.deepEqual(await ev(() => [...document.querySelectorAll('#fbody button')].map(b => b.dataset.a)), ['recapnow', 'study', 'overview', 'map']); assert.ok(await low(), 'also under a short list');
+  await tap('.fbar [data-k=st]'); assert.deepEqual(await ev(() => [...document.querySelectorAll('#fbody button')].map(b => b.dataset.a)), ['recapnow', 'study', 'overview', 'map', 'places']); assert.ok(await low(), 'also under a short list');
   await contents(); assert.equal(await p.getAttribute('.fbar [data-k=ch]', 'aria-pressed'), 'true', 'it opens at the guide again');
   ok('contents has the search, and one bar at the bottom for the guide, highlights, bookmarks and the four study tools');
 

@@ -11,6 +11,8 @@ const server = http.createServer(async (q, r) => { let b = ''; for await (const 
   const long = demo && typeof data.messages[1].content === 'string' && learned(data.messages[0].content, data.messages[1].content);
   // The first sentence, a moment, and then the rest.
   if (long) { r.writeHead(200, {'content-type': 'text/event-stream'}); await new Promise(f => setTimeout(f, +pause * 2)); if (typeof long === 'string') for (const w of long.match(/\S+\s*/g)) { r.write(say(w)); await new Promise(f => setTimeout(f, 12)); } else { const all = J(long); for (let i = 0; i < all.length; i += 60) { r.write(say(all.slice(i, i + 60))); await new Promise(f => setTimeout(f, i === 60 ? 250 : 10)); } } return r.end('data: [DONE]\n\n'); }
+  // Pictures in the page: a chapter that describes nothing. test/pictures.mjs makes its own.
+  if (data.response_format?.json_schema?.schema?.properties?.places) { r.writeHead(200, {'content-type': 'text/event-stream'}); return r.end(say(J({places: [], pictures: []})) + 'data: [DONE]\n\n'); }
   // A drawn scene: the same drawing every time, made by hand for the first pages of The Time Machine.
   if (data.response_format?.json_schema?.schema?.properties?.svg) { r.writeHead(200, {'content-type': 'text/event-stream'}); return r.end(say(J({svg: ART, caption: 'By the fire, the host explains his idea while three guests sit back with their drinks.', none: false})) + 'data: [DONE]\n\n'); }
   if (data.response_format?.json_schema?.schema?.properties?.claims) {
