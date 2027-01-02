@@ -26,7 +26,7 @@ People have a profile, friends, and books they read with each other. Reading sta
 `Note` = `{id, c, by, y, s, a, z, text, pre, post, txt, up, at, ed, gone, re, rev}`
 - `y`: `note` (a comment on a passage), `line` (a shared line without words), `reply` (`up` is the id of the note or line it belongs to).
 - `s, a, z`: section and character offsets; `text` the quote (up to 1000), `pre` and `post` 32 characters around it, so that it can be found again in a slightly different copy.
-- `txt` up to 4000. `re`: `{emoji: [personId]}` with emoji out of ❤️ 😂 😮 🤔 👏 💯. `gone: 1` has no text, quote or reactions.
+- `txt` up to 4000. `re`: `{emoji: [personId]}` with emoji out of ❤️ 😂 😮 🤔 👏 💯. `gone: 1` has no text, quote or reactions. `by` is `''` when the writer is blocked (either way) or deleted their account.
 
 `Event` (activity) = `{n, at, y, by, c?, note?}` with `y`: `asked` (wants to be friends), `friend` (now friends), `shared` (shared a book with you), `joined`, `note`, `line`, `reply` (to you or in a thread you wrote in), `react`, `finished`.
 
@@ -34,7 +34,7 @@ People have a profile, friends, and books they read with each other. Reading sta
 
 All need a signed-in user, the same origin rules as `/api/sync`, and answer JSON. Errors are `{error: code}`.
 
-- `POST /api/together` `{have: {circleId: rev}, log: n}` → `{now, me: Me, friends: [Person], asks: {in: [Person], out: [Person]}, blocked: [Person], circles: [Circle] (also those with my state `asked`), notes: [Note] (rev above `have`, only circles I am in), log: [Event] (newest 60), seen: n, server: {invites: bool}}`. People who are not friends but are in a circle with me come inside that circle's members.
+- `POST /api/together` `{have: {circleId: rev}, log: n}` → `{now, me: Me, friends: [Person], asks: {in: [Person], out: [Person]}, blocked: [Person], circles: [Circle] (also those with my state `asked`), notes: [Note] (rev above `have`, only circles I am in; at most 1,000 or about 2 MB, lowest `rev` first), more: bool (ask again for the rest), log: [Event] (newest 60), seen: n, server: {invites: bool}}` (`invites`: an invite link also lets a new person sign up, that is `SIGNUPS` is `open` or `invited`). People who are not friends but are in a circle with me come inside that circle's members.
 - `POST /api/together/do` `{ops: [Op]}` (1 to 50) → `{done: [{ok: 1, ...} | {error: code}]}`, in order, each op by itself. Every op can be sent twice without harm.
   - `{do: 'profile', name?, handle?, bio?, tint?, showPlace?}` → `{me}`; errors `handle` (not allowed), `taken`, `name`.
   - `{do: 'handle', handle}` → `{free: bool, ok: bool}`
@@ -43,16 +43,16 @@ All need a signed-in user, the same origin rules as `/api/sync`, and answer JSON
   - `{do: 'ask', id}` ask to be friends; when they asked first it accepts. `{do: 'answer', id, yes}`. `{do: 'unfriend', id}`. `{do: 'block', id}`, `{do: 'unblock', id}`.
   - `{do: 'invite', c?}` → `{code, until}`: a link for one circle or only for being friends. Works for 7 days and up to 10 people. `{do: 'uninvite', code}`.
   - `{do: 'join', code}` → befriends the inviter, and for a circle gives the state `asked` in it, `{c?, by: Person}`; errors `expired`, `full`.
-  - `{do: 'share', book, t, a, d, lang, file, people: [id]}` → `{c}`. People must be friends. When I already have a circle of my own for this book, people are added to it. At most 12 members. `{do: 'add', c, people}`; `{do: 'file', c, on}` only by its owner.
-  - `{do: 'accept', c, showPlace}`, `{do: 'decline', c}`, `{do: 'leave', c, notes: 'keep'|'drop'}`, `{do: 'remove', c, id}` (owner only), `{do: 'stop', c}` (owner only, ends it for all).
+  - `{do: 'share', book, t, a, d, lang, file, people: [id]}` → `{c}`. People must be friends. When I already have a circle of my own for this book, people are added to it. At most 12 members. `file` also applies to a circle that is already there. `{do: 'add', c, people}`, `{do: 'file', c, on}` and `{do: 'invite', c}` only by its owner (error `owner`), so that the owner's file and circle never reach people the owner did not choose.
+  - `{do: 'accept', c, showPlace}`, `{do: 'decline', c}`, `{do: 'leave', c, notes: 'keep'|'drop'}` (the owner gets `owner` and uses `stop`), `{do: 'remove', c, id}` (owner only), `{do: 'stop', c}` (owner only, ends it for all).
   - `{do: 'place', c, s, o, f}`, `{do: 'hide', c, on}`, `{do: 'quiet', c, on}`.
-  - `{do: 'note', c, id: uuid, y, s, a, z, text, pre, post, txt, up, at}`, `{do: 'edit', id, txt}`, `{do: 'drop', id}` (own, or the circle's owner), `{do: 'react', id, e, on}`.
+  - `{do: 'note', c, id: uuid, y, s, a, z, text, pre, post, txt, up, at}`, A `reply` may leave out `s, a, z, text, pre, post`: it is stored with its root's `s, a, z`. `{do: 'edit', id, txt}`, `{do: 'drop', id}` (own, or the circle's owner), `{do: 'react', id, e, on}`.
   - `{do: 'seen', n}` the activity was read up to there. `{do: 'report', id? , note?, c?, why}` kept for the person who runs the server.
 - `GET /api/pic/<personId>` the picture: only mine, a friend's, someone's who asked me or whom I asked, or someone's in a circle with me. `cache-control: private, max-age=86400`.
 - `GET /api/together/book/<circleId>` the file of the book, from the circle's owner, when `file` is on and I am in it or asked.
 - `GET /api/invite/<code>` without signing in → `{by: {name, handle, tint}, book: {t, a}|null}` or 404.
 
-Limits: 200 friends, 50 waiting requests out, 100 circles, 5,000 notes in a circle, and a simple limit of ops per minute for each account. Removing a friend keeps circles. Blocking removes the friendship, takes both out of each other's small circles (the blocked person leaves the blocker's circles, the blocker leaves theirs) and hides each from the other. Deleting an account deletes the profile, picture, friendships, its circles, and everything it wrote.
+Limits: 200 friends, 50 waiting requests out, 100 circles, 5,000 notes in a circle, 20,000 for each account, 20 live invites, and 300 ops per minute for each account, of which 20 may be `find`, `handle` or `join` (error `slow`; other refusals are `full`, `none`, `friend`, or the name of the bad field). Removing a friend keeps circles. Blocking removes the friendship, takes both out of each other's small circles (the blocked person leaves the blocker's circles, the blocker leaves theirs) and hides each from the other. Deleting an account deletes the profile, picture, friendships, its circles, and everything it wrote.
 
 Signing up: with `SIGNUPS=invited`, a Google account that has no library may make one only when it arrives with a working invite code (`/auth/google?invite=CODE`). `off` and `open` stay as they are, and `off` stays the default.
 
