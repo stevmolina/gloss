@@ -7,7 +7,9 @@ import {createRequire} from 'node:module'; import {pathToFileURL} from 'node:url
 
 const ROOT = path.resolve(import.meta.dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const PW = process.env.PW || '/data/OpenBot/Agents/agent-ff296961-5d98-4b25-9c62-33411bad8457/gloss-reader-mockup/tools/node_modules/playwright-core/index.mjs';
-const EXE = process.env.EXE || '/data/.cache/ms-playwright/chromium_headless_shell-1148/chrome-linux/headless_shell';
+// The newest browser that Playwright has put on this computer.
+const CACHE = '/data/.cache/ms-playwright', newest = () => fs.readdirSync(CACHE).filter(d => d.startsWith('chromium_headless_shell-')).sort((a, b) => b.split('-')[1] - a.split('-')[1]).flatMap(d => ['chrome-headless-shell-linux64/chrome-headless-shell', 'chrome-linux/headless_shell'].map(f => path.join(CACHE, d, f))).find(f => fs.existsSync(f));
+const EXE = process.env.EXE || newest();
 export const SIZES = {se: [375, 667], std: [393, 852], max: [440, 956], pad: [820, 1180], padL: [1180, 820], desk: [1280, 800]};
 export const PEOPLE = {
   maya: {email: 'maya@example.com', name: 'Maya Torres', handle: 'maya', bio: 'Slow reader, fast talker.', tint: 0},
@@ -35,6 +37,8 @@ class Friend {
 
 export async function stage({size = 'std', look = 'clear', theme = 'paper', seed = true, signups = 'open', port = +(process.env.AT || 8900), dsf = 2, video} = {}) {
   const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'gloss-stage-')), base = `http://localhost:${port}`, google = `http://localhost:${port + 1}`, kids = [];
+  process.on('exit', () => kids.forEach(k => k.kill())); // also when a check fails half way
+  if (await fetch(base + '/health').then(() => true, () => false)) throw new Error(`Something else answers on ${port}`);
   const run = (a, env = {}) => { const k = spawn(process.execPath, a, {cwd: ROOT, env: {PATH: process.env.PATH, ...env}}); k.log = ''; for (const s of [k.stdout, k.stderr]) s.on('data', d => k.log += d); kids.push(k); return k; };
   run(['test/fake-google.mjs', port + 1]);
   const server = run(['server.mjs'], {PORT: port, DATA, AI_KEY: 'none', AI_BASE: `http://localhost:${port + 2}`, GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret', TEST_GOOGLE: google, SIGNUPS: signups, PUBLIC_URL: base});
@@ -75,7 +79,7 @@ export async function stage({size = 'std', look = 'clear', theme = 'paper', seed
   // Where a sentence of the book is, for comments that sit on real words.
   s.spot = q => p.evaluate(async ([id, q]) => { const secs = await dbx.secsOf(id, BOOKS()[id].lens.length); for (const [i, x] of secs.entries()) { const t = x.text.replace(/\n/g, ' '), a = t.indexOf(q); if (a >= 0) return {s: i, a, z: a + q.length, text: q, pre: t.slice(Math.max(0, a - 32), a), post: t.slice(a + q.length, a + q.length + 32)}; } throw new Error('not in the book: ' + q); }, [s.book, q]);
   s.note = async (f, q, txt, more = {}) => { const id = crypto.randomUUID(); await f.do({do: 'note', c: s.circle, id, y: txt ? 'note' : 'line', ...await s.spot(q), txt: txt || '', at: Date.now(), ...more}); return id; };
-  s.reply = async (f, up, txt) => { const id = crypto.randomUUID(); await f.do({do: 'note', c: s.circle, id, y: 'reply', up, txt, at: Date.now()}); return id; };
+  s.reply = async (f, up, txt) => { const id = crypto.randomUUID(), root = (await f.state()).notes.find(n => n.id === up); await f.do({do: 'note', c: s.circle, id, y: 'reply', up, txt, s: root.s, a: root.a, z: root.z, at: Date.now()}); return id; };
   s.at = async (f, q) => { const x = await s.spot(q), total = info.lens.reduce((a, b) => a + b, 0), fr = (info.lens.slice(0, x.s).reduce((a, b) => a + b, 0) + x.a) / total; await f.do({do: 'place', c: s.circle, s: x.s, o: x.a, f: fr}); return {...x, f: fr}; };
   s.read = async q => { const x = await s.spot(q); await p.evaluate(async ([id, x]) => { const b = BOOKS()[id]; b.pos = {s: x.s, o: x.a}; closeSheet(); await A.open({dataset: {id}, matches: () => false, querySelector: () => null}); await new Promise(r => setTimeout(r, 900)); closeSheet(); }, [s.book, x]); await p.waitForTimeout(500); };
 
