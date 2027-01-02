@@ -1,0 +1,73 @@
+/* Reading together on the page: markers in the margin, comment threads and writing a comment. */
+
+/* The layer over the page. Only the markers take the pointer. */
+#rim{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.ma-mk{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;display:flex;align-items:center;justify-content:center;pointer-events:auto;color:var(--soft);transition:opacity .2s}
+.ma-mk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+.ma-mk b{position:absolute;left:0;right:0;top:11px;height:18px;font:650 11px/18px var(--ui);font-variant-numeric:tabular-nums;text-align:center}
+.ma-mk.ma-new svg{fill:var(--tc);stroke:var(--tc)}
+.ma-mk.ma-new b{color:var(--bg)}
+#rim.ma-away .ma-mk,#lift:has(#flow.drag) .ma-mk{visibility:hidden}
+#lift:has(#flow.lit) .ma-mk{opacity:.35}
+
+/* Six actions in the passage bar. */
+.lenses.six{grid-template-columns:repeat(6,1fr)}
+[data-look=slate] .lenses.six{gap:2px;padding-left:8px;padding-right:8px}
+[data-look=ink] .lenses.six{padding-left:8px;padding-right:8px}
+[data-look=ink] .lenses.six .lens{font-size:13px;padding:0 2px;letter-spacing:-.03em}
+[data-look=ink] .lenses.six .lens.h[aria-pressed=true]{padding:0 4px}
+#dev #act .lenses.six .lens{min-width:66px}
+#dev[data-look=ink] #act .lenses.six .lens{min-width:44px;padding:0 9px}
+
+/* A quote with its writer's colour beside it, two lines until tapped. */
+.ma-q{display:flex;align-items:center;width:100%;min-height:44px;text-align:left;font-size:17px;line-height:1.45;color:var(--ink)}
+.ma-q span{display:-webkit-box;border-left:3px solid var(--tc);padding-left:13px;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ma-q[aria-expanded=true] span{display:block}
+p.ma-q{min-height:0}
+
+/* Threads. */
+.ma-th+.ma-th{border-top:1px solid var(--line);margin-top:16px;padding-top:18px}
+.ma-lost{color:var(--soft);font-size:14px;margin-bottom:10px}
+.ma-c{display:flex;gap:10px;margin-top:16px;scroll-margin-bottom:90px}
+.ma-c>.fc{--fz:34px}
+.ma-c>div{flex:1;min-width:0}
+.ma-who{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;line-height:1.3}
+.ma-who b{font-size:15px;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.ma-who small{font-size:13px;color:var(--soft)}
+.ma-txt{font-size:16.5px;line-height:1.45;margin-top:3px;white-space:pre-line;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.ma-soft{color:var(--soft)}
+.ma-re{padding-left:44px}
+.ma-re .ma-c{margin-top:8px}
+.ma-re .ma-c>.fc{--fz:28px}
+
+/* The row under a comment. The buttons are 44px high; what is drawn is smaller. */
+.ma-acts,.ma-pick,.ma-menu{display:flex;flex-wrap:wrap;align-items:center}
+.ma-acts{column-gap:6px}
+.ma-t{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-size:14px;font-weight:600;color:var(--soft)}
+.ma-acts>.ma-t:first-child{justify-content:flex-start}
+.ma-t span{display:flex;align-items:center;height:30px;padding:0 10px;border-radius:15px;background:var(--now);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ma-t[aria-pressed=true] span{background:var(--mark);color:var(--markink)}
+.ma-t b{font-size:12px;letter-spacing:1px}
+.ma-t[aria-expanded=true]{color:var(--ink)}
+.ma-pick{justify-content:space-between;max-width:300px;animation:in .2s both}
+.ma-pick .ma-t{font-size:22px;border-radius:50%}
+.ma-pick .ma-t[aria-pressed=true]{background:var(--now)}
+.ma-menu{gap:20px;animation:in .2s both}
+.ma-menu .ma-t{justify-content:flex-start;color:var(--ink)}
+.ma-edit textarea{margin-top:6px;min-height:88px}
+.ma-edit .row-a{margin-top:8px;margin-bottom:6px}
+
+/* The reply field stays in sight at the foot of the sheet. */
+.ma-foot{position:sticky;bottom:0;margin-top:auto;padding:6px 0 2px;background:var(--slip);box-shadow:0 30px 0 var(--slip),0 60px 0 var(--slip);z-index:2}
+.ma-foot .askf{margin-top:4px}
+
+/* Writing a comment. */
+.ma-new .ma-q{margin-bottom:12px}
+#dev .ma-new textarea{min-height:96px}
+.ma-see{display:flex;align-items:center;gap:10px;margin-top:12px;min-height:32px;color:var(--soft);font-size:14.5px;line-height:1.35}
+.ma-see span:last-child{min-width:0;overflow-wrap:anywhere}
+.ma-see .fc{--fz:26px}
+.ma-new .row-a{margin-top:12px}
+.ma-new .row-a>*{flex:1 1 auto;white-space:nowrap;padding:0 14px}
+.ma-new .row-a>[hidden]{display:none}
+.ma-done{display:flex;align-items:center;min-height:56px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
