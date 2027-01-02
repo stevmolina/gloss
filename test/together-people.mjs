@@ -63,8 +63,8 @@ try {
   await tap('[data-a=peCopy]');
   ok(await clipboard() === (await mine()).id, 'Copy puts the Gloss ID on the clipboard');
   await tap('[data-a=peShare]');
-  await until(async () => (await navigator.clipboard.readText()).includes('?join='));
-  const myLink = await clipboard();
+  let myLink = '';
+  for (let i = 0; i < 60 && !myLink.includes('?join='); i++) { await s.wait(100); myLink = await clipboard(); }
   ok(myLink.startsWith(s.base + '/?join='), 'without a share sheet, Share copies an invite link');
 
   // ---------- my picture ----------

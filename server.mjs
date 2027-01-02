@@ -12,10 +12,10 @@ const VOICE = AI_BASE === GEMINI + '/openai' ? 'wss://generativelanguage.googlea
 const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'${VOICE ? ' ' + new URL(VOICE).origin : ''}; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;
 const HEAD = {'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)', 'x-robots-tag': 'noindex'};
 const files = {}; function walk(d, root = ROOT, at = '/') { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p, root, at); continue; } const b = fs.readFileSync(p), e = path.extname(p).slice(1); files[at + path.relative(root, p)] = {b, e, tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"', br: /^(html|js|css|json|svg|webmanifest)$/.test(e) ? zlib.brotliCompressSync(b, {params:{[zlib.constants.BROTLI_PARAM_QUALITY]: 5}}) : null}; } } walk(ROOT);
-// With LANDING=on, a first visit to / shows the page in site/ that says what Gloss is. Everyone who already reads here gets the reader: signed in, back from signing in (?signedin), or through the page's own button (?read).
+// With LANDING=on, a first visit to / shows the page in site/ that says what Gloss is. Everyone who already reads here gets the reader: signed in, back from signing in (?signedin), invited by a friend (?join), or through the page's own button (?read).
 // The service worker keeps / as the reader, for reading offline. It asks with fetch, never as a page, so it is never given the landing.
 const SITE = path.resolve(import.meta.dirname, 'site'); if (LANDING === 'on') walk(SITE, SITE, '/site/');
-const landing = (req, u) => LANDING === 'on' && u.pathname === '/' && (req.headers['sec-fetch-dest'] || 'document') === 'document' && !['read', 'signedin', 'signin', 'shared'].some(q => u.searchParams.has(q)) && !acct.who(req);
+const landing = (req, u) => LANDING === 'on' && u.pathname === '/' && (req.headers['sec-fetch-dest'] || 'document') === 'document' && !['read', 'signedin', 'signin', 'shared', 'join'].some(q => u.searchParams.has(q)) && !acct.who(req);
 
 
 // The iPhone app's pages live at capacitor://localhost, so it may read answers from here. No other site may.

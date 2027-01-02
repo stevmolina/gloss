@@ -10,7 +10,7 @@ try {
   await serve(P, 'on'); await serve(P + 1, '');
   const get = (u, h = {}) => fetch(U + u, {headers: h}).then(r => r.text());
   assert(isLanding(await get('/'))); ok('a plain first visit gets the landing');
-  for (const q of ['/?read', '/?signedin=1', '/?signin=closed', '/?shared=1', '/index.html']) assert(!isLanding(await get(q)), q); ok('the button and the way back from signing in get the reader');
+  for (const q of ['/?read', '/?signedin=1', '/?signin=closed', '/?shared=1', '/?join=abc', '/index.html']) assert(!isLanding(await get(q)), q); ok('the button and the way back from signing in get the reader');
   assert(isLanding(await get('/?utm_source=x'))); ok('a link with a campaign tag still gets the landing');
   assert(!isLanding(await get('/', {'sec-fetch-dest': 'empty'}))); ok('the service worker gets the reader');
   assert(!isLanding(await (await fetch(`http://localhost:${P + 1}/`)).text())); assert.equal((await fetch(`http://localhost:${P + 1}/site/index.html`)).status, 404); ok('without LANDING=on nothing changes');
