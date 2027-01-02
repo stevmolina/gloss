@@ -49,7 +49,7 @@ async function device({w = 393, h = 852, old, out} = {}) {
   const c = await browser.newContext({viewport: {width: w, height: h}, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block'}), p = await c.newPage(), asked = [], narrated = [], errs = []; p.setDefaultTimeout(9000);
   p.on('pageerror', e => errs.push(e.message)); await c.addInitScript(ears);
   // `summary` is left out: short notes on finished chapters come by themselves.
-  c.on('request', r => { if (r.url().endsWith('/api/ai') && r.method() === 'POST') { const q = JSON.parse(r.postData()); if (q.task === 'narrate') narrated.push(q); else if (q.task !== 'summary') asked.push(q); } });
+  c.on('request', r => { if (r.url().endsWith('/api/ai') && r.method() === 'POST') { const q = JSON.parse(r.postData()); if (q.task === 'narrate') narrated.push(q); else if (q.task !== 'summary' && q.task !== 'illustrate') asked.push(q); } });
   await c.route('**/api/ai', r => r.request().method() === 'POST' && JSON.parse(r.request().postData()).task === 'narrate' ? r.fulfill({json: {audio: PCM}}) : r.fallback());
   const past = old && (r => { const f = path.join(old, new URL(r.request().url()).pathname.replace(/\/$/, '/index.html')); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: TYPES[f.split('.').pop()] || 'application/octet-stream'}) : r.fallback(); });
   if (old) await c.route('**/*', past);
@@ -70,7 +70,7 @@ async function device({w = 393, h = 852, old, out} = {}) {
 try {
   // ---------- 1. a chapter, partly read ----------
   const a = await device(), id = await a.sample(0); await a.ev(async () => { await goSec(2); go(2, false); }); await wait(300);
-  await a.ev(() => open('toc', 'half')); await a.tap('.fbar [data-k=st]'); assert.deepEqual(await a.p.locator('.ftool b').allTextContents(), ['Catch me up', 'Quiz', 'Overview', 'Map']);
+  await a.ev(() => open('toc', 'half')); await a.tap('.fbar [data-k=st]'); assert.deepEqual(await a.p.locator('.ftool b').allTextContents(), ['Catch me up', 'Quiz', 'Overview', 'Map', 'Places']);
   await a.overview(); await a.ready(); let t = await a.text(); assert.match(t, /A path in time/); assert.match(t, /The book so far instead/); assert.equal(await a.label(), 'Listen');
   await a.tap('.ovs >> nth=0'); assert.equal(await a.sounds(), 0); assert.equal(a.narrated.length, 0); assert.equal(await a.p.getAttribute('#sheet', 'aria-label'), 'Overview');
   const place = await a.ev(async () => { const all = text(), o = rects && S.page; return {page: o, first: all.slice(0, 40), end: all.slice(-60), here: all.slice(S.anchor, S.anchor + 60)}; });

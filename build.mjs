@@ -13,7 +13,7 @@ const pdf = await Promise.all([['read', 'pdf-engine'], ['worker', 'pdf-worker'],
 const pdfDir = `/pdf/${crypto.createHash('sha1').update(pdf.map(p => p[1]).join('')).digest('hex').slice(0, 10)}/`; fs.mkdirSync(D + pdfDir, {recursive: true}); for (const [name, text] of pdf) fs.writeFileSync(D + pdfDir + name + '.js', text);
 fs.writeFileSync(D + pdfDir + 'licenses.txt', 'PDF.js (Mozilla), Apache 2.0\n' + fs.readFileSync(nm('pdfjs-dist/LICENSE'), 'utf8'));
 o.define.__PDF__ = JSON.stringify(pdfDir);
-const js = (await build({...o, entryPoints: ['web/app.js'], format: 'esm'})).outputFiles[0].text, css = ff + (await build({...o, stdin: {contents: r('app.css') + r('profile.css') + r('book.css') + r('comfort.css') + r('scene.css'), loader: 'css'}})).outputFiles[0].text;
+const js = (await build({...o, entryPoints: ['web/app.js'], format: 'esm'})).outputFiles[0].text, css = ff + (await build({...o, stdin: {contents: r('app.css') + r('profile.css') + r('book.css') + r('comfort.css') + r('scene.css') + r('pictures.css'), loader: 'css'}})).outputFiles[0].text;
 const jn = `/a/${h(js)}.js`, cn = `/a/${h(css)}.css`; fs.writeFileSync(D + jn, js); fs.writeFileSync(D + cn, css);
 // The person can choose their own server, so the app may fetch from any https address. Scripts still come only from inside the app.
 const CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https: wss://generativelanguage.googleapis.com${LIVE.startsWith('http:') ? ' ' + LIVE : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'`;
