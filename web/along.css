@@ -60,7 +60,7 @@
 .al-show[aria-pressed=true] i{background:var(--ink)}
 .al-show[aria-pressed=true] i:after{transform:translateX(18px)}
 @media (prefers-reduced-motion:reduce){.al-show i,.al-show i:after{transition:none}}
-[data-look=ink] :is(.al-show i,.al-show i:after,.al-bar){border-radius:0}
+[data-look=ink] .al-show i,[data-look=ink] .al-show i:after,[data-look=ink] .al-bar{border-radius:0}
 
 /* Going further than I have read. */
 .al-ask{display:flex;gap:14px;align-items:flex-start;padding:4px 36px 0 2px}
